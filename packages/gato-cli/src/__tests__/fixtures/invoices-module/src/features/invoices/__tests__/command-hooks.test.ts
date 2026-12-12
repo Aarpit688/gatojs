@@ -61,6 +61,7 @@ const CONTEXT_A: CommandContext = {
   userRole: "user",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 function invoice(row: Partial<InvoiceRow> & { id: string }): InvoiceRow {
