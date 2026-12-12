@@ -1,6 +1,6 @@
 # Impersonation v2: spec
 
-Date: 2026-12-12, against `main` at `92773173` · Status: draft (decisions below are recommendations; the owner has not confirmed them)
+Date: 2026-12-12, against `main` at `92773173` · Status: decisions D1–D8 confirmed by the owner (2026-12-12); open questions pending
 
 Drafted by an agent. Predecessors: [ADR-19](../adrs/19-superadmin-is-a-service-role-and-its-accounts-are-untouchable-for-admin.md) (superadmin), [ADR-20](../adrs/20-impersonation-depends-on-the-role-and-admin-impersonation.md) (who may impersonate whom), [ADR-82](../adrs/82-account-suspension-uses-the-native-better-auth-ban-and-admin-account-actions-are-audited-commands.md) (audited admin commands, closed direct endpoints, translated messages).
 
@@ -67,7 +67,7 @@ Shape:
 - The browser-called `logImpersonationStartCommand` and `logImpersonationStopCommand` are removed once the hooks ship. The banner's "log first, then stop" dance goes away.
 - Direct use of `/admin/impersonate-user` is closed (added to `CLOSED_ADMIN_PATHS`) so the only way to start is the command of D2; `/admin/stop-impersonating` stays open (stopping must always work), with the hook above.
 
-Decided by: recommendation (owner to confirm)
+Decided by: owner, 2026-12-12 (as recommended)
 
 ### D2. A required reason
 
@@ -81,7 +81,7 @@ Rules:
 - The dialog on the users page asks for the reason before the call (reusing the dialog and the service-mode dialog pattern of suspension). Refused during an active impersonation (no chained impersonation), reusing `users.impersonating`.
 - The reason is shown in the banner to the actor (for the actor's own orientation), never to the impersonated user (D5).
 
-Decided by: recommendation (owner to confirm)
+Decided by: owner, 2026-12-12 (as recommended)
 
 ### D3. Session duration and expiry
 
@@ -95,7 +95,7 @@ Behaviour at expiry:
 - The banner shows the remaining time (a countdown computed from `expiresAt`, in the viewer's locale) and a clear message when under 5 minutes. `expiresAt` comes from the session; no polling is needed beyond a client timer.
 - better-auth already keeps impersonation sessions out of its cleanup window until they expire (`internal-adapter` uses `impersonationSessionDuration` in its revoke-before-TTL maths), so no custom cleanup is needed.
 
-Decided by: recommendation (owner to confirm)
+Decided by: owner, 2026-12-12 (as recommended)
 
 ### D4. Actions blocked while impersonating
 
@@ -123,7 +123,7 @@ Enforcement:
 - Error codes and messages: the new `core.impersonation-blocked` has `pl` and `en` text in the core messages ("This action is not available while you act as another user. Return to your own account first." and the Polish equivalent). The existing `users.impersonating` keeps its text. Texts of better-auth API errors stay literals per ADR-82 Q14, with the stable code string so a client can map it.
 - The UI hides or disables the matching buttons while impersonating with a short explanation (`pl` and `en`), as a convenience only.
 
-Decided by: recommendation (owner to confirm)
+Decided by: owner, 2026-12-12 (as recommended)
 
 ### D5. Notification to the impersonated user
 
@@ -138,7 +138,7 @@ Rules and privacy:
 - The notice is not sent when the target has no email address on file (not possible in the product today, since email is required) and it is deduplicated per session (one email per session id).
 - Impersonating your own account is refused already, so the actor never notifies themselves.
 
-Decided by: recommendation (owner to confirm)
+Decided by: owner, 2026-12-12 (as recommended)
 
 ### D6. Service mode, organizations and banners
 
@@ -154,20 +154,20 @@ Rules:
 - Banner precedence: the two banners are exclusive in practice (service mode needs a superadmin session user, impersonation targets never are superadmins), so no layering rules are needed. If both flags were ever true, the impersonation bar wins and is the only one shown (it is the one with an action the user must take). The bar shows target name, remaining time (D3) and the reason (D2), and the stop button.
 - Target without an organization: `getOrgContext()` throws `NoOrganizationError` for such a session; Q1 decides whether to refuse the start.
 
-Decided by: recommendation (owner to confirm)
+Decided by: owner, 2026-12-12 (as recommended)
 
 ### D7. Dev console Context tab (optional)
 
 Alternatives: (a) show "impersonated by <id>" and the time left in the Context tab, read from the same `OrgContext.impersonatedBy` and session `expiresAt`; (b) nothing, the existing "impersonation in progress" boolean of the dev console spec stays.
 Recommendation: (a), as a small optional follow-up task only after the devtools module lands, since it only widens one row. Ids, never names or emails (the console shows ids elsewhere).
 
-Decided by: recommendation (owner to confirm)
+Decided by: owner, 2026-12-12 (as recommended)
 
 ### D8. i18n
 
 Every user-facing string is a key with `pl` and `en` text from the start: the reason dialog, field label, validation errors (reused `users.reason-*` plus new keys), the banner (remaining time, reason, blocked-action hints), the email (subject, body), the audit action labels (`audit-logs` i18n), `core.impersonation-blocked` and the new `users.*` error codes (`users.impersonation-start-failed`, `users.impersonation-no-organization` if Q1 is accepted). Command errors are codes translated through `translateResult`, never literals (ADR-82 D10, ADR-88 codes). API-only better-auth texts keep Polish literals plus a stable code (ADR-82 Q14).
 
-Decided by: recommendation (owner to confirm)
+Decided by: owner, 2026-12-12 (as recommended)
 
 ## Tests and mutations to kill
 
