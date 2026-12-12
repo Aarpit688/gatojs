@@ -75,6 +75,7 @@ export function assertAdminActionAllowed(input: {
   carriesRoleField?: boolean;
   adminImpersonation: boolean;
   impersonationStartOpen: boolean;
+  sessionImpersonatedBy: string | null;
 }): void {
   const actorIsSuperadmin = input.actorRole === USER_ROLES.SUPERADMIN;
   if (!actorIsSuperadmin && input.requestedRole === USER_ROLES.SUPERADMIN) {
@@ -89,6 +90,9 @@ export function assertAdminActionAllowed(input: {
   if (input.path === IMPERSONATE_PATH) {
     if (!input.impersonationStartOpen) {
       forbidden("Ta akcja jest dostępna tylko w panelu użytkowników");
+    }
+    if (input.sessionImpersonatedBy !== null) {
+      forbidden("Brak uprawnień do podszycia się pod tego użytkownika");
     }
     if (
       input.targetRole === null ||

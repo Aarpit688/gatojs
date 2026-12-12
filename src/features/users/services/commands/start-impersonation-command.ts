@@ -22,6 +22,53 @@ import { startImpersonationSchema } from "../../contracts/user-impersonation.sch
 
 type StartImpersonationResult = OperationResult<{ userId: string }>;
 
+function createdSessionId(started: unknown): string | null {
+  const id = (started as { response?: { session?: { id?: unknown } } }).response
+    ?.session?.id;
+  return typeof id === "string" ? id : null;
+}
+
+async function revokeCreatedSession(sessionId: string | null): Promise<void> {
+  if (sessionId === null) {
+    return;
+  }
+  await prisma.session.deleteMany({ where: { id: sessionId } });
+}
+
+async function startAsTarget(
+  reason: string,
+  userId: string,
+  actorUserId: string,
+): Promise<true | null> {
+  let sessionId: string | null = null;
+  try {
+    const started = await withImpersonationStart(reason, async () =>
+      auth.api.impersonateUser({
+        body: { userId },
+        headers: await headers(),
+        returnHeaders: true,
+      }),
+    );
+    sessionId = createdSessionId(started);
+    await forwardAuthCookies(started.headers);
+    return true;
+  } catch (error) {
+    logger.error("[USERS] Impersonation start failed", {
+      err: error,
+      actorUserId,
+      userId,
+    });
+    await revokeCreatedSession(sessionId).catch((revokeError: unknown) => {
+      logger.error("[USERS] Impersonation session revoke failed", {
+        err: revokeError,
+        actorUserId,
+        userId,
+      });
+    });
+    return null;
+  }
+}
+
 const startImpersonation = defineCommand({
   key: "users.start-impersonation",
   module: "users",
@@ -30,7 +77,6 @@ const startImpersonation = defineCommand({
   failureCode: "users.impersonation-start-failed",
   deniedCode: "core.denied",
   invalidInputCode,
-  events: [],
   run: async (
     { userId, reason },
     context,
@@ -59,21 +105,8 @@ const startImpersonation = defineCommand({
     if ((await getDefaultActiveOrganizationId(userId)) === null) {
       return failure("users.impersonation-no-organization");
     }
-    try {
-      const started = await withImpersonationStart(reason, async () =>
-        auth.api.impersonateUser({
-          body: { userId },
-          headers: await headers(),
-          returnHeaders: true,
-        }),
-      );
-      await forwardAuthCookies(started.headers);
-    } catch (error) {
-      logger.error("[USERS] Impersonation start failed", {
-        err: error,
-        actorUserId: context.userId,
-        userId,
-      });
+    const started = await startAsTarget(reason, userId, context.userId);
+    if (started === null) {
       return failure("users.impersonation-start-failed");
     }
     return { success: true, data: { userId } };

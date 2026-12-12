@@ -21,7 +21,11 @@ import { trackServiceModeEntry } from "@/features/organizations/services/service
 import { env } from "@/env";
 import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
-import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
+import {
+  IMPERSONATE_PATH,
+  createAdminRoles,
+  assertAdminActionAllowed,
+} from "./admin-access";
 import {
   isGuardedAdminPath,
   carriesRoleField,
@@ -51,6 +55,24 @@ type UserCreateHooks = NonNullable<
   NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["user"]>["create"]
 >;
 
+function withoutImpersonationReason(
+  returned: unknown,
+): Record<string, unknown> | null {
+  if (typeof returned !== "object" || returned === null) {
+    return null;
+  }
+  const body = returned as { session?: unknown };
+  if (typeof body.session !== "object" || body.session === null) {
+    return null;
+  }
+  const session = Object.fromEntries(
+    Object.entries(body.session).filter(
+      ([key]) => key !== "impersonationReason",
+    ),
+  );
+  return { ...body, session };
+}
+
 const verifyInvitedUserEmail: NonNullable<UserCreateHooks["before"]> = async (
   user,
 ) =>
@@ -75,6 +97,15 @@ export const auth = betterAuth({
     },
   },
   hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== IMPERSONATE_PATH) {
+        return;
+      }
+      const stripped = withoutImpersonationReason(ctx.context.returned);
+      if (stripped !== null) {
+        return ctx.json(stripped);
+      }
+    }),
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
@@ -95,6 +126,7 @@ export const auth = betterAuth({
           carriesRoleField: carriesRoleField(ctx.body),
           adminImpersonation: env.ADMIN_IMPERSONATION,
           impersonationStartOpen: readImpersonationStart() !== undefined,
+          sessionImpersonatedBy: session?.session.impersonatedBy ?? null,
         });
         return;
       }
@@ -168,7 +200,12 @@ export const auth = betterAuth({
   },
   session: {
     additionalFields: {
-      impersonationReason: { type: "string", required: false, input: false },
+      impersonationReason: {
+        type: "string",
+        required: false,
+        input: false,
+        returned: false,
+      },
     },
     cookieCache: {
       enabled: true,
