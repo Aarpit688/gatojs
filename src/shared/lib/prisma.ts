@@ -1,5 +1,6 @@
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { tenantScopeExtension } from "@/shared/lib/tenant-scope/tenant-scope-extension";
 
 const globalForPrisma = globalThis as unknown as {
@@ -21,7 +22,34 @@ function createPrismaClient() {
     connectionTimeoutMillis: 10_000,
     statement_timeout: 30_000,
   });
-  return new PrismaClient({ adapter }).$extends(tenantScopeExtension);
+  return createBaseClient(adapter).$extends(tenantScopeExtension);
+}
+
+function parseParams(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function createBaseClient(adapter: PrismaPg) {
+  if (process.env.NODE_ENV !== "development") {
+    return new PrismaClient({ adapter });
+  }
+  const base = new PrismaClient({
+    adapter,
+    log: [{ emit: "event", level: "query" }],
+  });
+  base.$on("query", (event) => {
+    devtoolsProbe.record("query", () => ({
+      sql: event.query,
+      durationMs: event.duration,
+      target: event.target,
+      params: parseParams(event.params),
+    }));
+  });
+  return base;
 }
 
 type ScopedPrismaClient = ReturnType<typeof createPrismaClient>;
