@@ -152,9 +152,9 @@ describe("databaseHooks.session.create.before: impersonation reason", () => {
     expect(byUser).toEqual({ "u-a": "A", "u-b": "B" });
   });
 
-  it("declares impersonationReason as an optional string field that clients cannot set", () => {
+  it("declares impersonationReason as an optional string field that clients cannot set and responses do not return", () => {
     expect(auth.options.session?.additionalFields?.impersonationReason).toEqual(
-      { type: "string", required: false, input: false },
+      { type: "string", required: false, input: false, returned: false },
     );
   });
 });
