@@ -43,6 +43,7 @@ import {
   isInviteSignup,
   recordInviteSignupMember,
 } from "./invite-signup-scope";
+import { readImpersonationStart } from "./impersonation-start-scope";
 import { readSignupMembership } from "./signup-membership-context";
 import { signupEvents } from "./signup-events";
 
@@ -93,6 +94,7 @@ export const auth = betterAuth({
           requestedRole: requestedRoleOf(ctx.body),
           carriesRoleField: carriesRoleField(ctx.body),
           adminImpersonation: env.ADMIN_IMPERSONATION,
+          impersonationStartOpen: readImpersonationStart() !== undefined,
         });
         return;
       }
@@ -142,14 +144,22 @@ export const auth = betterAuth({
     },
     session: {
       create: {
-        before: async (session) => ({
-          data: {
-            ...session,
-            activeOrganizationId: await getDefaultActiveOrganizationId(
-              session.userId,
-            ),
-          },
-        }),
+        before: async (session) => {
+          const start = readImpersonationStart();
+          const impersonating =
+            "impersonatedBy" in session && Boolean(session.impersonatedBy);
+          return {
+            data: {
+              ...session,
+              activeOrganizationId: await getDefaultActiveOrganizationId(
+                session.userId,
+              ),
+              ...(impersonating && start
+                ? { impersonationReason: start.reason }
+                : {}),
+            },
+          };
+        },
         after: async (session) => {
           await trackServiceModeEntry(session);
         },
@@ -157,6 +167,9 @@ export const auth = betterAuth({
     },
   },
   session: {
+    additionalFields: {
+      impersonationReason: { type: "string", required: false, input: false },
+    },
     cookieCache: {
       enabled: true,
       maxAge: 60 * 5,

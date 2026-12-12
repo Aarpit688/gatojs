@@ -36,6 +36,7 @@ model Session {
   userId               String   @map("user_id")
   activeOrganizationId String?  @map("active_organization_id")
   impersonatedBy       String?  @map("impersonated_by")
+  impersonationReason  String?  @map("impersonation_reason")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

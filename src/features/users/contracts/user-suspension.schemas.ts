@@ -21,13 +21,15 @@ export function banDurationSeconds(duration: BanDuration): number | null {
 
 const userId = z.string().min(1);
 
+export const reasonSchema = z
+  .string()
+  .trim()
+  .min(1, "users.reason-required")
+  .max(REASON_MAX_LENGTH, "users.reason-too-long");
+
 export const banUserSchema = z.object({
   userId,
-  reason: z
-    .string()
-    .trim()
-    .min(1, "users.reason-required")
-    .max(REASON_MAX_LENGTH, "users.reason-too-long"),
+  reason: reasonSchema,
   duration: z.enum(BAN_DURATIONS).default("indefinite"),
 });
 
