@@ -13,7 +13,7 @@ const {
 } = vi.hoisted(() => ({
   mockPrisma: {
     user: { findUnique: vi.fn(), findFirst: vi.fn() },
-    session: { create: vi.fn(), update: vi.fn() },
+    session: { create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
     member: { findFirst: vi.fn() },
   },
   mockGetSession: vi.fn(),
@@ -677,5 +677,72 @@ describe("users.start-impersonation: failure after the auth call", () => {
     expect(mockGetOrgContext).not.toHaveBeenCalled();
     expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
     expectNothingStarted();
+  });
+});
+
+describe("users.start-impersonation: revoking the created session", () => {
+  it("a response without a session id and a failing forwardAuthCookies deletes nothing", async () => {
+    mockImpersonateUser.mockResolvedValue({
+      headers: START_RESPONSE_HEADERS,
+      response: {},
+    });
+    mockForwardAuthCookies.mockRejectedValue(new Error("cookies unavailable"));
+
+    const result = await startImpersonationCommand(
+      { userId: "u-target", reason: "TICKET-1" },
+      CONFIRMATION,
+    );
+
+    expect(result).toEqual(START_FAILED.pl);
+    expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("a failing forwardAuthCookies deletes exactly the created session by id", async () => {
+    mockImpersonateUser.mockResolvedValue({
+      headers: START_RESPONSE_HEADERS,
+      response: { session: { id: "s-1" } },
+    });
+    mockForwardAuthCookies.mockRejectedValue(new Error("cookies unavailable"));
+    mockPrisma.session.deleteMany.mockResolvedValue({ count: 1 });
+
+    const result = await startImpersonationCommand(
+      { userId: "u-target", reason: "TICKET-1" },
+      CONFIRMATION,
+    );
+
+    expect(result).toEqual(START_FAILED.pl);
+    expect(mockPrisma.session.deleteMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
+      where: { id: "s-1" },
+    });
+  });
+
+  it("a failing revoke is returned as a failure result, not thrown, and both failures are logged", async () => {
+    const cookiesFailure = new Error("cookies unavailable");
+    const revokeFailure = new Error("db down");
+    mockImpersonateUser.mockResolvedValue({
+      headers: START_RESPONSE_HEADERS,
+      response: { session: { id: "s-1" } },
+    });
+    mockForwardAuthCookies.mockRejectedValue(cookiesFailure);
+    mockPrisma.session.deleteMany.mockRejectedValue(revokeFailure);
+
+    const result = await startImpersonationCommand(
+      { userId: "u-target", reason: "TICKET-1" },
+      CONFIRMATION,
+    );
+
+    expect(result).toEqual(START_FAILED.pl);
+    expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
+      where: { id: "s-1" },
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      "[USERS] Impersonation start failed",
+      { err: cookiesFailure, actorUserId: "s1", userId: "u-target" },
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      "[USERS] Impersonation session revoke failed",
+      { err: revokeFailure, actorUserId: "s1", userId: "u-target" },
+    );
   });
 });

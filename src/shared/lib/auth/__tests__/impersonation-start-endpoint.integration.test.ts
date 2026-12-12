@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeSignedCookie } from "better-call";
+import { APIError } from "better-auth/api";
 
 vi.mock("@/server-registry.generated", async () => ({
   gatoConfig: {},
@@ -356,9 +357,13 @@ describe("the impersonation reason stays server-side", () => {
   it("the start response body and the session_data cookie carry no impersonationReason", async () => {
     const { started } = await startAndTargetHeaders();
 
-    expect(JSON.stringify(await started.clone().json())).not.toContain(
-      "impersonationReason",
-    );
+    const body = (await started.clone().json()) as {
+      session: Record<string, unknown>;
+      user: Record<string, unknown>;
+    };
+    expect(JSON.stringify(body)).not.toContain("impersonationReason");
+    expect(body.user.id).toBe(world.target.id);
+    expect(body.session.impersonatedBy).toBe(world.superadmin.id);
     const sessionData = setCookieValue(started, "better-auth.session_data");
     expect(sessionData).not.toBe("");
     expect(
@@ -412,5 +417,25 @@ describe("a start from an already impersonated session is refused by the hook", 
 
     expect(error).toMatchObject({ status: "FORBIDDEN", statusCode: 403 });
     expect(await targetSessionRows()).toEqual([]);
+  });
+});
+
+describe("impersonateUser with an unknown user inside the scope", () => {
+  it("rejects with an APIError 403 from the before hook, not a TypeError", async () => {
+    const error = await rejection(
+      withImpersonationStart("TICKET-1", () =>
+        auth.api.impersonateUser({
+          headers: world.superadminHeaders,
+          body: { userId: "no-such-user" },
+        }),
+      ),
+    );
+
+    expect(error).not.toBeInstanceOf(TypeError);
+    expect(error).toBeInstanceOf(APIError);
+    expect(error).toMatchObject({
+      statusCode: 403,
+      body: { message: "Brak uprawnień do podszycia się pod tego użytkownika" },
+    });
   });
 });
