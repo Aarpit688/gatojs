@@ -20,6 +20,7 @@ export async function writeAuditLog(event: AuditEvent): Promise<void> {
       channel: event.channel ?? "WEB",
       credentialId: event.credentialId ?? null,
       serviceMode: event.serviceMode ?? false,
+      impersonatedBy: event.impersonatedBy ?? null,
     },
   });
 }
