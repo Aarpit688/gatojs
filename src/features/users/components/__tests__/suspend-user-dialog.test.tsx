@@ -35,7 +35,7 @@ const COPY = {
     title: "Suspend Jan Kowalski",
     description:
       "The account is suspended in every organization. The user is signed out and cannot sign in until access is restored.",
-    required: "Enter a reason for the suspension",
+    required: "Enter a reason",
     tooLong: "The reason can have at most 500 characters",
     toastSuspended: "The account was suspended",
     alreadySuspended: "The account is already suspended",
@@ -49,7 +49,7 @@ const COPY = {
     title: "Zawieś konto: Jan Kowalski",
     description:
       "Konto zostanie zawieszone we wszystkich organizacjach. Użytkownik zostanie wylogowany i nie zaloguje się, dopóki dostęp nie zostanie przywrócony.",
-    required: "Podaj powód zawieszenia",
+    required: "Podaj powód",
     tooLong: "Powód może mieć najwyżej 500 znaków",
     toastSuspended: "Konto zostało zawieszone",
     alreadySuspended: "Konto jest już zawieszone",

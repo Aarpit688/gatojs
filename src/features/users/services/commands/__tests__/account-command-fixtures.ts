@@ -14,8 +14,8 @@ export const MESSAGES = {
   denied: { pl: "Brak uprawnień", en: "You do not have permission" },
   invalidInput: { pl: "Nieprawidłowe dane", en: "Invalid data" },
   reasonRequired: {
-    pl: "Podaj powód zawieszenia",
-    en: "Enter a reason for the suspension",
+    pl: "Podaj powód",
+    en: "Enter a reason",
   },
   sendResetFailed: {
     pl: "Nie udało się wysłać linku do resetu hasła",
@@ -137,12 +137,12 @@ export const FAILURES = {
     pl: {
       success: false,
       code: "users.reason-required",
-      error: "Podaj powód zawieszenia",
+      error: "Podaj powód",
     },
     en: {
       success: false,
       code: "users.reason-required",
-      error: "Enter a reason for the suspension",
+      error: "Enter a reason",
     },
   },
   reasonTooLong: {

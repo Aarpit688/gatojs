@@ -29,6 +29,7 @@ vi.mock("@/features/organizations/services/service-mode-entry", () => ({
 }));
 
 import { auth } from "../index";
+import { withImpersonationStart } from "../impersonation-start-scope";
 
 beforeEach(() => {
   mockTrackServiceModeEntry.mockResolvedValue(undefined);
@@ -70,5 +71,90 @@ describe("databaseHooks.session.create", () => {
 
     expect(mockTrackServiceModeEntry).toHaveBeenCalledTimes(1);
     expect(mockTrackServiceModeEntry).toHaveBeenCalledWith(session);
+  });
+});
+
+type CreatedSessionData = {
+  userId: string;
+  impersonatedBy?: string | null;
+  impersonationReason?: string | null;
+};
+
+function createdSessions(): CreatedSessionData[] {
+  return mockPrisma.session.create.mock.calls.map(
+    (call) => (call[0] as { data: CreatedSessionData }).data,
+  );
+}
+
+async function startImpersonation(targetId: string, actorId: string) {
+  const context = await auth.$context;
+  return context.internalAdapter.createSession(
+    targetId,
+    true,
+    { impersonatedBy: actorId },
+    true,
+  );
+}
+
+describe("databaseHooks.session.create.before: impersonation reason", () => {
+  beforeEach(() => {
+    mockPrisma.session.create.mockClear();
+  });
+
+  it("stores the reason of the open start scope on an impersonation session", async () => {
+    await withImpersonationStart("TICKET-42", () =>
+      startImpersonation("u-target", "u-super"),
+    );
+
+    expect(createdSessions()).toHaveLength(1);
+    expect(createdSessions()[0]).toMatchObject({
+      userId: "u-target",
+      impersonatedBy: "u-super",
+      impersonationReason: "TICKET-42",
+    });
+  });
+
+  it("stores no reason on an impersonation session created without a scope", async () => {
+    await startImpersonation("u-target", "u-super");
+
+    expect(createdSessions()[0]?.impersonatedBy).toBe("u-super");
+    expect(createdSessions()[0]?.impersonationReason ?? null).toBeNull();
+  });
+
+  it("stores no reason on a normal session even when a scope is open", async () => {
+    const context = await auth.$context;
+
+    await withImpersonationStart("TICKET-42", () =>
+      context.internalAdapter.createSession("user-1"),
+    );
+
+    expect(createdSessions()[0]?.impersonatedBy ?? null).toBeNull();
+    expect(createdSessions()[0]?.impersonationReason ?? null).toBeNull();
+  });
+
+  it("stores no reason on a normal sign-in session outside any scope", async () => {
+    const context = await auth.$context;
+
+    await context.internalAdapter.createSession("user-1");
+
+    expect(createdSessions()[0]?.impersonationReason ?? null).toBeNull();
+  });
+
+  it("two concurrent starts store their own reasons on their own sessions", async () => {
+    await Promise.all([
+      withImpersonationStart("A", () => startImpersonation("u-a", "u-super")),
+      withImpersonationStart("B", () => startImpersonation("u-b", "u-super")),
+    ]);
+
+    const byUser = Object.fromEntries(
+      createdSessions().map((data) => [data.userId, data.impersonationReason]),
+    );
+    expect(byUser).toEqual({ "u-a": "A", "u-b": "B" });
+  });
+
+  it("declares impersonationReason as an optional string field that clients cannot set", () => {
+    expect(auth.options.session?.additionalFields?.impersonationReason).toEqual(
+      { type: "string", required: false, input: false },
+    );
   });
 });

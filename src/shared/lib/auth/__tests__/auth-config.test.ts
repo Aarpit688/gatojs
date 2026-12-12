@@ -66,8 +66,16 @@ vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/shared/lib/mailer", () => mockMailer);
 
 import { auth } from "../index";
+import { withImpersonationStart } from "../impersonation-start-scope";
 
 type Auth = typeof auth;
+
+function impersonate(
+  api: Auth["api"],
+  args: Parameters<Auth["api"]["impersonateUser"]>[0],
+) {
+  return withImpersonationStart("TICKET-1", () => api.impersonateUser(args));
+}
 type StoredUser = {
   id: string;
   name: string;
@@ -297,7 +305,7 @@ describe("plugin admin: role", () => {
     mockPrisma.session.create.mockClear();
 
     await expect(
-      auth.api.impersonateUser({ headers, body: { userId: "admin-2" } }),
+      impersonate(auth.api, { headers, body: { userId: "admin-2" } }),
     ).rejects.toMatchObject({ statusCode: 403 });
     expect(mockPrisma.session.create).not.toHaveBeenCalled();
   });
@@ -319,7 +327,7 @@ describe("plugin admin: role", () => {
     mockPrisma.session.create.mockClear();
 
     await expect(
-      auth.api.impersonateUser({ headers, body: { userId: "user-2" } }),
+      impersonate(auth.api, { headers, body: { userId: "user-2" } }),
     ).rejects.toMatchObject({ statusCode: 403 });
     expect(mockPrisma.session.create).not.toHaveBeenCalled();
   });
@@ -594,7 +602,7 @@ describe("plugin admin: konto superadmina jest nietykalne dla admina", () => {
     [
       "impersonateUser",
       (api, headers) =>
-        api.impersonateUser({ headers, body: { userId: "super-1" } }),
+        impersonate(api, { headers, body: { userId: "super-1" } }),
     ],
     [
       "revokeUserSessions",
@@ -646,7 +654,7 @@ describe("plugin admin: konto superadmina jest nietykalne dla admina", () => {
     const headers = await signInAs(authWithImpersonation, CALLER_EMAIL);
 
     const error = await rejection(
-      authWithImpersonation.api.impersonateUser({
+      impersonate(authWithImpersonation.api, {
         headers,
         body: { userId: "super-1" },
       }),
@@ -831,7 +839,7 @@ describe("plugin admin: uprawnienia superadmina", () => {
   it("superadmin → impersonateUser admina → sukces", async () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
-    await auth.api.impersonateUser({ headers, body: { userId: "admin-2" } });
+    await impersonate(auth.api, { headers, body: { userId: "admin-2" } });
 
     expect(storedSessionData()).toMatchObject({
       userId: "admin-2",
@@ -842,7 +850,7 @@ describe("plugin admin: uprawnienia superadmina", () => {
   it("superadmin → impersonateUser zwykłego użytkownika → sukces", async () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
-    await auth.api.impersonateUser({ headers, body: { userId: "user-2" } });
+    await impersonate(auth.api, { headers, body: { userId: "user-2" } });
 
     expect(storedSessionData()).toMatchObject({
       userId: "user-2",
@@ -854,7 +862,7 @@ describe("plugin admin: uprawnienia superadmina", () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
     const error = await rejection(
-      auth.api.impersonateUser({ headers, body: { userId: "super-2" } }),
+      impersonate(auth.api, { headers, body: { userId: "super-2" } }),
     );
 
     expect(error).toMatchObject({ statusCode: 403 });
@@ -900,7 +908,7 @@ describe("plugin admin: ADMIN_IMPERSONATION=true", () => {
     const authWithImpersonation = await importAuthWithImpersonation();
     const headers = await signInAs(authWithImpersonation, CALLER_EMAIL);
 
-    await authWithImpersonation.api.impersonateUser({
+    await impersonate(authWithImpersonation.api, {
       headers,
       body: { userId: "user-2" },
     });
@@ -916,7 +924,7 @@ describe("plugin admin: ADMIN_IMPERSONATION=true", () => {
     const headers = await signInAs(authWithImpersonation, CALLER_EMAIL);
 
     const error = await rejection(
-      authWithImpersonation.api.impersonateUser({
+      impersonate(authWithImpersonation.api, {
         headers,
         body: { userId: "admin-2" },
       }),
@@ -1025,7 +1033,7 @@ describe("plugin admin: userId spoza stringa nie omija ochrony superadmina", () 
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
     const error = await rejection(
-      auth.api.impersonateUser({
+      impersonate(auth.api, {
         headers,
         body: { userId: ["super-2"] as unknown as string },
       }),
@@ -1065,7 +1073,7 @@ describe("plugin admin: rola aktora z bazy, nie z cookie cache", () => {
     demotable.role = "admin";
 
     const error = await rejection(
-      auth.api.impersonateUser({ headers, body: { userId: "admin-2" } }),
+      impersonate(auth.api, { headers, body: { userId: "admin-2" } }),
     );
 
     expect(error).toMatchObject({ statusCode: 403 });
@@ -1209,7 +1217,7 @@ describe("plugin admin: nieustalony cel → odmowa", () => {
       const headers = await signInAs(freshAuth, email);
 
       const error = await rejection(
-        freshAuth.api.impersonateUser({ headers, body: { userId: "ghost-1" } }),
+        impersonate(freshAuth.api, { headers, body: { userId: "ghost-1" } }),
       );
 
       expect(error).toMatchObject({ statusCode: 403 });

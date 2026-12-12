@@ -52,15 +52,21 @@ const table: [string, string, string][] = [
     "Nie udało się unieważnić sesji",
     "Could not revoke the sessions",
   ],
-  [
-    "reason-required",
-    "Podaj powód zawieszenia",
-    "Enter a reason for the suspension",
-  ],
+  ["reason-required", "Podaj powód", "Enter a reason"],
   [
     "reason-too-long",
     "Powód może mieć najwyżej 500 znaków",
     "The reason can have at most 500 characters",
+  ],
+  [
+    "impersonation-start-failed",
+    "Nie udało się zalogować jako ten użytkownik",
+    "Could not sign in as this user",
+  ],
+  [
+    "impersonation-no-organization",
+    "To konto nie należy do żadnej organizacji, więc nie można się pod nie podszyć",
+    "This account has no organization, so you cannot sign in as it",
   ],
   [
     "impersonating",
@@ -128,12 +134,14 @@ const REMOVED_FLAT_KEYS = [
 ];
 
 describe("USERS_ERROR_CODES", () => {
-  it("has exactly the nineteen users codes of the message table", () => {
+  it("has exactly the twenty-one users codes of the message table", () => {
     expect([...USERS_ERROR_CODES].sort()).toEqual([
       "users.already-suspended",
       "users.ban-failed",
       "users.impersonating",
       "users.impersonation-log-failed",
+      "users.impersonation-no-organization",
+      "users.impersonation-start-failed",
       "users.invite-email-exists",
       "users.invite-failed",
       "users.last-admin",
@@ -165,11 +173,11 @@ describe("users i18n files", () => {
     },
   );
 
-  it("has the same error names in both locale files, exactly the nineteen", () => {
+  it("has the same error names in both locale files, exactly the twenty-one", () => {
     const names = (locale: Record<string, unknown>) =>
       Object.keys(locale.errors as Record<string, string>).sort();
     expect(names(pl)).toEqual(names(en));
-    expect(names(pl)).toHaveLength(19);
+    expect(names(pl)).toHaveLength(21);
   });
 
   it.each(REMOVED_FLAT_KEYS)("no longer has the flat key %s", (key) => {
