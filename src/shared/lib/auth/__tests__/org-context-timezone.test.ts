@@ -103,6 +103,7 @@ describe("getOrgContext: effective timezone of a member", () => {
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 
@@ -125,6 +126,7 @@ describe("getOrgContext: effective timezone of a member", () => {
     await expect(getOrgContext()).resolves.toMatchObject({
       orgRole: "admin",
       timezone: "America/New_York",
+      impersonatedBy: null,
     });
   });
 
@@ -173,6 +175,7 @@ describe("getOrgContext: effective timezone of a superadmin in service mode", ()
       userRole: "superadmin",
       serviceMode: true,
       timezone: "Asia/Tokyo",
+      impersonatedBy: null,
     });
   });
 

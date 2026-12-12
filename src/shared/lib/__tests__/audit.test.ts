@@ -117,8 +117,14 @@ describe("auditActor", () => {
         userRole: "superadmin",
         serviceMode: true,
         timezone: "UTC",
+        impersonatedBy: null,
       }),
-    ).toEqual({ organizationId: "o1", actorUserId: "u1", serviceMode: true });
+    ).toStrictEqual({
+      organizationId: "o1",
+      actorUserId: "u1",
+      serviceMode: true,
+      impersonatedBy: null,
+    });
   });
 
   it("członek poza trybem serwisowym → serviceMode false", () => {
@@ -130,8 +136,48 @@ describe("auditActor", () => {
         userRole: "user",
         serviceMode: false,
         timezone: "UTC",
+        impersonatedBy: null,
       }),
-    ).toEqual({ organizationId: "o9", actorUserId: "u2", serviceMode: false });
+    ).toStrictEqual({
+      organizationId: "o9",
+      actorUserId: "u2",
+      serviceMode: false,
+      impersonatedBy: null,
+    });
+  });
+
+  it("impersonation session → the target is the actor and the real person is impersonatedBy", () => {
+    expect(
+      auditActor({
+        userId: "u-target",
+        organizationId: "org-a",
+        orgRole: "member",
+        userRole: "user",
+        serviceMode: false,
+        timezone: "UTC",
+        impersonatedBy: "u-admin",
+      }),
+    ).toStrictEqual({
+      organizationId: "org-a",
+      actorUserId: "u-target",
+      serviceMode: false,
+      impersonatedBy: "u-admin",
+    });
+  });
+
+  it("no impersonation → impersonatedBy is null, not undefined", () => {
+    const actor = auditActor({
+      userId: "u-target",
+      organizationId: "org-a",
+      orgRole: "member",
+      userRole: "user",
+      serviceMode: false,
+      timezone: "UTC",
+      impersonatedBy: null,
+    });
+
+    expect(actor).toHaveProperty("impersonatedBy", null);
+    expect(actor.impersonatedBy).not.toBe("u-target");
   });
 });
 

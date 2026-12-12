@@ -802,6 +802,7 @@ describe("adminCreate: organizations.created", () => {
         organizationId: "org-2",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           name: "Acme Corp",
           slug: "acme-corp",
@@ -829,6 +830,7 @@ describe("adminCreate: organizations.created", () => {
         organizationId: "org-2",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { name: "!!!", slug: "test-projekt", ownerUserId: "user-1" },
       },
     ]);
@@ -853,6 +855,7 @@ describe("adminCreate: organizations.created", () => {
         organizationId: "org-old",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { memberId: "member-2", userId: "user-1", role: "owner" },
       },
     ]);
@@ -945,6 +948,7 @@ describe("adminCreate: seed hooks", () => {
         organizationId: "org-old",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { memberId: "member-2", userId: "user-1", role: "owner" },
       },
     ]);
@@ -1089,6 +1093,7 @@ describe("adminCreate: organizations.member-added", () => {
         organizationId: "org-old",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { memberId: "member-2", userId: "user-1", role: "owner" },
       },
     ]);
@@ -1123,6 +1128,7 @@ describe("adminCreate: organizations.member-added", () => {
         organizationId: "org-old",
         actorUserId: "u-b",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { memberId: "member-1", userId: "u-b", role: "owner" },
       },
     ]);
@@ -1143,6 +1149,7 @@ describe("adminCreate: organizations.member-added", () => {
         organizationId: "org-2",
         actorUserId: "user-3",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { memberId: "member-4", userId: "user-3", role: "owner" },
       },
     ]);

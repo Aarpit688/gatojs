@@ -112,6 +112,7 @@ describe("event bus probe: delivery", () => {
           organizationId: "org-a",
           actorUserId: "u1",
           serviceMode: false,
+          impersonatedBy: null,
           payload: { id: "1" },
           depth: 0,
           rejected: null,
@@ -142,6 +143,7 @@ describe("event bus probe: delivery", () => {
       organizationId: "org-b",
       actorUserId: null,
       serviceMode: true,
+      impersonatedBy: null,
       payload: { id: "9" },
       subscribers: [],
     });

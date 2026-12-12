@@ -52,6 +52,7 @@ function deletedEvent(
     organizationId,
     actorUserId: "user-1",
     serviceMode: false,
+    impersonatedBy: null,
     payload: { name: "Org" },
     ...overrides,
   };

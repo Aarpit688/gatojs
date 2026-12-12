@@ -50,6 +50,7 @@ const ADMIN = {
   userRole: "admin",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 const MEMBER = { ...ADMIN, orgRole: "member", userRole: "user" };

@@ -120,6 +120,7 @@ describe("can with the default roles of a permission", () => {
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     };
     expect(can(context, "uploads.delete-others")).toBe(true);
   });

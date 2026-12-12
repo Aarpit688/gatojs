@@ -58,6 +58,7 @@ const context: OrgContext = {
   userRole: "user",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 const command = defineCommand({

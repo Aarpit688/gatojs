@@ -107,6 +107,7 @@ beforeEach(() => {
     userRole: "user",
     serviceMode: false,
     timezone: "Europe/Warsaw",
+    impersonatedBy: null,
   });
 });
 

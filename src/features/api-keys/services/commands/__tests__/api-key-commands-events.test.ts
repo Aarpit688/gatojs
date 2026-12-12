@@ -329,6 +329,7 @@ describe("createApiKeyCommand events", () => {
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           apiKeyId: NEW_KEY_ID,
           name: "Integracja CRM",
@@ -451,6 +452,7 @@ describe("revokeApiKeyCommand events", () => {
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { apiKeyId: KEY_ID },
       },
     ]);
@@ -546,6 +548,7 @@ describe("deleteApiKeyCommand events", () => {
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { apiKeyId: KEY_ID },
       },
     ]);

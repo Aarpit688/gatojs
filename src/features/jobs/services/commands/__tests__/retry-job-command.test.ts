@@ -74,6 +74,7 @@ const ADMIN_CONTEXT = {
   userRole: "admin",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 const INPUT = { job: "jobs.fixture-system", jobId: "42" };

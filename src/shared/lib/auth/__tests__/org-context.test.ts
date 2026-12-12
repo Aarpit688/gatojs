@@ -131,6 +131,7 @@ describe("getOrgContext", () => {
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
     expect(mockMemberFindFirst).toHaveBeenCalledWith({
       where: { organizationId: "org-2", userId: "u1" },
@@ -180,6 +181,7 @@ describe("getOrgContext", () => {
       userRole: "admin",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 
@@ -244,6 +246,7 @@ describe("getOrgContext superadmina", () => {
       userRole: "superadmin",
       serviceMode: true,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 
@@ -265,6 +268,7 @@ describe("getOrgContext superadmina", () => {
       userRole: "superadmin",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 
@@ -279,6 +283,7 @@ describe("getOrgContext superadmina", () => {
       orgRole: "owner",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 
@@ -346,6 +351,7 @@ describe("getOrgContext superadmina", () => {
       userRole: "superadmin",
       serviceMode: true,
       timezone: "UTC",
+      impersonatedBy: null,
     });
     expect(mockGetSession).toHaveBeenCalledWith(
       expect.objectContaining({ query: { disableCookieCache: true } }),
@@ -386,6 +392,7 @@ describe("getOrgContext superadmina", () => {
       orgRole: "owner",
       serviceMode: true,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 });

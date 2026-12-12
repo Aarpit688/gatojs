@@ -73,6 +73,7 @@ const ADMIN_CONTEXT = {
   userRole: "admin",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 function nextRedirect(): Error {

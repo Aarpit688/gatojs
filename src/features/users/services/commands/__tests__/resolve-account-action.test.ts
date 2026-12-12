@@ -19,6 +19,7 @@ const ADMIN_CONTEXT = {
   userRole: "admin",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 const SUPERADMIN_CONTEXT = {
@@ -28,6 +29,7 @@ const SUPERADMIN_CONTEXT = {
   userRole: "superadmin",
   serviceMode: true,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 const MEMBER_CONTEXT = {
@@ -37,6 +39,7 @@ const MEMBER_CONTEXT = {
   userRole: "user",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 const TARGET_ROW = {
