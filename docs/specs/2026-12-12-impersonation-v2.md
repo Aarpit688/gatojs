@@ -1,6 +1,6 @@
 # Impersonation v2: spec
 
-Date: 2026-12-12, against `main` at `92773173` · Status: decisions D1–D8 confirmed by the owner (2026-12-12); open questions pending
+Date: 2026-12-12, against `main` at `92773173` · Status: accepted; D1–D8 and all open questions decided by the owner on 2026-12-12
 
 Drafted by an agent. Predecessors: [ADR-19](../adrs/19-superadmin-is-a-service-role-and-its-accounts-are-untouchable-for-admin.md) (superadmin), [ADR-20](../adrs/20-impersonation-depends-on-the-role-and-admin-impersonation.md) (who may impersonate whom), [ADR-82](../adrs/82-account-suspension-uses-the-native-better-auth-ban-and-admin-account-actions-are-audited-commands.md) (audited admin commands, closed direct endpoints, translated messages).
 
@@ -206,14 +206,14 @@ Security logic (auth, roles, guards) can't have surviving mutants without a just
 
 Tasks 1 and 2 can start in parallel; 3 needs 1 and 2; 4 and 6 need 3; 5 needs 1.
 
-## Open questions
+## Questions (decided)
 
-An answered question is moved to Decisions.
+All questions were answered by the owner on 2026-12-12; each answer follows its recommendation.
 
-1. [open] A target with no organization membership: refuse the start or allow it? Audit rows and events need an organization, and `getOrgContext()` throws for such a session. Recommendation: refuse with `users.impersonation-no-organization` (nothing useful to support, and no audit-able home); revisit if accounts without organizations appear.
-2. [open] Should the actor see the reason in the banner? Recommendation: yes, for the actor only (it helps them keep the context); never for the target.
-3. [open] Should an admin (with `ADMIN_IMPERSONATION=true`) be subject to the same reason, duration and notification rules as a superadmin? Recommendation: yes, the same rules for both; only the wording of the notice differs (D5).
-4. [open] Emit an `impersonation.expired` event through a `jobs` schedule when a session lapses without a stop? Recommendation: no for now; the start row has `expiresAt`. Revisit if auditors ask for an explicit closing row.
-5. [open] An in-app "your account was accessed on <date>" notice on the user's next sign-in, in addition to the email? Recommendation: not in this spec; a follow-up once a user-notification surface exists.
-6. [open] Should writes during impersonation by a superadmin need the service-mode style confirmation dialog? Recommendation: no (D6); the bar and the audit attribution are the safeguard.
-7. [open] Is 1800 seconds the right default, and 28800 the right upper bound of the env? Recommendation: yes, 30 minutes default; 8 hours cap, so a project cannot make an impersonation session outlive a working day.
+1. [decided by the owner, 2026-12-12, as recommended] A target with no organization membership: refuse the start or allow it? Audit rows and events need an organization, and `getOrgContext()` throws for such a session. Recommendation: refuse with `users.impersonation-no-organization` (nothing useful to support, and no audit-able home); revisit if accounts without organizations appear.
+2. [decided by the owner, 2026-12-12, as recommended] Should the actor see the reason in the banner? Recommendation: yes, for the actor only (it helps them keep the context); never for the target.
+3. [decided by the owner, 2026-12-12, as recommended] Should an admin (with `ADMIN_IMPERSONATION=true`) be subject to the same reason, duration and notification rules as a superadmin? Recommendation: yes, the same rules for both; only the wording of the notice differs (D5).
+4. [decided by the owner, 2026-12-12, as recommended] Emit an `impersonation.expired` event through a `jobs` schedule when a session lapses without a stop? Recommendation: no for now; the start row has `expiresAt`. Revisit if auditors ask for an explicit closing row.
+5. [decided by the owner, 2026-12-12, as recommended] An in-app "your account was accessed on <date>" notice on the user's next sign-in, in addition to the email? Recommendation: not in this spec; a follow-up once a user-notification surface exists.
+6. [decided by the owner, 2026-12-12, as recommended] Should writes during impersonation by a superadmin need the service-mode style confirmation dialog? Recommendation: no (D6); the bar and the audit attribution are the safeguard.
+7. [decided by the owner, 2026-12-12, as recommended] Is 1800 seconds the right default, and 28800 the right upper bound of the env? Recommendation: yes, 30 minutes default; 8 hours cap, so a project cannot make an impersonation session outlive a working day.
