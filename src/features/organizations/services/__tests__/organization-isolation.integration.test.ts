@@ -203,6 +203,7 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
       userRole: "admin",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 
@@ -513,6 +514,7 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
       userRole: "superadmin",
       serviceMode: true,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 
@@ -615,6 +617,7 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
     const data = await getOrganizationMembersQuery();
     expect(data.organizationName).toBe("Org B");
@@ -658,6 +661,7 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
       userRole: "superadmin",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
   });
 });

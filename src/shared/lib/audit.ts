@@ -16,17 +16,22 @@ export interface AuditEvent {
   channel?: AuditChannel;
   credentialId?: string | null;
   serviceMode?: boolean;
+  impersonatedBy?: string | null;
 }
 
 export type AuditSink = (event: AuditEvent) => Promise<void>;
 
 export function auditActor(
   context: OrgContext,
-): Pick<AuditEvent, "organizationId" | "actorUserId" | "serviceMode"> {
+): Pick<
+  AuditEvent,
+  "organizationId" | "actorUserId" | "serviceMode" | "impersonatedBy"
+> {
   return {
     organizationId: context.organizationId,
     actorUserId: context.userId,
     serviceMode: context.serviceMode,
+    impersonatedBy: context.impersonatedBy,
   };
 }
 

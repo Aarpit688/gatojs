@@ -51,6 +51,7 @@ const CONTEXT_A: OrgContext = {
   userRole: "user",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 const RENDER_PDF_K1_ORG_A =

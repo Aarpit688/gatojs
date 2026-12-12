@@ -275,6 +275,7 @@ describe("adminRemove event", () => {
         organizationId: org.id,
         actorUserId: null,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: leaving.id },
       },
     ]);

@@ -216,6 +216,7 @@ describe("users.remove: success", () => {
         organizationId: "org-1",
         actorUserId: "a1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
     ]);

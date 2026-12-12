@@ -193,6 +193,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-only",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-new", email: "jan@example.com" },
       },
     ]);
@@ -210,6 +211,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-only",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-of-user-new",
           userId: "user-new",
@@ -244,6 +246,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "inv-1", userId: "user-new" },
       },
     ]);
@@ -253,6 +256,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-of-user-new",
           userId: "user-new",
@@ -280,6 +284,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-new", email: "jan@example.com" },
       },
     ]);
@@ -296,6 +301,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-new",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-new", email: "jan@example.com" },
       },
     ]);
@@ -305,6 +311,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-new",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           name: "Jan — organizacja",
           slug: "jan-organizacja-abcd1234",
@@ -392,6 +399,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-7",
         actorUserId: "user-direct",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-direct", email: "direct@example.com" },
       },
     ]);
@@ -401,6 +409,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-7",
         actorUserId: "user-direct",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-of-user-direct",
           userId: "user-direct",
@@ -432,6 +441,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-7",
         actorUserId: "user-direct",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "inv-77", userId: "user-direct" },
       },
     ]);
@@ -441,6 +451,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         organizationId: "org-7",
         actorUserId: "user-direct",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-of-user-direct",
           userId: "user-direct",
@@ -633,6 +644,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-new", email: "ewa@example.com" },
       },
     ]);
@@ -647,6 +659,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "inv-1", userId: "user-new" },
       },
     ]);
@@ -679,6 +692,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-only",
         actorUserId: "user-ewa",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-ewa", email: "ewa@example.com" },
       },
     ]);
@@ -688,6 +702,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-only",
         actorUserId: "user-ewa",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-of-user-ewa",
           userId: "user-ewa",
@@ -716,6 +731,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-only",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-new", email: "jan@example.com" },
       },
     ]);
@@ -742,6 +758,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-new", email: "jan@example.com" },
       },
     ]);
@@ -756,6 +773,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "inv-1", userId: "user-new" },
       },
     ]);
@@ -765,6 +783,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-invited",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-of-user-new",
           userId: "user-new",
@@ -792,6 +811,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         organizationId: "org-only",
         actorUserId: "user-new",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "user-new", email: "jan@example.com" },
       },
     ]);

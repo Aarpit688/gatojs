@@ -6,11 +6,15 @@ import {
 
 function auditOrigin(
   event: DomainEvent,
-): Pick<AuditEvent, "organizationId" | "actorUserId" | "serviceMode"> {
+): Pick<
+  AuditEvent,
+  "organizationId" | "actorUserId" | "serviceMode" | "impersonatedBy"
+> {
   return {
     organizationId: event.organizationId,
     actorUserId: event.actorUserId,
     serviceMode: event.serviceMode,
+    impersonatedBy: event.impersonatedBy,
   };
 }
 

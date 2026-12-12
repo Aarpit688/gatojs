@@ -205,6 +205,7 @@ describe("users.send-password-reset: success", () => {
         organizationId: "org-1",
         actorUserId: "a1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
     ]);
@@ -410,6 +411,7 @@ describe("users.revoke-sessions: success", () => {
         organizationId: "org-1",
         actorUserId: "a1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
     ]);

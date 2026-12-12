@@ -265,6 +265,7 @@ describe("users.remove: what the removal deletes on real Postgres", () => {
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: world.target.id },
       },
     ]);

@@ -370,3 +370,83 @@ describe("generated registry with audit-logs", () => {
     );
   });
 });
+
+function impersonatedEvent(
+  name: string,
+  payload: unknown,
+  impersonatedBy: string | null,
+) {
+  return Object.freeze({
+    name,
+    organizationId: "org-a",
+    actorUserId: "user-target",
+    serviceMode: false,
+    impersonatedBy,
+    payload: Object.freeze(payload),
+  });
+}
+
+describe("organizationAuditSubscribers: impersonation attribution", () => {
+  it("users.invited with impersonatedBy u-admin files the row with impersonatedBy u-admin and the actor unchanged", async () => {
+    await onlySubscriberOf("users.invited").run(
+      impersonatedEvent(
+        "users.invited",
+        { invitationId: "inv-1", email: "nowy@a.example", role: "member" },
+        "u-admin",
+      ),
+    );
+
+    expect(onlyAuditEntry()).toStrictEqual({
+      organizationId: "org-a",
+      actorUserId: "user-target",
+      serviceMode: false,
+      impersonatedBy: "u-admin",
+      action: "member.invited",
+      entityType: "invitation",
+      entityId: "inv-1",
+      newData: { email: "nowy@a.example", role: "member" },
+    });
+  });
+
+  it("users.invited with impersonatedBy null files the row with impersonatedBy null", async () => {
+    await onlySubscriberOf("users.invited").run(
+      impersonatedEvent(
+        "users.invited",
+        { invitationId: "inv-1", email: "nowy@a.example", role: "member" },
+        null,
+      ),
+    );
+
+    expect(onlyAuditEntry()).toHaveProperty("impersonatedBy", null);
+  });
+
+  it.each([
+    ["users.invitation-canceled", { invitationId: "inv-2" }],
+    ["users.invitation-accepted", { invitationId: "inv-3", userId: "u-m" }],
+    [
+      "organizations.member-role-changed",
+      { memberId: "m1", userId: "u-m", previousRole: "member", role: "admin" },
+    ],
+    [
+      "organizations.member-removed",
+      { memberId: "m1", userId: "u-m", role: "member" },
+    ],
+    [
+      "organizations.timezone-changed",
+      { previous: null, timezone: "Europe/Warsaw" },
+    ],
+    ["users.removed", { userId: "u-m", email: "m@a.example" }],
+  ])(
+    "%s carries impersonatedBy into the audit entry",
+    async (name, payload) => {
+      await onlySubscriberOf(name).run(
+        impersonatedEvent(name, payload, "u-admin"),
+      );
+
+      expect(onlyAuditEntry()).toMatchObject({
+        actorUserId: "user-target",
+        impersonatedBy: "u-admin",
+      });
+    },
+  );
+});

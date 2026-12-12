@@ -67,6 +67,7 @@ describe("createOrganizationWithOwnerCommand", () => {
         organizationId: "org-1",
         actorUserId: "u1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { name: "Acme", slug: "acme", ownerUserId: "u1" },
       },
     ]);
@@ -86,6 +87,7 @@ describe("createOrganizationWithOwnerCommand", () => {
         organizationId: "org-2",
         actorUserId: "u7",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { name: "Beta", slug: "beta-12345678", ownerUserId: "u7" },
       },
     ]);

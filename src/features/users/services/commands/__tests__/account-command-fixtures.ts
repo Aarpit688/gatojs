@@ -331,6 +331,7 @@ export const ADMIN_CONTEXT = {
   userRole: "admin",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const SUPERADMIN_MEMBER_CONTEXT = {
@@ -340,6 +341,7 @@ export const SUPERADMIN_MEMBER_CONTEXT = {
   userRole: "superadmin",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const SUPERADMIN_SERVICE_CONTEXT = {
@@ -349,6 +351,7 @@ export const SUPERADMIN_SERVICE_CONTEXT = {
   userRole: "superadmin",
   serviceMode: true,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const MEMBER_CONTEXT = {
@@ -358,6 +361,7 @@ export const MEMBER_CONTEXT = {
   userRole: "user",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const OWNER_CONTEXT = {
@@ -367,6 +371,7 @@ export const OWNER_CONTEXT = {
   userRole: "user",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const SESSION_OF = {
