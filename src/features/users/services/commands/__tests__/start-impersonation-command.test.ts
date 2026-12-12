@@ -69,6 +69,7 @@ vi.mock("@/server-registry.generated", () => ({
   moduleSubscribers: [],
 }));
 
+import { logger } from "@/shared/lib/logger";
 import { readImpersonationStart } from "@/shared/lib/auth/impersonation-start-scope";
 import { startImpersonationCommand } from "../start-impersonation-command";
 import {
@@ -611,6 +612,70 @@ describe("users.start-impersonation: service mode", () => {
     );
 
     expect(result).toEqual(SERVICE_MODE_RESULTS.pl);
+    expectNothingStarted();
+  });
+});
+
+describe("users.start-impersonation: failure after the auth call", () => {
+  it("auth.api.impersonateUser rejecting logs the failure with the actor and the target", async () => {
+    const failureOfAuth = new Error("auth down");
+    mockImpersonateUser.mockRejectedValue(failureOfAuth);
+
+    await startImpersonationCommand(
+      { userId: "u-target", reason: "TICKET-1" },
+      CONFIRMATION,
+    );
+
+    expect(logger.error).toHaveBeenCalledWith(
+      "[USERS] Impersonation start failed",
+      expect.objectContaining({
+        err: failureOfAuth,
+        actorUserId: "s1",
+        userId: "u-target",
+      }),
+    );
+  });
+
+  it.each(LOCALES)(
+    "forwardAuthCookies rejecting gives users.impersonation-start-failed in %s and logs it",
+    async (locale) => {
+      translationState.locale = locale;
+      const failureOfCookies = new Error("cookies unavailable");
+      mockForwardAuthCookies.mockRejectedValue(failureOfCookies);
+
+      const result = await startImpersonationCommand(
+        { userId: "u-target", reason: "TICKET-1" },
+        CONFIRMATION,
+      );
+
+      expect(result).toEqual(START_FAILED[locale]);
+      expect(logger.error).toHaveBeenCalledWith(
+        "[USERS] Impersonation start failed",
+        expect.objectContaining({
+          err: failureOfCookies,
+          actorUserId: "s1",
+          userId: "u-target",
+        }),
+      );
+    },
+  );
+
+  it("a session user who is not a global admin is core.denied before the context or the target are read", async () => {
+    mockEnv.ADMIN_IMPERSONATION = true;
+    mockGetOrgContext.mockResolvedValue(ADMIN);
+    mockGetSession.mockResolvedValue({
+      user: { id: "a1", role: "user" },
+      session: {},
+    });
+
+    const result = await startImpersonationCommand({
+      userId: "u-target",
+      reason: "TICKET-1",
+    });
+
+    expect(result).toEqual(DENIED.pl);
+    expect(mockGetOrgContext).not.toHaveBeenCalled();
+    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
     expectNothingStarted();
   });
 });

@@ -28,12 +28,16 @@ const TARGETS: readonly (UserRole | null)[] = [
 
 type Input = Omit<
   Parameters<typeof assertAdminActionAllowed>[0],
-  "impersonationStartOpen"
-> & { impersonationStartOpen?: boolean };
+  "impersonationStartOpen" | "sessionImpersonatedBy"
+> & { impersonationStartOpen?: boolean; sessionImpersonatedBy?: string | null };
 
 function caughtError(input: Input): unknown {
   try {
-    assertAdminActionAllowed({ impersonationStartOpen: true, ...input });
+    assertAdminActionAllowed({
+      impersonationStartOpen: true,
+      sessionImpersonatedBy: null,
+      ...input,
+    });
   } catch (error) {
     return error;
   }

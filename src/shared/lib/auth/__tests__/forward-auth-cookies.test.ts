@@ -14,6 +14,13 @@ beforeEach(() => {
 });
 
 describe("forwardAuthCookies", () => {
+  it("headers without set-cookie neither read nor write any cookie", async () => {
+    await forwardAuthCookies(new Headers());
+
+    expect(mockCookies).not.toHaveBeenCalled();
+    expect(mockCookieStore.set).not.toHaveBeenCalled();
+  });
+
   it("przenosi ciasteczko sesji z nazwą, wartością i atrybutami", async () => {
     await forwardAuthCookies(
       new Headers({

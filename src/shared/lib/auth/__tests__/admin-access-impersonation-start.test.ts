@@ -22,6 +22,7 @@ function inputFor(overrides: Partial<Input>): Input {
     requestedRole: null,
     adminImpersonation: false,
     impersonationStartOpen: false,
+    sessionImpersonatedBy: null,
     ...overrides,
   };
 }
@@ -211,5 +212,59 @@ describe("assertAdminActionAllowed: the start scope opens nothing else", () => {
     ]);
     expect(ADMIN_TARGET_PATHS).toContain(IMPERSONATE_PATH);
     expect(CLOSED_ADMIN_PATHS).not.toContain(IMPERSONATE_PATH);
+  });
+});
+
+describe("assertAdminActionAllowed: a start from an impersonation session", () => {
+  it.each([
+    ["superadmin", "user", false],
+    ["superadmin", "admin", false],
+    ["admin", "user", true],
+  ] as const)(
+    "actor %s on target %s (ADMIN_IMPERSONATION=%s) is refused with the scope open when the session is already impersonated",
+    (actorRole, targetRole, adminImpersonation) => {
+      const error = caughtError(
+        inputFor({
+          actorRole,
+          targetRole,
+          adminImpersonation,
+          impersonationStartOpen: true,
+          sessionImpersonatedBy: "u-super",
+        }),
+      );
+
+      expect(error).toBeInstanceOf(APIError);
+      expect(error).toMatchObject({
+        status: "FORBIDDEN",
+        statusCode: 403,
+        body: { message: NO_IMPERSONATION_MESSAGE },
+      });
+    },
+  );
+
+  it("the same call passes when the session is not impersonated", () => {
+    expect(
+      caughtError(
+        inputFor({ impersonationStartOpen: true, sessionImpersonatedBy: null }),
+      ),
+    ).toBeNull();
+  });
+
+  it.each([
+    "/admin/stop-impersonating",
+    "/admin/list-users",
+    "/admin/update-user",
+  ])("%s is not affected by an impersonated session", (path) => {
+    expect(
+      caughtError(
+        inputFor({
+          path,
+          actorRole: "superadmin",
+          targetRole: "user",
+          impersonationStartOpen: true,
+          sessionImpersonatedBy: "u-super",
+        }),
+      ),
+    ).toBeNull();
   });
 });

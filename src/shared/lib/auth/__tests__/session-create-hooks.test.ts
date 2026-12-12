@@ -158,3 +158,34 @@ describe("databaseHooks.session.create.before: impersonation reason", () => {
     );
   });
 });
+
+describe("databaseHooks.session.create.before: reason only with an impersonator", () => {
+  async function runBefore(session: Record<string, unknown>) {
+    const before = auth.options.databaseHooks?.session?.create?.before;
+    const result = await withImpersonationStart("TICKET-42", async () =>
+      before?.(session as never),
+    );
+    return (result as { data: { impersonationReason?: string | null } }).data;
+  }
+
+  it("impersonatedBy null inside an open scope gets no reason", async () => {
+    const data = await runBefore({ userId: "user-1", impersonatedBy: null });
+
+    expect(data.impersonationReason ?? null).toBeNull();
+  });
+
+  it("a session without the impersonatedBy key inside an open scope gets no reason", async () => {
+    const data = await runBefore({ userId: "user-1" });
+
+    expect(data.impersonationReason ?? null).toBeNull();
+  });
+
+  it("impersonatedBy set inside an open scope gets the reason", async () => {
+    const data = await runBefore({
+      userId: "user-1",
+      impersonatedBy: "u-super",
+    });
+
+    expect(data.impersonationReason).toBe("TICKET-42");
+  });
+});

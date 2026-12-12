@@ -293,3 +293,124 @@ describe("POST /admin/impersonate-user on the real auth", () => {
     expect(rows).toEqual([{ impersonatedBy: null, impersonationReason: null }]);
   });
 });
+
+async function get(path: string, headers: Headers) {
+  return auth.handler(
+    new Request(`http://localhost:3000/api/auth${path}`, {
+      method: "GET",
+      headers,
+    }),
+  );
+}
+
+function setCookieValue(response: Response, name: string): string {
+  const matching = response.headers
+    .getSetCookie()
+    .filter((setCookie) => setCookie.startsWith(`${name}=`))
+    .map((setCookie) => setCookie.slice(name.length + 1).split(";")[0] ?? "");
+  return decodeURIComponent(matching.at(-1) ?? "");
+}
+
+describe("the impersonation reason stays server-side", () => {
+  async function startAndTargetHeaders() {
+    const started = await withImpersonationStart("TICKET-SECRET", () =>
+      post("/admin/impersonate-user", world.superadminHeaders, {
+        userId: world.target.id,
+      }),
+    );
+    const org = await prisma.organization.findFirstOrThrow({
+      select: { id: true },
+    });
+    const targetOwnHeaders = await headersFor(world.target.id, org.id);
+    return { started, targetOwnHeaders };
+  }
+
+  it("the target's own session listing carries no impersonationReason on any session", async () => {
+    const { started, targetOwnHeaders } = await startAndTargetHeaders();
+    expect(started.status).toBe(200);
+
+    const response = await get("/list-sessions", targetOwnHeaders);
+
+    expect(response.status).toBe(200);
+    const sessions = (await response.json()) as Record<string, unknown>[];
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(JSON.stringify(sessions)).not.toContain("TICKET-SECRET");
+    for (const session of sessions) {
+      expect(session).not.toHaveProperty("impersonationReason");
+    }
+  });
+
+  it("the impersonation session's own get-session response carries no impersonationReason", async () => {
+    const { started } = await startAndTargetHeaders();
+
+    const response = await get("/get-session", cookieHeaderFrom(started));
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      session: Record<string, unknown>;
+    };
+    expect(body.session.impersonatedBy).toBe(world.superadmin.id);
+    expect(body.session).not.toHaveProperty("impersonationReason");
+  });
+
+  it("the start response body and the session_data cookie carry no impersonationReason", async () => {
+    const { started } = await startAndTargetHeaders();
+
+    expect(JSON.stringify(await started.clone().json())).not.toContain(
+      "impersonationReason",
+    );
+    const sessionData = setCookieValue(started, "better-auth.session_data");
+    expect(sessionData).not.toBe("");
+    expect(
+      Buffer.from(sessionData, "base64url").toString("utf8"),
+    ).not.toContain("impersonationReason");
+    expect(JSON.stringify(started.headers.getSetCookie())).not.toContain(
+      "TICKET-SECRET",
+    );
+  });
+
+  it("the reason is still stored on the database row", async () => {
+    await startAndTargetHeaders();
+
+    expect(await targetSessionRows()).toContainEqual({
+      impersonatedBy: world.superadmin.id,
+      impersonationReason: "TICKET-SECRET",
+    });
+  });
+});
+
+describe("a start from an already impersonated session is refused by the hook", () => {
+  it("inside the scope, a superadmin session carrying impersonatedBy gets 403 and creates no session", async () => {
+    const org = await prisma.organization.findFirstOrThrow({
+      select: { id: true },
+    });
+    const forged = await prisma.session.create({
+      data: {
+        userId: world.superadmin.id,
+        token: "token-forged-impersonated-superadmin",
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        activeOrganizationId: org.id,
+        impersonatedBy: world.admin.id,
+      },
+      select: { token: true },
+    });
+    const cookie = await serializeSignedCookie(
+      "better-auth.session_token",
+      forged.token,
+      process.env.BETTER_AUTH_SECRET ?? "",
+    );
+    const headers = new Headers({ cookie: cookie.split(";")[0] ?? "" });
+
+    const error = await rejection(
+      withImpersonationStart("TICKET-1", () =>
+        auth.api.impersonateUser({
+          headers,
+          body: { userId: world.target.id },
+        }),
+      ),
+    );
+
+    expect(error).toMatchObject({ status: "FORBIDDEN", statusCode: 403 });
+    expect(await targetSessionRows()).toEqual([]);
+  });
+});

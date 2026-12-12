@@ -46,6 +46,7 @@ vi.mock("@/shared/lib/mailer", () => ({
   sendOrganizationInvitationEmail: vi.fn(async () => undefined),
 }));
 
+import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import {
   createOrganization,
@@ -420,5 +421,41 @@ describe("users.start-impersonation refusals on the real auth", () => {
       }),
     ).rejects.toMatchObject({ statusCode: 403 });
     expect(await impersonationRows(world.target.id)).toEqual([]);
+  });
+});
+
+describe("users.start-impersonation when the cookies cannot be forwarded", () => {
+  it("returns users.impersonation-start-failed, logs it and revokes the created impersonation session only", async () => {
+    const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    await headersFor(world.target.id, world.orgA.id);
+    const before = await prisma.session.count({
+      where: { userId: world.target.id },
+    });
+    cookieStore.set.mockImplementationOnce(() => {
+      throw new Error("cookies unavailable");
+    });
+
+    const result = await startAsSuperadmin(world.target.id, "TICKET-1");
+
+    expect(result).toEqual({
+      success: false,
+      code: "users.impersonation-start-failed",
+      error: "Nie udało się zalogować jako ten użytkownik",
+    });
+    expect(await impersonationRows(world.target.id)).toEqual([]);
+    expect(
+      await prisma.session.count({ where: { userId: world.target.id } }),
+    ).toBe(before);
+    expect(error).toHaveBeenCalledWith(
+      "[USERS] Impersonation start failed",
+      expect.objectContaining({
+        actorUserId: world.superadmin.id,
+        userId: world.target.id,
+      }),
+    );
+    expect(
+      await prisma.session.count({ where: { userId: world.superadmin.id } }),
+    ).toBe(1);
+    error.mockRestore();
   });
 });
