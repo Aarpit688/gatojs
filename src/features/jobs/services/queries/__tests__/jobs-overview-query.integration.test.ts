@@ -77,6 +77,7 @@ const ADMIN = {
   userRole: "admin",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 function envelope(

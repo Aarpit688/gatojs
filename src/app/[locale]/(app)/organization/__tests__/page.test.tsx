@@ -93,6 +93,7 @@ const OWNER = {
   userRole: "user",
   serviceMode: false,
   timezone: "America/New_York",
+  impersonatedBy: null,
 };
 
 function BillingSettings({ organizationId }: { organizationId: string }) {

@@ -117,6 +117,7 @@ function memberContext(overrides: Partial<OrgContext> = {}): OrgContext {
     userRole: "user",
     serviceMode: false,
     timezone: "UTC",
+    impersonatedBy: null,
     ...overrides,
   };
 }

@@ -210,6 +210,7 @@ describe("users.revoke-sessions on real Postgres", () => {
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: world.target.id },
       },
     ]);
@@ -343,6 +344,7 @@ describe("users.send-password-reset on real Postgres", () => {
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: world.target.id },
       },
     ]);

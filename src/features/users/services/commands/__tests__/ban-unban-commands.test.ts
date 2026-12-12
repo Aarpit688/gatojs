@@ -309,6 +309,7 @@ describe("users.ban: success", () => {
         organizationId: "org-1",
         actorUserId: "a1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           userId: "u1",
           reason: "chargeback abuse",
@@ -771,6 +772,7 @@ describe("users.unban: success", () => {
         organizationId: "org-1",
         actorUserId: "a1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
     ]);

@@ -16,6 +16,7 @@ model AuditLog {
   channel        AuditChannel @default(WEB)
   credentialId   String?      @map("credential_id")
   serviceMode    Boolean      @default(false) @map("service_mode")
+  impersonatedBy String?      @map("impersonated_by")
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -24,5 +25,6 @@ model AuditLog {
   @@index([organizationId, createdAt])
   @@index([organizationId, entityType, entityId])
   @@index([organizationId, userId, createdAt])
+  @@index([organizationId, impersonatedBy])
   @@map("audit_logs")
 }

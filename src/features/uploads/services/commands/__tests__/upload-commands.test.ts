@@ -485,6 +485,7 @@ describe("deleteUploadCommand", () => {
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { uploadId: UPLOAD_ID },
       },
     ]);
@@ -659,6 +660,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { uploadId: UPLOAD_ID },
       },
     ]);
@@ -802,6 +804,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
         organizationId: "org-1",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { uploadId: FOREIGN_ID },
       },
     ]);

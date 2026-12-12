@@ -656,6 +656,7 @@ describe("inviteUserCommand", () => {
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
+          impersonatedBy: null,
           payload: {
             invitationId: "inv-1",
             email: "jan@firma.pl",
@@ -667,6 +668,7 @@ describe("inviteUserCommand", () => {
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
+          impersonatedBy: null,
           payload: {
             memberId: "mem-new-1",
             userId: "new-user-1",
@@ -694,6 +696,7 @@ describe("inviteUserCommand", () => {
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
+          impersonatedBy: null,
           payload: {
             invitationId: "inv-1",
             email: "jan@firma.pl",
@@ -733,6 +736,7 @@ describe("inviteUserCommand", () => {
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
+          impersonatedBy: null,
           payload: {
             invitationId: "inv-1",
             email: "jan@firma.pl",
@@ -744,6 +748,7 @@ describe("inviteUserCommand", () => {
           organizationId: "org-1",
           actorUserId: "admin-1",
           serviceMode: false,
+          impersonatedBy: null,
           payload: {
             memberId: "mem-new-1",
             userId: "new-user-1",
@@ -766,6 +771,7 @@ describe("inviteUserCommand", () => {
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { memberId: "mem-77", userId: "user-77", role: "member" },
       });
     });
@@ -820,6 +826,7 @@ describe("inviteUserCommand", () => {
           organizationId: "org-9",
           actorUserId: "super-1",
           serviceMode: true,
+          impersonatedBy: null,
           payload: {
             invitationId: "inv-9",
             email: "ewa@firma.pl",
@@ -831,6 +838,7 @@ describe("inviteUserCommand", () => {
           organizationId: "org-9",
           actorUserId: "super-1",
           serviceMode: true,
+          impersonatedBy: null,
           payload: {
             memberId: "mem-org9-new-1",
             userId: "new-user-1",

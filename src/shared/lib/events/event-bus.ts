@@ -183,6 +183,7 @@ interface EventIdentity {
   organizationId: string;
   actorUserId: string | null;
   serviceMode?: boolean;
+  impersonatedBy?: string | null;
 }
 
 interface EmittedEvent {
@@ -202,6 +203,7 @@ function recordEvent(
     organizationId: emitted.identity.organizationId,
     actorUserId: emitted.identity.actorUserId,
     serviceMode: emitted.identity.serviceMode === true,
+    impersonatedBy: emitted.identity.impersonatedBy ?? null,
     payload: snapshot(emitted.payload),
     depth: emitted.depth,
     rejected,
@@ -290,6 +292,7 @@ export function createEventBus(input: EventBusInput): EventBus {
         organizationId: origin.organizationId,
         actorUserId: origin.actorUserId,
         serviceMode: origin.serviceMode === true,
+        impersonatedBy: origin.impersonatedBy ?? null,
         payload: deepFreeze(parsed.data),
       });
       const emitted = { identity: event, name, payload: event.payload, depth };

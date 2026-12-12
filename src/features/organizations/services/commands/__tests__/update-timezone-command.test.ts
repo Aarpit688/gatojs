@@ -166,6 +166,7 @@ const OWNER_CONTEXT = {
   userRole: "user",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 const SUPERADMIN_CONTEXT = {
@@ -175,6 +176,7 @@ const SUPERADMIN_CONTEXT = {
   userRole: "superadmin",
   serviceMode: true,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 const DENIED = {
@@ -245,6 +247,7 @@ describe("updateOrganizationTimezoneCommand: changing the zone", () => {
         organizationId: "org-a",
         actorUserId: "owner-a",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { previous: null, timezone: "Europe/Warsaw" },
       },
     ]);
@@ -489,6 +492,7 @@ describe("updateOrganizationTimezoneCommand: service mode", () => {
         organizationId: "org-a",
         actorUserId: "sa-1",
         serviceMode: true,
+        impersonatedBy: null,
         payload: { previous: null, timezone: "Europe/Warsaw" },
       },
     ]);

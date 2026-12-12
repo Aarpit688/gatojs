@@ -237,6 +237,7 @@ describe("users.invite: a before hook changes the input", () => {
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           invitationId: "inv-1",
           email: "jan@firma.pl",
@@ -248,6 +249,7 @@ describe("users.invite: a before hook changes the input", () => {
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-new-1",
           userId: "new-user-1",
@@ -655,6 +657,7 @@ describe("users.invite: users.invited is emitted only after a successful run", (
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           invitationId: "inv-1",
           email: "jan@firma.pl",
@@ -666,6 +669,7 @@ describe("users.invite: users.invited is emitted only after a successful run", (
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-new-1",
           userId: "new-user-1",

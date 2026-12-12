@@ -258,6 +258,7 @@ describe("users.ban on real Postgres", () => {
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           userId: world.target.id,
           reason: "chargeback abuse",
@@ -1129,6 +1130,7 @@ describe("users.unban on real Postgres", () => {
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: world.target.id },
       },
     ]);

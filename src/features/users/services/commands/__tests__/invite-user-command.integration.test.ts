@@ -390,6 +390,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           invitationId: invitation.id,
           email: "nowy@a.example",
@@ -401,6 +402,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
         organizationId: world.orgA.id,
         actorUserId: world.admin.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: invitedMember.id,
           userId: invitedUser.id,
@@ -488,6 +490,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
       organizationId: world.orgA.id,
       actorUserId: world.superadmin.id,
       serviceMode: true,
+      impersonatedBy: null,
       payload: {
         memberId: invitedMember.id,
         userId: invitedUser.id,
@@ -529,6 +532,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: newUser.id, email: "gosc@a.example" },
       },
       {
@@ -536,6 +540,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: invitation.id, userId: newUser.id },
       },
       {
@@ -543,6 +548,7 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
         organizationId: world.orgA.id,
         actorUserId: newUser.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { memberId: newMember.id, userId: newUser.id, role: "admin" },
       },
     ]);

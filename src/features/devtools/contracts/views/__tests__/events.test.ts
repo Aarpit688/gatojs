@@ -12,6 +12,7 @@ const eventData = (
   organizationId: "org-1",
   actorUserId: "user-1",
   serviceMode: false,
+  impersonatedBy: null,
   payload: {},
   depth: 0,
   rejected: null,

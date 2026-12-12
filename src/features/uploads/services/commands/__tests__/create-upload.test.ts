@@ -204,6 +204,7 @@ describe("readOrgContextForApi", () => {
         userRole: "user",
         serviceMode: false,
         timezone: "UTC",
+        impersonatedBy: null,
       },
     });
   });
@@ -678,6 +679,7 @@ describe("createUpload kody błędów i audyt", () => {
       organizationId: "org-a",
       actorUserId: "user-1",
       serviceMode: false,
+      impersonatedBy: null,
       action: "upload.created",
       entityType: "upload",
       entityId: result.body.id,

@@ -45,6 +45,7 @@ describe("invoices queued subscriber", () => {
       organizationId: "org-a",
       actorUserId: "user-a",
       serviceMode: false,
+      impersonatedBy: null,
       payload: { invoiceId: "inv-42" },
     });
 

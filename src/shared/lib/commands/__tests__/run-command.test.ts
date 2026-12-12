@@ -222,6 +222,7 @@ function memberContext(overrides: Partial<OrgContext> = {}): OrgContext {
     userRole: "user",
     serviceMode: false,
     timezone: "UTC",
+    impersonatedBy: null,
     ...overrides,
   };
 }
@@ -1221,6 +1222,30 @@ describe("runCommand: result and events", () => {
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
+        payload: { invitationId: "inv-1" },
+      },
+    ]);
+  });
+
+  it("a command run in an impersonation session delivers impersonatedBy to the subscriber with the target as actor", async () => {
+    mockGetOrgContext.mockResolvedValue(
+      memberContext({ userId: "u-target", impersonatedBy: "u-admin" }),
+    );
+    runSpy.mockImplementation(async (_input, _context, emit) => {
+      emit("users.invitation-canceled", { invitationId: "inv-1" });
+      return { success: true };
+    });
+
+    await runCommand(probeCommand(), { id: ID }, undefined);
+
+    expect(received).toEqual([
+      {
+        name: "users.invitation-canceled",
+        organizationId: "org-a",
+        actorUserId: "u-target",
+        serviceMode: false,
+        impersonatedBy: "u-admin",
         payload: { invitationId: "inv-1" },
       },
     ]);
@@ -1255,6 +1280,7 @@ describe("runCommand: result and events", () => {
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "inv-1" },
       },
       {
@@ -1262,6 +1288,7 @@ describe("runCommand: result and events", () => {
         organizationId: "org-a",
         actorUserId: "user-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "inv-2" },
       },
     ]);
@@ -1286,6 +1313,7 @@ describe("runCommand: result and events", () => {
         organizationId: "org-a",
         actorUserId: "super-1",
         serviceMode: true,
+        impersonatedBy: null,
         payload: { invitationId: "inv-1" },
       },
     ]);
@@ -1505,6 +1533,32 @@ describe("runCommand: the logged command errors", () => {
     expect(loggedCommandError().message).toBe(
       "organization-scoped field rejected for probe.scoped: organizationId",
     );
+  });
+
+  it("a hook adding a foreign organizationId is still rejected in an impersonation session", async () => {
+    mockGetOrgContext.mockResolvedValue(
+      memberContext({ impersonatedBy: "u-admin" }),
+    );
+    registerHooks(
+      hookEntry(
+        "probe",
+        "probe.foreign-impersonated",
+        () => ({ id: ID, organizationId: "org-b" }),
+        "probe.scoped",
+      ),
+    );
+
+    const result = await runCommand(
+      probeCommand({ key: "probe.scoped", input: ORG_INPUT }),
+      { id: ID },
+      undefined,
+    );
+
+    expect(result).toEqual(FAILURE_RESULT);
+    expect(loggedCommandError().message).toBe(
+      "organization-scoped field rejected for probe.scoped: organizationId",
+    );
+    expect(runSpy).not.toHaveBeenCalled();
   });
 
   it("a caller's foreign organizationId without hooks logs the organization-scoped CommandError", async () => {

@@ -27,6 +27,7 @@ const INVITED_EVENT = {
   organizationId: "org-a",
   actorUserId: "u1",
   serviceMode: false,
+  impersonatedBy: null,
   payload: { invitationId: "i1", email: "a@b.c", role: "member" },
 };
 
@@ -153,6 +154,7 @@ describe("createEventBus: delivery", () => {
         organizationId: "org-z",
         actorUserId: null,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u9", email: "x@y.z" },
       },
     ]);
@@ -224,6 +226,7 @@ describe("createEventBus: delivery", () => {
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invoiceId: "inv-7" },
       },
     ]);
@@ -1253,6 +1256,7 @@ describe("createEventBus: event schemas must be strip-mode z.object()", () => {
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { a: "v" },
       },
     ]);
@@ -1509,6 +1513,7 @@ describe("createEventBus: service mode comes only from the origin", () => {
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: true,
+        impersonatedBy: null,
         payload: { invitationId: "i1", email: "a@b.c", role: "member" },
       },
     ]);
