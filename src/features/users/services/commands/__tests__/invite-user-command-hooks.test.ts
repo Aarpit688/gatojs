@@ -52,8 +52,9 @@ vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/shared/lib/auth/welcome-set-password", () => ({
   createWelcomeSetPasswordUrl: mockCreateWelcomeUrl,
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendWelcomeSetPasswordEmail: mockSendWelcomeEmail,
+vi.mock("@/shared/lib/mail", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/mail")>()),
+  sendEmail: mockSendWelcomeEmail,
 }));
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
@@ -200,7 +201,7 @@ beforeEach(() => {
     return { user: { id: "new-user-1" } };
   });
   mockCreateWelcomeUrl.mockResolvedValue("http://localhost:3000/welcome");
-  mockSendWelcomeEmail.mockResolvedValue({ data: { id: "mail-1" } });
+  mockSendWelcomeEmail.mockResolvedValue({ ok: true, queued: false, id: null });
   mockTrackAudit.mockResolvedValue(undefined);
 });
 
@@ -639,7 +640,7 @@ describe("users.invite: users.invited is emitted only after a successful run", (
   it("the event comes after the welcome email", async () => {
     mockSendWelcomeEmail.mockImplementation(async () => {
       timeline.push("mail");
-      return { data: { id: "mail-1" } };
+      return { ok: true, queued: false, id: null };
     });
 
     await inviteUserCommand(validInput);

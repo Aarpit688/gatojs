@@ -30,11 +30,13 @@ vi.mock("@/i18n/routing", () => ({
     throw new Error(`NEXT_REDIRECT ${href}`);
   }),
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendWelcomeSetPasswordEmail: vi.fn(async () => ({ data: null })),
-  sendPasswordResetEmail: vi.fn(async () => undefined),
-  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
-}));
+import { captureMail } from "@/shared/lib/mail/testing";
+
+const mailCapture = captureMail();
+
+afterAll(() => {
+  mailCapture.restore();
+});
 
 import { auth } from "@/shared/lib/auth";
 import { withImpersonationStart } from "@/shared/lib/auth/impersonation-start-scope";

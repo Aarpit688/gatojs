@@ -1,8 +1,13 @@
 type Locale = "pl" | "en";
 
-export const translationState: { locale: Locale; reject: boolean } = {
+export const translationState: {
+  locale: Locale;
+  reject: boolean;
+  rejectLocale: boolean;
+} = {
   locale: "pl",
   reject: false,
+  rejectLocale: false,
 };
 
 const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
@@ -86,7 +91,12 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
 export const translationCalls: string[] = [];
 
 export const nextIntlServerDouble = {
-  getLocale: async () => translationState.locale,
+  getLocale: async () => {
+    if (translationState.rejectLocale) {
+      throw new Error("locale lookup failed");
+    }
+    return translationState.locale;
+  },
   getTranslations: async (namespace: string) => {
     translationCalls.push(namespace);
     if (translationState.reject) {

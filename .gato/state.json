@@ -174,7 +174,6 @@
           "src/app/__tests__/**",
           "src/app/api/auth/**",
           "src/app/api/healthcheck/**",
-          "src/app/emails/**",
           "src/app/fonts/**",
           "src/app/messages/**",
           "src/app/[locale]/*",

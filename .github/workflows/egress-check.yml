@@ -7,7 +7,7 @@ on:
       - Dockerfile
       - docker-compose.selfhost.yml
       - .env.selfhost.example
-      - src/shared/lib/mailer.ts
+      - "src/shared/lib/mail/**"
       - docker/worker.Dockerfile
       - docker/jobs.selfhost.compose.yml
       - "src/features/storage/**"

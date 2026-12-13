@@ -45,8 +45,9 @@ vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/shared/lib/auth/welcome-set-password", () => ({
   createWelcomeSetPasswordUrl: mockCreateWelcomeUrl,
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendWelcomeSetPasswordEmail: mockSendWelcomeEmail,
+vi.mock("@/shared/lib/mail", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/mail")>()),
+  sendEmail: mockSendWelcomeEmail,
 }));
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
@@ -180,7 +181,7 @@ beforeEach(() => {
     signUpRecordingMember("mem-new-1", "new-user-1"),
   );
   mockCreateWelcomeUrl.mockResolvedValue(WELCOME_URL);
-  mockSendWelcomeEmail.mockResolvedValue({ data: { id: "mail-1" } });
+  mockSendWelcomeEmail.mockResolvedValue({ ok: true, queued: false, id: null });
   mockTrackAudit.mockResolvedValue(undefined);
   emitted.length = 0;
   timeline.length = 0;
@@ -298,9 +299,10 @@ describe("inviteUserCommand", () => {
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
     expect(mockCreateWelcomeUrl).toHaveBeenCalledWith("new-user-1");
     expect(mockSendWelcomeEmail).toHaveBeenCalledWith({
+      template: expect.objectContaining({ id: "users.welcome" }),
       to: validInput.email,
-      name: validInput.name,
-      resetUrl: WELCOME_URL,
+      props: { name: validInput.name, resetUrl: WELCOME_URL },
+      locale: "pl",
     });
     expect(result).toEqual({ success: true, data: { userId: "new-user-1" } });
   });
@@ -351,10 +353,11 @@ describe("inviteUserCommand", () => {
     expect(mockSendWelcomeEmail).not.toHaveBeenCalled();
   });
 
-  it("mailer zwraca { error } → sukces z ostrzeżeniem mail-failed", async () => {
+  it("a failed delivery result → sukces z ostrzeżeniem mail-failed", async () => {
     mockPrisma.user.findUnique.mockResolvedValueOnce(null);
     mockSendWelcomeEmail.mockResolvedValue({
-      error: "Failed to send welcome email",
+      ok: false,
+      code: "mail.provider-failed",
     });
 
     const result = await inviteUserCommand(validInput);
@@ -381,17 +384,18 @@ describe("inviteUserCommand", () => {
     expect(mockSendWelcomeEmail).not.toHaveBeenCalled();
   });
 
-  it("logs an undelivered welcome email with the user id and the mailer error", async () => {
+  it("logs an undelivered welcome email with the user id and the delivery error code", async () => {
     mockPrisma.user.findUnique.mockResolvedValueOnce(null);
     mockSendWelcomeEmail.mockResolvedValue({
-      error: "Failed to send welcome email",
+      ok: false,
+      code: "mail.provider-failed",
     });
 
     await inviteUserCommand(validInput);
 
     expect(mockLogger.error).toHaveBeenCalledWith(
       "[USERS] Welcome set-password email not delivered",
-      { userId: "new-user-1", err: "Failed to send welcome email" },
+      { userId: "new-user-1", err: "mail.provider-failed" },
     );
   });
 
@@ -408,7 +412,7 @@ describe("inviteUserCommand", () => {
     );
   });
 
-  it("logs a thrown mailer error with the user id and the error", async () => {
+  it("logs a thrown mail library error with the user id and the error", async () => {
     mockPrisma.user.findUnique.mockResolvedValueOnce(null);
     const smtpError = new Error("smtp down");
     mockSendWelcomeEmail.mockRejectedValue(smtpError);
@@ -440,9 +444,13 @@ describe("inviteUserCommand", () => {
     );
   });
 
-  it("mailer bez skonfigurowanego transportu ({ data: null }) → brak ostrzeżenia", async () => {
+  it("a console provider delivery (id null) → brak ostrzeżenia", async () => {
     mockPrisma.user.findUnique.mockResolvedValueOnce(null);
-    mockSendWelcomeEmail.mockResolvedValue({ data: null });
+    mockSendWelcomeEmail.mockResolvedValue({
+      ok: true,
+      queued: false,
+      id: null,
+    });
 
     const result = await inviteUserCommand(validInput);
 
@@ -980,7 +988,7 @@ describe("inviteUserCommand", () => {
       });
       mockSendWelcomeEmail.mockImplementation(async () => {
         seen.welcomeMail = isInviteSignup();
-        return { data: { id: "mail-1" } };
+        return { ok: true, queued: false, id: null };
       });
 
       await inviteUserCommand(validInput);

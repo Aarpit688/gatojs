@@ -10,16 +10,18 @@ import {
   Text,
 } from "@react-email/components";
 import { Tailwind } from "@react-email/tailwind";
+import type { Locale } from "@/i18n/config";
 import { project } from "@/shared/config/project";
 
 interface EmailLayoutProps {
   preview: string;
+  locale: Locale;
   children: ReactNode;
 }
 
-export function EmailLayout({ preview, children }: EmailLayoutProps) {
+export function EmailLayout({ preview, locale, children }: EmailLayoutProps) {
   return (
-    <Html>
+    <Html lang={locale}>
       <Head />
       <Preview>{preview}</Preview>
       <Tailwind>

@@ -391,7 +391,7 @@ expect(runs).toEqual([
 - **Another organization's data.** An organization job's queries must filter by its own organization, as a plain string,
   `{ equals: id }` or `{ in: [id] }`; anything else throws `TenantScopeError`, and `withoutTenantScope` is refused inside
   the scope.
-- **Next and React** (except mail rendering from `src/app/emails/`). See the next section.
+- **Next and React** (except mail rendering from `src/app/emails/`, `src/features/<module>/emails/` and `src/shared/lib/mail/`). See the next section.
 - **Long unbounded work.** Set `timeoutMs`, pass `ctx.signal` to what you call, and split big loops into batches or into
   one follow-up job per batch.
 
@@ -402,7 +402,8 @@ job reaches. A file reachable from a module's `jobs.ts`, `subscribers.ts`, `even
 `command-hooks.ts`, `setup.ts`, `auth.ts` or `module.ts` must not import React, `next`, `next/*`, `next-intl` or
 `@/modules.generated` / `@/modules.client.generated`. Why: events emitted by a job, `jobs.failed`, `trackAudit` called in a
 job and commands a job runs all deliver to those files inside the worker process, which carries no Next.js server. The
-only React the worker loads is mail rendering reached through `src/app/emails/`.
+only React the worker loads is mail rendering reached through `src/app/emails/`, `src/features/<module>/emails/` and
+`src/shared/lib/mail/` (one shared `isReactEmailPath`); Next stays forbidden there too.
 
 It is checked twice:
 
@@ -411,7 +412,7 @@ It is checked twice:
   `src/features/invoices/subscribers.ts reaches react via src/features/invoices/subscribers.ts → src/features/invoices/components/invoice-badge.tsx`.
 - **In `npm run verify`** (through `npm run verify:modules`), on the real bundle: `npm run worker:build` reads esbuild's
   metafile and fails when the graph contains Next, `next-intl`, `react-dom/client`, a `"use client"` file, a `.tsx` file
-  outside `src/app/emails/`, a client registry, or React imported from anywhere but the mail templates. It walks the
+  outside those three mail directories, a client registry, or React imported from anywhere but the mail templates. It walks the
   import chain back to your module file and prints:
 
 ```
