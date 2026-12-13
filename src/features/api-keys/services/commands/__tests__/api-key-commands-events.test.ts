@@ -192,6 +192,7 @@ const OWNER_CONTEXT = {
   orgRole: "owner",
   userRole: "user",
   serviceMode: false,
+  impersonatedBy: null,
 };
 
 const validInput = {

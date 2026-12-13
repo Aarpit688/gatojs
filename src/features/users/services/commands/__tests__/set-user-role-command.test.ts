@@ -104,7 +104,7 @@ function signIn(
     user: session.user,
     session: impersonatedBy === null ? {} : { impersonatedBy },
   });
-  mockGetOrgContext.mockResolvedValue(context);
+  mockGetOrgContext.mockResolvedValue({ ...context, impersonatedBy });
 }
 
 function writeCalls(): unknown[] {

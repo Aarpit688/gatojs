@@ -160,13 +160,15 @@ export const FAILURES = {
   impersonating: {
     pl: {
       success: false,
-      code: "users.impersonating",
-      error: "Zakończ podszywanie się, aby zarządzać kontami",
+      code: "core.impersonation-blocked",
+      error:
+        "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
     },
     en: {
       success: false,
-      code: "users.impersonating",
-      error: "End impersonation to manage accounts",
+      code: "core.impersonation-blocked",
+      error:
+        "This action is not available while you act as another user. Return to your own account first.",
     },
   },
   userNotFound: {

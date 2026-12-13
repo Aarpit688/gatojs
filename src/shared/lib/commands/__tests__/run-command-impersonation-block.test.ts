@@ -257,6 +257,18 @@ describe("a flagged command while impersonating", () => {
     expect(mockGetOrgContext).toHaveBeenCalledTimes(1);
   });
 
+  it("fails closed when the session context has no impersonatedBy key at all", async () => {
+    const { impersonatedBy: _omitted, ...withoutKey } = impersonated();
+    mockGetOrgContext.mockImplementation(
+      async () => withoutKey as unknown as OrgContext,
+    );
+
+    const result = await runCommand(flaggedCommand(), { id: ID }, undefined);
+
+    expect(result).toEqual(BLOCKED_EN);
+    expect(runSpy).not.toHaveBeenCalled();
+  });
+
   it("does not swallow a failing session read: the redirect is rethrown", async () => {
     const redirect = Object.assign(new Error("NEXT_REDIRECT"), {
       digest: "NEXT_REDIRECT;replace;/sign-in;307;",

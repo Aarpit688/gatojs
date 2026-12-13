@@ -76,9 +76,6 @@ const EXACT_BLOCKED: [Method, string][] = [
   ["POST", "/organization/leave"],
   ["POST", "/organization/update-member-role"],
   ["POST", "/organization/invite-member"],
-  ["POST", "/organization/create-role"],
-  ["POST", "/organization/update-role"],
-  ["POST", "/organization/delete-role"],
 ];
 
 const ADMIN_BLOCKED: [Method, string][] = [
