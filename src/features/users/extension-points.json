@@ -55,6 +55,14 @@
     "users.removed": {
       "stability": "stable",
       "description": "An admin removed a user account"
+    },
+    "users.impersonation-started": {
+      "stability": "stable",
+      "description": "An admin or superadmin started impersonating a user, with the reason and the session expiry"
+    },
+    "users.impersonation-stopped": {
+      "stability": "stable",
+      "description": "The impersonator ended an impersonation session, with its duration in seconds"
     }
   },
   "commands": {
