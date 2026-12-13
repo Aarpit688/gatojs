@@ -76,6 +76,9 @@ const EXACT_BLOCKED: [Method, string][] = [
   ["POST", "/organization/leave"],
   ["POST", "/organization/update-member-role"],
   ["POST", "/organization/invite-member"],
+  ["POST", "/verify-password"],
+  ["POST", "/organization/accept-invitation"],
+  ["POST", "/organization/create"],
 ];
 
 const ADMIN_BLOCKED: [Method, string][] = [
@@ -410,6 +413,22 @@ describe("POST /update-user while impersonating", () => {
 
     const response = await call("POST", "/update-user", cookie, {
       data: { email: "x@example.com" },
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "IMPERSONATION_BLOCKED",
+    });
+  });
+
+  it("with a flat email is refused with 403 IMPERSONATION_BLOCKED", async () => {
+    const cookie = await impersonatedSessionCookie(
+      world.target.id,
+      world.superadmin.id,
+    );
+
+    const response = await call("POST", "/update-user", cookie, {
+      email: "x@example.com",
     });
 
     expect(response.status).toBe(403);

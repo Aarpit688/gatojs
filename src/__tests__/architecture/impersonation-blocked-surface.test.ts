@@ -34,6 +34,9 @@ const BLOCKED_PATHS = [
   "/organization/create-role",
   "/organization/update-role",
   "/organization/delete-role",
+  "/verify-password",
+  "/organization/accept-invitation",
+  "/organization/create",
 ];
 
 const BLOCKED_PREFIXES = ["/admin/", "/passkey/", "/two-factor/"];
@@ -49,11 +52,9 @@ const REVIEWED_ALLOWED_PATHS = [
   "/get-session",
   "/list-accounts",
   "/ok",
-  "/organization/accept-invitation",
   "/organization/add-team-member",
   "/organization/cancel-invitation",
   "/organization/check-slug",
-  "/organization/create",
   "/organization/create-team",
   "/organization/get-active-member",
   "/organization/get-active-member-role",
@@ -87,7 +88,6 @@ const REVIEWED_ALLOWED_PATHS = [
   "/sign-up/email",
   "/update-session",
   "/verify-email",
-  "/verify-password",
 ];
 
 const FLAGGED_COMMANDS = [
