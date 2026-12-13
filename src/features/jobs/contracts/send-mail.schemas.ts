@@ -6,6 +6,8 @@ export const sendMailPayloadSchema = z.object({
   html: z.string(),
   text: z.string(),
   templateId: z.string().optional(),
+  replyTo: z.string().optional(),
+  senderName: z.string().optional(),
 });
 
 export type SendMailPayload = z.infer<typeof sendMailPayloadSchema>;

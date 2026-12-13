@@ -1,7 +1,9 @@
-import { Body, Container, Html, Preview, Text } from "@react-email/components";
 import { z } from "zod";
-import type { Locale } from "@/i18n/config";
-import { defineEmail, pickMessages } from "@/shared/lib/mail/define-email";
+import {
+  defineEmail,
+  type EmailMessages,
+} from "@/shared/lib/mail/define-email";
+import { EmailLayout, EmailText } from "@/shared/lib/mail/layout";
 
 type Messages = {
   serviceTeamSubject: string;
@@ -13,8 +15,7 @@ type Messages = {
   contact: (contact: string) => string;
 };
 
-const messages: Record<"pl" | "en", Messages> &
-  Partial<Record<Locale, Messages>> = {
+const messages: EmailMessages<Messages> & Record<"pl" | "en", Messages> = {
   pl: {
     serviceTeamSubject: "Ktoś z zespołu wsparcia otworzył Twoje konto",
     administratorSubject:
@@ -41,6 +42,12 @@ const messages: Record<"pl" | "en", Messages> &
   },
 };
 
+function subjectOf(text: Messages, actor: "service-team" | "administrator") {
+  return actor === "service-team"
+    ? text.serviceTeamSubject
+    : text.administratorSubject;
+}
+
 export const impersonationNoticeEmail = defineEmail({
   id: "users.impersonation-notice",
   props: z.object({
@@ -50,38 +57,23 @@ export const impersonationNoticeEmail = defineEmail({
     actor: z.enum(["service-team", "administrator"]),
     contact: z.string().optional(),
   }),
-  subject: ({ locale, props }) => {
-    const text = pickMessages(messages, locale);
-    return props.actor === "service-team"
-      ? text.serviceTeamSubject
-      : text.administratorSubject;
-  },
-  render: ({ locale, props }) => {
-    const text = pickMessages(messages, locale);
-    const isServiceTeam = props.actor === "service-team";
-    const actorLabel = isServiceTeam
-      ? text.serviceTeamActor
-      : text.administratorActor;
-    const subject = isServiceTeam
-      ? text.serviceTeamSubject
-      : text.administratorSubject;
+  messages,
+  subject: ({ props, messages: text }) => subjectOf(text, props.actor),
+  render: ({ locale, props, messages: text }) => {
+    const actorLabel =
+      props.actor === "service-team"
+        ? text.serviceTeamActor
+        : text.administratorActor;
     return (
-      <Html lang={locale}>
-        <Preview>{subject}</Preview>
-        <Body>
-          <Container>
-            <Text>
-              {text.signedIn(
-                actorLabel,
-                props.startedAt,
-                props.organizationName,
-              )}
-            </Text>
-            <Text>{text.sessionEnd(props.latestEndAt)}</Text>
-            {props.contact ? <Text>{text.contact(props.contact)}</Text> : null}
-          </Container>
-        </Body>
-      </Html>
+      <EmailLayout preview={subjectOf(text, props.actor)} locale={locale}>
+        <EmailText>
+          {text.signedIn(actorLabel, props.startedAt, props.organizationName)}
+        </EmailText>
+        <EmailText>{text.sessionEnd(props.latestEndAt)}</EmailText>
+        {props.contact ? (
+          <EmailText>{text.contact(props.contact)}</EmailText>
+        ) : null}
+      </EmailLayout>
     );
   },
 });
