@@ -188,4 +188,5 @@ Contribute from a module's `devtools.ts`; the dev console lists them next to its
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `devtools.mail` | devtools | experimental | Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden |
 | `jobs.queues` | jobs | experimental | Enqueues of the request and queue counts in the dev console |
