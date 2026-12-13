@@ -35,6 +35,9 @@
   "banner-stop": "Back to my account",
   "banner-stopping": "Returning...",
   "banner-stop-error": "Could not stop impersonation",
+  "banner-reason": "Reason: {reason}",
+  "banner-remaining": "{minutes} min left",
+  "banner-ending-soon": "This session ends soon",
   "col-status": "Status",
   "status-active": "Active",
   "status-suspended": "Suspended",
@@ -71,12 +74,11 @@
   "errors": {
     "invite-failed": "Could not invite the user",
     "invite-email-exists": "A user with this address already exists",
-    "impersonation-log-failed": "Could not record the impersonation event",
     "ban-failed": "Could not suspend the account",
     "unban-failed": "Could not restore the account",
     "send-reset-failed": "Could not send the password reset link",
     "revoke-failed": "Could not revoke the sessions",
-    "reason-required": "Enter a reason for the suspension",
+    "reason-required": "Enter a reason",
     "reason-too-long": "The reason can have at most 500 characters",
     "impersonating": "End impersonation to manage accounts",
     "user-not-found": "User not found",
@@ -87,6 +89,12 @@
     "last-admin": "You cannot suspend, demote or remove the last active administrator",
     "set-role-failed": "Could not change the role",
     "remove-failed": "Could not remove the user",
-    "last-owner": "You cannot remove the only owner of an organization. Transfer ownership or delete the organization first"
-  }
+    "last-owner": "You cannot remove the only owner of an organization. Transfer ownership or delete the organization first",
+    "impersonation-start-failed": "Could not sign in as this user",
+    "impersonation-no-organization": "This account has no organization, so you cannot sign in as it"
+  },
+  "impersonate-dialog-title": "Sign in as {name}",
+  "impersonate-reason-label": "Reason (for example a ticket number)",
+  "impersonate-submit": "Sign in",
+  "blocked-hint": "Not available while you act as another user"
 }

@@ -823,6 +823,7 @@ describe("emitJobsFailed through the event bus", () => {
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { job: "x.y", jobId: "job-1", attempts: 3, reason: "boom" },
       },
     ]);

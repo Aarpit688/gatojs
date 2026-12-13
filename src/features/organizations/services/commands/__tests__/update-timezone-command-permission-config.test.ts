@@ -98,6 +98,7 @@ const CONTEXT = {
   userRole: "user",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 beforeEach(() => {

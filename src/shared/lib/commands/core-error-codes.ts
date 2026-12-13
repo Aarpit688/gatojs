@@ -3,4 +3,5 @@ export const CORE_ERROR_CODES = [
   "core.session-expired",
   "core.denied",
   "core.invalid-input",
+  "core.impersonation-blocked",
 ] as const;

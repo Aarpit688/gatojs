@@ -1,4 +1,8 @@
-import { betterAuth, type BetterAuthOptions } from "better-auth";
+import {
+  betterAuth,
+  type BetterAuthOptions,
+  type GenericEndpointContext,
+} from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
   APIError,
@@ -23,6 +27,7 @@ import type { Locale } from "@/i18n/config";
 import { logger } from "@/shared/lib/logger";
 import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
+import { assertNotImpersonating } from "./impersonation-block";
 import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
 import {
   isGuardedAdminPath,
@@ -40,17 +45,58 @@ import {
   requiresGlobalAdminInSingleOrg,
 } from "./single-org-guard";
 import { eventsPlugin } from "./events-plugin";
+import { impersonationPlugin } from "./impersonation-plugin";
+import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
 import {
   isInviteSignup,
   recordInviteSignupMember,
 } from "./invite-signup-scope";
+import { readImpersonationStart } from "./impersonation-start-scope";
 import { readSignupMembership } from "./signup-membership-context";
 import { signupEvents } from "./signup-events";
 
 type UserCreateHooks = NonNullable<
   NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["user"]>["create"]
 >;
+
+function withoutImpersonationReason(
+  returned: unknown,
+): Record<string, unknown> | null {
+  if (typeof returned !== "object" || returned === null) {
+    return null;
+  }
+  const body = returned as { session?: unknown };
+  if (typeof body.session !== "object" || body.session === null) {
+    return null;
+  }
+  const session = Object.fromEntries(
+    Object.entries(body.session).filter(
+      ([key]) => key !== "impersonationReason",
+    ),
+  );
+  return { ...body, session };
+}
+
+async function isImpersonationSessionRequest(
+  context: GenericEndpointContext | null,
+): Promise<boolean> {
+  if (!context) {
+    return false;
+  }
+  const token = await context.getSignedCookie(
+    context.context.authCookies.sessionToken.name,
+    context.context.secret,
+  );
+  if (!token) {
+    return false;
+  }
+  const row = await prisma.session.findUnique({
+    where: { token },
+    select: { impersonatedBy: true },
+  });
+  return Boolean(row?.impersonatedBy);
+}
 
 type MailLibrary = typeof import("@/shared/lib/mail");
 type CoreEmails = typeof import("@/shared/lib/mail/emails");
@@ -109,7 +155,16 @@ export const auth = betterAuth({
     },
   },
   hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      const stripped = withoutImpersonationReason(ctx.context.returned);
+      if (stripped !== null) {
+        return ctx.json(stripped);
+      }
+    }),
     before: createAuthMiddleware(async (ctx) => {
+      await assertNotImpersonating(ctx.path, ctx.body, () =>
+        getAuthoritativeSessionFromCtx(ctx),
+      );
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
         if (!session) {
@@ -128,6 +183,8 @@ export const auth = betterAuth({
           requestedRole: requestedRoleOf(ctx.body),
           carriesRoleField: carriesRoleField(ctx.body),
           adminImpersonation: env.ADMIN_IMPERSONATION,
+          impersonationStartOpen: readImpersonationStart() !== undefined,
+          sessionImpersonatedBy: session?.session.impersonatedBy ?? null,
         });
         return;
       }
@@ -176,22 +233,53 @@ export const auth = betterAuth({
       },
     },
     session: {
+      update: {
+        before: async (data, context) => {
+          if (!(await isImpersonationSessionRequest(context))) {
+            return undefined;
+          }
+          return { data: { ...data, expiresAt: undefined } };
+        },
+      },
       create: {
-        before: async (session) => ({
-          data: {
-            ...session,
-            activeOrganizationId: await getDefaultActiveOrganizationId(
-              session.userId,
-            ),
-          },
-        }),
+        before: async (session) => {
+          const start = readImpersonationStart();
+          const impersonating =
+            "impersonatedBy" in session && Boolean(session.impersonatedBy);
+          return {
+            data: {
+              ...session,
+              activeOrganizationId: await getDefaultActiveOrganizationId(
+                session.userId,
+              ),
+              ...(impersonating && start
+                ? { impersonationReason: start.reason }
+                : {}),
+            },
+          };
+        },
         after: async (session) => {
           await trackServiceModeEntry(session);
+          const { impersonatedBy } = session;
+          if (typeof impersonatedBy === "string" && impersonatedBy !== "") {
+            await recordImpersonation("started", {
+              ...session,
+              impersonatedBy,
+            });
+          }
         },
       },
     },
   },
   session: {
+    additionalFields: {
+      impersonationReason: {
+        type: "string",
+        required: false,
+        input: false,
+        returned: false,
+      },
+    },
     cookieCache: {
       enabled: true,
       maxAge: 60 * 5,
@@ -203,6 +291,7 @@ export const auth = betterAuth({
       bannedUserMessage:
         "Konto jest zawieszone. Skontaktuj się z administratorem.",
       adminRoles: [USER_ROLES.ADMIN, USER_ROLES.SUPERADMIN],
+      impersonationSessionDuration: env.IMPERSONATION_SESSION_SECONDS,
       ...createAdminRoles({ adminImpersonation: env.ADMIN_IMPERSONATION }),
     }),
     organization({
@@ -231,6 +320,7 @@ export const auth = betterAuth({
     }),
     orgRoleGuardPlugin,
     eventsPlugin,
+    impersonationPlugin,
     ...authPlugins,
   ],
 });

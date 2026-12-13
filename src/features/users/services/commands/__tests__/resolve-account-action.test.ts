@@ -19,6 +19,7 @@ const ADMIN_CONTEXT = {
   userRole: "admin",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 const SUPERADMIN_CONTEXT = {
@@ -28,6 +29,7 @@ const SUPERADMIN_CONTEXT = {
   userRole: "superadmin",
   serviceMode: true,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 const MEMBER_CONTEXT = {
@@ -37,6 +39,7 @@ const MEMBER_CONTEXT = {
   userRole: "user",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 const TARGET_ROW = {
@@ -54,11 +57,9 @@ beforeEach(() => {
 
 describe("resolveAccountAction: refusals in order", () => {
   it("refuses an impersonation session first, without reading the target", async () => {
-    mockGetImpersonatedByUserId.mockResolvedValue("s1");
-
     const result = await resolveAccountAction({
       userId: "u1",
-      context: SUPERADMIN_CONTEXT,
+      context: { ...SUPERADMIN_CONTEXT, impersonatedBy: "u-super" },
     });
 
     expect(result).toEqual({ ok: false, code: "users.impersonating" });
@@ -66,14 +67,33 @@ describe("resolveAccountAction: refusals in order", () => {
   });
 
   it("reports impersonation before a missing admin role", async () => {
-    mockGetImpersonatedByUserId.mockResolvedValue("s1");
-
     const result = await resolveAccountAction({
       userId: "u1",
-      context: MEMBER_CONTEXT,
+      context: { ...MEMBER_CONTEXT, impersonatedBy: "u-super" },
     });
 
     expect(result).toEqual({ ok: false, code: "users.impersonating" });
+  });
+
+  it("refuses an admin target context carrying impersonatedBy u-super", async () => {
+    const result = await resolveAccountAction({
+      userId: "u1",
+      context: { ...ADMIN_CONTEXT, impersonatedBy: "u-super" },
+    });
+
+    expect(result).toEqual({ ok: false, code: "users.impersonating" });
+    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("trusts the context, not the cookie-cached session helper", async () => {
+    mockGetImpersonatedByUserId.mockResolvedValue("u-super");
+
+    const result = await resolveAccountAction({
+      userId: "u1",
+      context: ADMIN_CONTEXT,
+    });
+
+    expect(result).toMatchObject({ ok: true, target: { id: "u1" } });
   });
 
   it("refuses a context without a global admin role before reading the target", async () => {

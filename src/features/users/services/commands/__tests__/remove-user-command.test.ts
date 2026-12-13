@@ -127,7 +127,7 @@ function signIn(
     user: session.user,
     session: impersonatedBy === null ? {} : { impersonatedBy },
   });
-  mockGetOrgContext.mockResolvedValue(context);
+  mockGetOrgContext.mockResolvedValue({ ...context, impersonatedBy });
 }
 
 function writeCalls(): unknown[] {
@@ -216,6 +216,7 @@ describe("users.remove: success", () => {
         organizationId: "org-1",
         actorUserId: "a1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
     ]);

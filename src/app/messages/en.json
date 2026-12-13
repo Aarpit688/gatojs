@@ -53,7 +53,8 @@
       "service-mode-confirmation-required": "Confirm the change in service mode",
       "session-expired": "Your session has expired. Sign in again.",
       "denied": "You do not have permission",
-      "invalid-input": "Invalid data"
+      "invalid-input": "Invalid data",
+      "impersonation-blocked": "This action is not available while you act as another user. Return to your own account first."
     }
   },
   "mail": {

@@ -1,7 +1,8 @@
 export const USERS_ERROR_CODES = [
   "users.invite-failed",
   "users.invite-email-exists",
-  "users.impersonation-log-failed",
+  "users.impersonation-start-failed",
+  "users.impersonation-no-organization",
   "users.ban-failed",
   "users.unban-failed",
   "users.send-reset-failed",

@@ -54,7 +54,7 @@ vi.mock(
   }),
 );
 
-vi.mock("../../forward-auth-cookies", () => ({
+vi.mock("@/shared/lib/auth/forward-auth-cookies", () => ({
   forwardAuthCookies: mockForwardAuthCookies,
 }));
 

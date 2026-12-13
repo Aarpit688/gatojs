@@ -50,9 +50,6 @@ vi.mock("@/features/users/components/impersonation-banner", () => ({
     return null;
   },
 }));
-vi.mock("@/features/users/services/commands/impersonation-commands", () => ({
-  logImpersonationStopCommand: vi.fn(),
-}));
 vi.mock("@/features/organizations/components/org-switcher", () => ({
   OrgSwitcher: (props: unknown) => {
     switcherProps(props);
@@ -111,6 +108,8 @@ describe("(app) layout", () => {
     mockGetCurrentUserWithImpersonation.mockResolvedValue({
       user: { id: "u1", name: "Jan", email: "jan@firma.pl" },
       impersonatedBy: null,
+      expiresAt: null,
+      impersonationReason: null,
     });
   });
 
@@ -257,6 +256,8 @@ describe("(app) layout", () => {
     mockGetCurrentUserWithImpersonation.mockResolvedValue({
       user: { id: "u2", name: "", email: "u2@firma.pl" },
       impersonatedBy: "admin-1",
+      expiresAt: new Date("2026-12-12T12:30:00.000Z"),
+      impersonationReason: "TICKET-42",
     });
 
     renderLayout(await AppLayout({ children: null, params }));
@@ -264,6 +265,66 @@ describe("(app) layout", () => {
     expect(bannerProps).toHaveBeenCalledWith(
       expect.objectContaining({ active: true, userName: "u2@firma.pl" }),
     );
+  });
+
+  it("passes the reason and the expiry as an ISO string to the impersonation banner", async () => {
+    mockGetCurrentUserWithImpersonation.mockResolvedValue({
+      user: { id: "u2", name: "Anna Nowak", email: "u2@firma.pl" },
+      impersonatedBy: "admin-1",
+      expiresAt: new Date("2026-12-12T12:30:00.000Z"),
+      impersonationReason: "TICKET-42",
+    });
+
+    renderLayout(await AppLayout({ children: null, params }));
+
+    expect(bannerProps).toHaveBeenLastCalledWith({
+      active: true,
+      userName: "Anna Nowak",
+      reason: "TICKET-42",
+      expiresAt: "2026-12-12T12:30:00.000Z",
+    });
+  });
+
+  it("passes a null reason through when the session has none", async () => {
+    mockGetCurrentUserWithImpersonation.mockResolvedValue({
+      user: { id: "u2", name: "Anna Nowak", email: "u2@firma.pl" },
+      impersonatedBy: "admin-1",
+      expiresAt: new Date("2026-12-12T12:30:00.000Z"),
+      impersonationReason: null,
+    });
+
+    renderLayout(await AppLayout({ children: null, params }));
+
+    expect(bannerProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ active: true, reason: null }),
+    );
+  });
+
+  it("the banner is inactive and carries no reason when the session is not impersonated", async () => {
+    renderLayout(await AppLayout({ children: null, params }));
+
+    const props = bannerProps.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(props.active).toBe(false);
+    expect(props.reason ?? null).toBeNull();
+  });
+
+  it("the banner props are exactly active, userName, reason and expiresAt, with no server command", async () => {
+    mockGetCurrentUserWithImpersonation.mockResolvedValue({
+      user: { id: "u2", name: "", email: "u2@firma.pl" },
+      impersonatedBy: "admin-1",
+      expiresAt: new Date("2026-12-12T12:30:00.000Z"),
+      impersonationReason: "TICKET-42",
+    });
+
+    renderLayout(await AppLayout({ children: null, params }));
+
+    const props = bannerProps.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(Object.keys(props).sort()).toEqual([
+      "active",
+      "expiresAt",
+      "reason",
+      "userName",
+    ]);
   });
 
   describe("pasek trybu serwisowego", () => {

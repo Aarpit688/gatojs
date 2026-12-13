@@ -37,5 +37,8 @@
   "action-user-unsuspended": "User restored",
   "action-user-sessions-revoked": "Sessions revoked",
   "action-user-password-reset-sent": "Password reset link sent",
-  "action-user-removed": "User removed"
+  "action-user-removed": "User removed",
+  "action-impersonation-started": "Impersonation started",
+  "action-impersonation-stopped": "Impersonation ended",
+  "impersonated-by": "as {target}, by {actor}"
 }

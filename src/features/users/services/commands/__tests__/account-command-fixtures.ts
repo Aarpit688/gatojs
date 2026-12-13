@@ -14,8 +14,8 @@ export const MESSAGES = {
   denied: { pl: "Brak uprawnień", en: "You do not have permission" },
   invalidInput: { pl: "Nieprawidłowe dane", en: "Invalid data" },
   reasonRequired: {
-    pl: "Podaj powód zawieszenia",
-    en: "Enter a reason for the suspension",
+    pl: "Podaj powód",
+    en: "Enter a reason",
   },
   sendResetFailed: {
     pl: "Nie udało się wysłać linku do resetu hasła",
@@ -137,12 +137,12 @@ export const FAILURES = {
     pl: {
       success: false,
       code: "users.reason-required",
-      error: "Podaj powód zawieszenia",
+      error: "Podaj powód",
     },
     en: {
       success: false,
       code: "users.reason-required",
-      error: "Enter a reason for the suspension",
+      error: "Enter a reason",
     },
   },
   reasonTooLong: {
@@ -160,13 +160,15 @@ export const FAILURES = {
   impersonating: {
     pl: {
       success: false,
-      code: "users.impersonating",
-      error: "Zakończ podszywanie się, aby zarządzać kontami",
+      code: "core.impersonation-blocked",
+      error:
+        "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
     },
     en: {
       success: false,
-      code: "users.impersonating",
-      error: "End impersonation to manage accounts",
+      code: "core.impersonation-blocked",
+      error:
+        "This action is not available while you act as another user. Return to your own account first.",
     },
   },
   userNotFound: {
@@ -331,6 +333,7 @@ export const ADMIN_CONTEXT = {
   userRole: "admin",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const SUPERADMIN_MEMBER_CONTEXT = {
@@ -340,6 +343,7 @@ export const SUPERADMIN_MEMBER_CONTEXT = {
   userRole: "superadmin",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const SUPERADMIN_SERVICE_CONTEXT = {
@@ -349,6 +353,7 @@ export const SUPERADMIN_SERVICE_CONTEXT = {
   userRole: "superadmin",
   serviceMode: true,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const MEMBER_CONTEXT = {
@@ -358,6 +363,7 @@ export const MEMBER_CONTEXT = {
   userRole: "user",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const OWNER_CONTEXT = {
@@ -367,6 +373,7 @@ export const OWNER_CONTEXT = {
   userRole: "user",
   serviceMode: false,
   timezone: "Europe/Warsaw",
+  impersonatedBy: null,
 } as const;
 
 export const SESSION_OF = {

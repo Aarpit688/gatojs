@@ -196,6 +196,7 @@ describe("organization timezone on a real database", () => {
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     });
     expect(appTimezone()).toBe("UTC");
   });

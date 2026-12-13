@@ -179,6 +179,7 @@ describe("adminRemove events", () => {
         organizationId: "org-a",
         actorUserId: null,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
       {
@@ -186,6 +187,7 @@ describe("adminRemove events", () => {
         organizationId: "org-b",
         actorUserId: null,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
     ]);

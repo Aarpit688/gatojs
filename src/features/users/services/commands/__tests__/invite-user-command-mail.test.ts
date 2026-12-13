@@ -81,6 +81,7 @@ const ADMIN_CONTEXT = {
   orgRole: "admin",
   userRole: "admin",
   serviceMode: false,
+  impersonatedBy: null,
 };
 
 const validInput = {

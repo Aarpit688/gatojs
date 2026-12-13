@@ -111,6 +111,7 @@ function contextFor(overrides: Record<string, unknown> = {}) {
     userRole: "admin",
     serviceMode: false,
     timezone: "UTC",
+    impersonatedBy: null,
     ...overrides,
   };
 }

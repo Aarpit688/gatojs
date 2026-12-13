@@ -1,6 +1,6 @@
 # Impersonation v2: spec
 
-Date: 2026-12-12, against `main` at `92773173` · Status: accepted; D1–D8 and all open questions decided by the owner on 2026-12-12
+Date: 2026-12-12, against `main` at `92773173` · Status: implemented (core 0.65.0, audit-logs 0.8.0, api-keys 0.8.1, @gatojs/env 0.4.0; ADR-92); D1–D8 and all open questions decided by the owner on 2026-12-12; `IMPERSONATION_NOTIFY` defaults to false (owner, 2026-12-13, overrides D5)
 
 Drafted by an agent. Predecessors: [ADR-19](../adrs/19-superadmin-is-a-service-role-and-its-accounts-are-untouchable-for-admin.md) (superadmin), [ADR-20](../adrs/20-impersonation-depends-on-the-role-and-admin-impersonation.md) (who may impersonate whom), [ADR-82](../adrs/82-account-suspension-uses-the-native-better-auth-ban-and-admin-account-actions-are-audited-commands.md) (audited admin commands, closed direct endpoints, translated messages).
 
@@ -134,7 +134,7 @@ Rules and privacy:
 
 - Sent by a `users` subscriber of `users.impersonation-started`, using the core mailer with a new `sendImpersonationNoticeEmail` and a template in `src/app/emails/` (`pl` and `en`, in the user's locale when known, else the app default). With no mail provider configured the mailer already logs instead of failing; a failed send is logged and never blocks the impersonation (the subscriber must not use Next or React, since subscribers also run in the worker, AGENTS.md).
 - Content: time, the latest end time (`expiresAt`), the organization name, and the actor described by role only: "the service team" for a superadmin, "an administrator of your organization" for an admin. No actor name or email (the service team's people are not the user's business, and an admin's identity is in the organization's audit log for the owners), no reason (it can name a ticket or an internal remark), no IP. A line saying who to contact if unexpected, using the existing app contact setting when there is one.
-- No opt-out for the impersonated user, and none per organization: the notice is a safeguard for them. A project can turn it off for the whole deployment with an optional env `IMPERSONATION_NOTIFY=false` (default true), for example for internal test accounts; the audit row is written either way.
+- No opt-out for the impersonated user, and none per organization: the notice is a safeguard for them. The notice is off by default; a project turns it on for the whole deployment with an optional env `IMPERSONATION_NOTIFY=true`; the audit row is written either way.
 - The notice is not sent when the target has no email address on file (not possible in the product today, since email is required) and it is deduplicated per session (one email per session id).
 - Impersonating your own account is refused already, so the actor never notifies themselves.
 
@@ -187,7 +187,7 @@ Security logic (auth, roles, guards) can't have surviving mutants without a just
 ## Migration notes
 
 - Two nullable columns, no backfill: `Session.impersonationReason` and `AuditLog.impersonatedBy` (the latter indexed). One migration `impersonation-v2`. Old audit rows have `null`.
-- Behaviour changes for existing projects (upgrade notes, minor-version entry): direct calls to `/admin/impersonate-user` are refused (use `users.start-impersonation`); the default impersonation session length drops from 3600 to 1800 seconds (set `IMPERSONATION_SESSION_SECONDS=3600` to keep it); a reason is required; the impersonated user gets an email (set `IMPERSONATION_NOTIFY=false` to turn it off); the listed self-service endpoints and flagged commands are refused during impersonation.
+- Behaviour changes for existing projects (upgrade notes, minor-version entry): direct calls to `/admin/impersonate-user` are refused (use `users.start-impersonation`); the default impersonation session length drops from 3600 to 1800 seconds (set `IMPERSONATION_SESSION_SECONDS=3600` to keep it); a reason is required; the impersonated user gets an email (set `IMPERSONATION_NOTIFY=true` to turn it on; default false by owner decision of 2026-12-13); the listed self-service endpoints and flagged commands are refused during impersonation.
 - Projects with their own `defineCommand` commands that must not run while impersonating set `blockedWhenImpersonating: true`; the default is unchanged for them. Projects that add `twoFactor` or `passkey` plugins are covered by the prefix rule.
 - `.env.example` and the env docs list the two new optional variables; `packages/env` parses them; both are optional, so no existing `.env` breaks.
 - The removed `logImpersonationStartCommand` / `logImpersonationStopCommand` exports: a project importing them (unlikely, they were internal to `users`) must switch to the events.

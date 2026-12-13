@@ -22,6 +22,7 @@ type SetUserRoleResult = OperationResult<{ userId: string; role: UserRole }>;
 
 const setUserRole = defineCommand({
   key: "users.set-role",
+  blockedWhenImpersonating: true,
   module: "users",
   access: "global-admin",
   input: setUserRoleSchema,

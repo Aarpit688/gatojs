@@ -145,7 +145,7 @@ function signIn(
     user: session.user,
     session: impersonatedBy === null ? {} : { impersonatedBy },
   });
-  mockGetOrgContext.mockResolvedValue(context);
+  mockGetOrgContext.mockResolvedValue({ ...context, impersonatedBy });
 }
 
 function sideEffects(): unknown[] {
@@ -208,6 +208,7 @@ describe("users.send-password-reset: success", () => {
         organizationId: "org-1",
         actorUserId: "a1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
     ]);
@@ -418,6 +419,7 @@ describe("users.revoke-sessions: success", () => {
         organizationId: "org-1",
         actorUserId: "a1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { userId: "u1" },
       },
     ]);

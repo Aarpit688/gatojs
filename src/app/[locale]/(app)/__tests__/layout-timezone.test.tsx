@@ -30,9 +30,6 @@ vi.mock("@/shared/components/app-sidebar", () => ({
 vi.mock("@/features/users/components/impersonation-banner", () => ({
   ImpersonationBanner: () => null,
 }));
-vi.mock("@/features/users/services/commands/impersonation-commands", () => ({
-  logImpersonationStopCommand: vi.fn(),
-}));
 vi.mock("@/features/organizations/components/org-switcher", () => ({
   OrgSwitcher: () => <div>switcher</div>,
 }));

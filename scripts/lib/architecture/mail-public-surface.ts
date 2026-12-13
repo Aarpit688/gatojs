@@ -11,6 +11,7 @@ const COMPONENT_FILE = /\.tsx$/;
 const TEST_FILE_PATH = /(^|\/)__tests__\//;
 // WHY: the worker build reads the React Email path rule without loading the React-based index.
 const PUBLIC_ENTRIES = ["index", "emails", "react-email-paths"];
+const DEFINE_EMAIL_ENTRY = "define-email";
 const TESTING_ENTRY = "testing";
 const GUIDANCE = "import from @/shared/lib/mail";
 const TESTING_GUIDANCE = "testing helper in production code";
@@ -70,6 +71,9 @@ function violationFor(file: string, specifier: string): string | null {
   }
   const entry = target.slice(MAIL_DIRECTORY.length + 1);
   if (entry === "" || PUBLIC_ENTRIES.includes(entry)) {
+    return null;
+  }
+  if (entry === DEFINE_EMAIL_ENTRY) {
     return null;
   }
   if (entry === TESTING_ENTRY) {

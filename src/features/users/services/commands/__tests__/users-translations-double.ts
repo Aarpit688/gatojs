@@ -18,18 +18,22 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.session-expired": "Sesja wygasła. Zaloguj się ponownie.",
       "errors.denied": "Brak uprawnień",
       "errors.invalid-input": "Nieprawidłowe dane",
+      "errors.impersonation-blocked":
+        "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
     },
     users: {
       "errors.invite-failed": "Nie udało się zaprosić użytkownika",
       "errors.invite-email-exists": "Użytkownik z tym adresem już istnieje",
-      "errors.impersonation-log-failed":
-        "Nie udało się zapisać zdarzenia impersonacji",
       "errors.ban-failed": "Nie udało się zawiesić konta",
       "errors.unban-failed": "Nie udało się odwiesić konta",
       "errors.send-reset-failed": "Nie udało się wysłać linku do resetu hasła",
       "errors.revoke-failed": "Nie udało się unieważnić sesji",
-      "errors.reason-required": "Podaj powód zawieszenia",
+      "errors.reason-required": "Podaj powód",
       "errors.reason-too-long": "Powód może mieć najwyżej 500 znaków",
+      "errors.impersonation-start-failed":
+        "Nie udało się zalogować jako ten użytkownik",
+      "errors.impersonation-no-organization":
+        "To konto nie należy do żadnej organizacji, więc nie można się pod nie podszyć",
       "errors.impersonating": "Zakończ podszywanie się, aby zarządzać kontami",
       "errors.user-not-found": "Nie znaleziono użytkownika",
       "errors.self": "Nie możesz wykonać tej akcji na własnym koncie",
@@ -52,18 +56,21 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.session-expired": "Your session has expired. Sign in again.",
       "errors.denied": "You do not have permission",
       "errors.invalid-input": "Invalid data",
+      "errors.impersonation-blocked":
+        "This action is not available while you act as another user. Return to your own account first.",
     },
     users: {
       "errors.invite-failed": "Could not invite the user",
       "errors.invite-email-exists": "A user with this address already exists",
-      "errors.impersonation-log-failed":
-        "Could not record the impersonation event",
       "errors.ban-failed": "Could not suspend the account",
       "errors.unban-failed": "Could not restore the account",
       "errors.send-reset-failed": "Could not send the password reset link",
       "errors.revoke-failed": "Could not revoke the sessions",
-      "errors.reason-required": "Enter a reason for the suspension",
+      "errors.reason-required": "Enter a reason",
       "errors.reason-too-long": "The reason can have at most 500 characters",
+      "errors.impersonation-start-failed": "Could not sign in as this user",
+      "errors.impersonation-no-organization":
+        "This account has no organization, so you cannot sign in as it",
       "errors.impersonating": "End impersonation to manage accounts",
       "errors.user-not-found": "User not found",
       "errors.self": "You cannot do this to your own account",

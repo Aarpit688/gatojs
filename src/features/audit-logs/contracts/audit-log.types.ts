@@ -27,6 +27,11 @@ export interface AuditLogActor {
   email: string;
 }
 
+export interface AuditLogImpersonator {
+  id: string;
+  name: string;
+}
+
 export interface AuditLogRow {
   id: string;
   createdAt: Date;
@@ -38,6 +43,7 @@ export interface AuditLogRow {
   newData: unknown;
   channel: "WEB" | "API" | "SYSTEM";
   serviceMode: boolean;
+  impersonatedBy: AuditLogImpersonator | null;
 }
 
 export interface AuditLogActorOption {

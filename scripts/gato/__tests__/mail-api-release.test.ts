@@ -13,6 +13,17 @@ const read = (relative: string): string => {
 const json = (relative: string): Record<string, unknown> =>
   JSON.parse(read(relative)) as Record<string, unknown>;
 
+const atLeast = (version: unknown, minimum: string): boolean => {
+  const actual = String(version).split(".").map(Number);
+  const lower = minimum.split(".").map(Number);
+  for (let index = 0; index < lower.length; index += 1) {
+    if (actual[index] !== lower[index]) {
+      return actual[index] > lower[index];
+    }
+  }
+  return true;
+};
+
 describe("ADR-93", () => {
   const adrFile =
     "docs/adrs/93-modules-send-mail-through-one-core-api-that-runs-in-the-worker.md";
@@ -57,8 +68,10 @@ describe("the mail API release note", () => {
 });
 
 describe("the versions of the mail API release", () => {
-  it("bumps core to 0.64.0", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.64.0");
+  it("has core at 0.64.0 or later", () => {
+    expect(atLeast(json("gato/modules/core.json").version, "0.64.0")).toBe(
+      true,
+    );
   });
 
   it("bumps gato-cli to 0.28.0", () => {

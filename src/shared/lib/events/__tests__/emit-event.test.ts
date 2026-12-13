@@ -62,11 +62,32 @@ describe("eventOrigin", () => {
         userRole: "user",
         serviceMode: false,
         timezone: "UTC",
+        impersonatedBy: null,
       }),
     ).toStrictEqual({
       organizationId: "org-a",
       actorUserId: "u1",
       serviceMode: false,
+      impersonatedBy: null,
+    });
+  });
+
+  it("an impersonation context maps the target as actor and the real person as impersonatedBy", () => {
+    expect(
+      eventOrigin({
+        organizationId: "org-a",
+        userId: "u-target",
+        orgRole: "member",
+        userRole: "user",
+        serviceMode: false,
+        timezone: "UTC",
+        impersonatedBy: "u-admin",
+      }),
+    ).toStrictEqual({
+      organizationId: "org-a",
+      actorUserId: "u-target",
+      serviceMode: false,
+      impersonatedBy: "u-admin",
     });
   });
 
@@ -79,11 +100,13 @@ describe("eventOrigin", () => {
         userRole: "superadmin",
         serviceMode: true,
         timezone: "UTC",
+        impersonatedBy: null,
       }),
     ).toStrictEqual({
       organizationId: "org-b",
       actorUserId: "super-1",
       serviceMode: true,
+      impersonatedBy: null,
     });
   });
 });
@@ -102,6 +125,7 @@ describe("emitEvent", () => {
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "i1", email: "a@b.c", role: "member" },
       },
     ]);
@@ -133,6 +157,7 @@ describe("emitEvent", () => {
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "i1", email: "a@b.c", role: "member" },
       },
     ]);
@@ -147,6 +172,7 @@ describe("emitEvent", () => {
         userRole: "superadmin",
         serviceMode: true,
         timezone: "UTC",
+        impersonatedBy: null,
       }),
       "users.invited",
       { invitationId: "i3", email: "g@h.i", role: "member" },
@@ -158,9 +184,48 @@ describe("emitEvent", () => {
         organizationId: "org-b",
         actorUserId: "super-1",
         serviceMode: true,
+        impersonatedBy: null,
         payload: { invitationId: "i3", email: "g@h.i", role: "member" },
       },
     ]);
+  });
+
+  it("an origin from eventOrigin of an impersonation context delivers impersonatedBy to the subscriber", async () => {
+    await emitEvent(
+      eventOrigin({
+        organizationId: "org-a",
+        userId: "u-target",
+        orgRole: "member",
+        userRole: "user",
+        serviceMode: false,
+        timezone: "UTC",
+        impersonatedBy: "u-admin",
+      }),
+      "users.invited",
+      { invitationId: "i4", email: "j@k.l", role: "member" },
+    );
+
+    expect(received).toEqual([
+      {
+        name: "users.invited",
+        organizationId: "org-a",
+        actorUserId: "u-target",
+        serviceMode: false,
+        impersonatedBy: "u-admin",
+        payload: { invitationId: "i4", email: "j@k.l", role: "member" },
+      },
+    ]);
+  });
+
+  it("an origin without impersonatedBy delivers impersonatedBy null", async () => {
+    await emitEvent(ORIGIN, "users.invited", {
+      invitationId: "i5",
+      email: "m@n.o",
+      role: "member",
+    });
+
+    expect(received).toHaveLength(1);
+    expect(received[0]).toHaveProperty("impersonatedBy", null);
   });
 
   it("an event the subscriber does not listen to is not delivered to it", async () => {
@@ -207,6 +272,7 @@ describe("emitEvent", () => {
         organizationId: "org-a",
         actorUserId: "u1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "i1", email: "a@b.c", role: "member" },
       },
       {
@@ -214,6 +280,7 @@ describe("emitEvent", () => {
         organizationId: "org-b",
         actorUserId: null,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: "i2", email: "d@e.f", role: "admin" },
       },
     ]);

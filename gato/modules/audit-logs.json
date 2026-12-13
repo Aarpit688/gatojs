@@ -1,7 +1,8 @@
 {
   "name": "audit-logs",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Organization audit log: AuditLog model, sink and redaction of sensitive data",
+  "requiresCore": ">=0.65.0",
   "requires": [],
   "files": [
     "prisma/schema/audit-logs.prisma",

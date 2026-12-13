@@ -27,6 +27,7 @@ const INVITATION_TTL_MS = 48 * 60 * 60 * 1000;
 
 const inviteUser = defineCommand({
   key: "users.invite",
+  blockedWhenImpersonating: true,
   module: "users",
   access: "global-admin",
   input: inviteUserSchema,

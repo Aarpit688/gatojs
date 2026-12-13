@@ -55,6 +55,14 @@
     "users.removed": {
       "stability": "stable",
       "description": "An admin removed a user account"
+    },
+    "users.impersonation-started": {
+      "stability": "stable",
+      "description": "An admin or superadmin started impersonating a user, with the reason and the session expiry"
+    },
+    "users.impersonation-stopped": {
+      "stability": "stable",
+      "description": "The impersonator ended an impersonation session, with its duration in seconds"
     }
   },
   "commands": {
@@ -85,6 +93,10 @@
     "users.remove": {
       "stability": "stable",
       "description": "Remove a user account; refused for the last active administrator and the only owner of an organization"
+    },
+    "users.start-impersonation": {
+      "stability": "stable",
+      "description": "Sign in as another user with a required reason; refused while already impersonating, for oneself and for targets the actor may not impersonate"
     }
   }
 }

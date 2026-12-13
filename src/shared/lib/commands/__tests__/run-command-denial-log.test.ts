@@ -67,6 +67,7 @@ const ADMIN_CONTEXT = {
   userRole: "admin",
   serviceMode: false,
   timezone: "UTC",
+  impersonatedBy: null,
 };
 
 function sessionFor(id: string, role: string) {

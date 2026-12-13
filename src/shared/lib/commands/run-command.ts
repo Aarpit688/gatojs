@@ -207,6 +207,12 @@ async function execute(
   await trace.step("declared", () => assertDeclared(command));
   const sessionCtx = await trace.step("session", () => sessionContext(command));
   trace.session(sessionCtx);
+  if (
+    command.blockedWhenImpersonating === true &&
+    sessionCtx.impersonatedBy !== null
+  ) {
+    throw codedError("core.impersonation-blocked");
+  }
   await trace.step("confirmation", () => {
     assertServiceModeConfirmed(sessionCtx, confirmation);
     trace.confirmed();

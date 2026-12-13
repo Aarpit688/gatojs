@@ -140,6 +140,8 @@ describe("requestedRoleOf", () => {
           targetRole: "user",
           requestedRole: requestedRoleOf(body),
           adminImpersonation: false,
+          impersonationStartOpen: false,
+          sessionImpersonatedBy: null,
         }),
       ).toThrow(expect.objectContaining({ statusCode: 403 }));
     },

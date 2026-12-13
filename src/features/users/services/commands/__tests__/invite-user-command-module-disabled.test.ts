@@ -98,6 +98,7 @@ beforeEach(() => {
     orgRole: "admin",
     userRole: "admin",
     serviceMode: false,
+    impersonatedBy: null,
   });
   mockPrisma.user.findUnique.mockResolvedValue(null);
   mockPrisma.invitation.create.mockResolvedValue({ id: "inv-1" });

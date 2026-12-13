@@ -27,6 +27,7 @@ export interface OrgContext {
   orgRole: OrgRole;
   userRole: UserRole;
   serviceMode: boolean;
+  impersonatedBy: string | null;
   timezone: string;
 }
 
@@ -100,6 +101,7 @@ export async function getOrgContext(): Promise<OrgContext> {
   const organizationId = session.session.activeOrganizationId ?? null;
   const userId = session.user.id;
   const userRole = toUserRole(session.user.role);
+  const impersonatedBy = session.session.impersonatedBy ?? null;
   if (!organizationId) {
     throw refuseWithoutOrganization(userId, null, userRole);
   }
@@ -122,6 +124,7 @@ export async function getOrgContext(): Promise<OrgContext> {
       orgRole,
       userRole,
       serviceMode: false,
+      impersonatedBy,
       timezone: effectiveTimezone(member.organization.timezone),
     };
   }
@@ -143,6 +146,7 @@ export async function getOrgContext(): Promise<OrgContext> {
       orgRole: ORG_ROLES.OWNER,
       userRole,
       serviceMode: true,
+      impersonatedBy,
       timezone: effectiveTimezone(enteredOrganization.timezone),
     };
   }

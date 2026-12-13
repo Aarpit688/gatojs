@@ -37,6 +37,7 @@ function deletedEvent(organizationId: string): DomainEvent {
     organizationId,
     actorUserId: null,
     serviceMode: false,
+    impersonatedBy: null,
     payload: { name: "Org" },
   };
 }

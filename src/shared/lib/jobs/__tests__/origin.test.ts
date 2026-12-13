@@ -19,6 +19,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
       userRole: "user",
       serviceMode: false,
       timezone: "UTC",
+      impersonatedBy: null,
     };
 
     expect(jobOrigin(context)).toStrictEqual({
@@ -36,6 +37,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
       userRole: "superadmin",
       serviceMode: true,
       timezone: "UTC",
+      impersonatedBy: null,
     };
 
     expect(jobOrigin(context)).toStrictEqual({
@@ -61,6 +63,7 @@ describe("jobOrigin z kontekstu organizacji", () => {
       ),
       serviceMode: fc.boolean(),
       timezone: fc.constant("UTC"),
+      impersonatedBy: fc.constant(null),
     }),
   ])("dowolny kontekst daje dokładnie trzy klucze pochodzenia", (context) => {
     expect(jobOrigin(context)).toStrictEqual({
@@ -72,12 +75,30 @@ describe("jobOrigin z kontekstu organizacji", () => {
 });
 
 describe("jobOrigin ze zdarzenia domenowego", () => {
+  it("zdarzenie z impersonatedBy daje nadal tylko trzy klucze pochodzenia", () => {
+    const event: DomainEvent = {
+      name: "uploads.deleted",
+      organizationId: "org-a",
+      actorUserId: "u-target",
+      serviceMode: false,
+      impersonatedBy: "u-admin",
+      payload: {},
+    };
+
+    expect(jobOrigin(event)).toStrictEqual({
+      organizationId: "org-a",
+      actorUserId: "u-target",
+      serviceMode: false,
+    });
+  });
+
   it("kopiuje organizację, aktora i tryb serwisowy, bez nazwy i payloadu", () => {
     const event: DomainEvent = {
       name: "uploads.deleted",
       organizationId: "org-a",
       actorUserId: "u2",
       serviceMode: true,
+      impersonatedBy: null,
       payload: {},
     };
 
@@ -94,6 +115,7 @@ describe("jobOrigin ze zdarzenia domenowego", () => {
       organizationId: "org-c",
       actorUserId: null,
       serviceMode: false,
+      impersonatedBy: null,
       payload: { organizationId: "org-x", userId: "u9" },
     };
 

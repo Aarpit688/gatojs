@@ -61,6 +61,8 @@ export const extensionPoints = {
     { key: "organizations.timezone-changed", module: "organizations", stability: "stable", description: "The organization timezone changed; previous and timezone are the stored values, null meaning the app default" },
     { key: "uploads.deleted", module: "uploads", stability: "stable", description: "A file was deleted from the organization and its storage" },
     { key: "users.banned", module: "users", stability: "stable", description: "A user account was suspended, with the reason and the expiry (null when indefinite)" },
+    { key: "users.impersonation-started", module: "users", stability: "stable", description: "An admin or superadmin started impersonating a user, with the reason and the session expiry" },
+    { key: "users.impersonation-stopped", module: "users", stability: "stable", description: "The impersonator ended an impersonation session, with its duration in seconds" },
     { key: "users.invitation-accepted", module: "users", stability: "stable", description: "An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite" },
     { key: "users.invitation-canceled", module: "users", stability: "stable", description: "An invitation was canceled before it was accepted" },
     { key: "users.invited", module: "users", stability: "stable", description: "A user was invited to the organization by email" },
@@ -83,6 +85,7 @@ export const extensionPoints = {
     { key: "users.revoke-sessions", module: "users", stability: "stable", description: "End all sessions of a user" },
     { key: "users.send-password-reset", module: "users", stability: "stable", description: "Email a password reset link to a user" },
     { key: "users.set-role", module: "users", stability: "stable", description: "Change a user's global role and refuse to demote the last active administrator" },
+    { key: "users.start-impersonation", module: "users", stability: "stable", description: "Sign in as another user with a required reason; refused while already impersonating, for oneself and for targets the actor may not impersonate" },
     { key: "users.unban", module: "users", stability: "stable", description: "Restore a suspended user account" },
   ],
   authPaths: [
@@ -126,8 +129,8 @@ export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashbo
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
-export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.sessions-revoked" | "users.unbanned";
-export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-role" | "users.unban";
+export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.sessions-revoked" | "users.unbanned";
+export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-role" | "users.start-impersonation" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";

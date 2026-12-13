@@ -70,6 +70,7 @@ export interface EventEntryData {
   organizationId: string | null;
   actorUserId: string | null;
   serviceMode: boolean;
+  impersonatedBy: string | null;
   payload: unknown;
   depth: number;
   rejected: "unknown-event" | "invalid-payload" | "depth-exceeded" | null;

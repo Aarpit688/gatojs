@@ -70,19 +70,26 @@ export function extractLink(mail: MailpitMessage, fragment: string): string {
   return link;
 }
 
+const SIGN_IN_RATE_LIMIT_WINDOW_MS = 10_000;
+
 export async function signIn(
   page: Page,
   email: string,
   password: string,
 ): Promise<void> {
-  await page.goto("/sign-in");
-  await page.getByLabel(LABELS.email).fill(email);
-  await page.locator("input#password").fill(password);
-  await page.getByRole("button", { name: LABELS.signInSubmit }).click();
-  await page.waitForURL("**/dashboard");
+  // WHY: sign-in is rate limited to 3 per 10 s per IP in production builds, and specs
+  // sharing a project run back to back; retry until the window passes.
+  await expect(async () => {
+    await page.goto("/sign-in");
+    await page.getByLabel(LABELS.email).fill(email);
+    await page.locator("input#password").fill(password);
+    await page.getByRole("button", { name: LABELS.signInSubmit }).click();
+    await page.waitForURL("**/dashboard", { timeout: 5_000 });
+  }).toPass({
+    intervals: [1_000, 3_000, 5_000],
+    timeout: SIGN_IN_RATE_LIMIT_WINDOW_MS + 15_000,
+  });
 }
-
-const SIGN_IN_RATE_LIMIT_WINDOW_MS = 10_000;
 
 export async function signInThroughApi(
   page: Page,

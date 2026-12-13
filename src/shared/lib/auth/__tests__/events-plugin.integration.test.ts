@@ -202,6 +202,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           invitationId: invitation.id,
           email: "nowy@a.example",
@@ -231,6 +232,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: invitation.id },
       },
     ]);
@@ -266,6 +268,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
         organizationId: world.orgA.id,
         actorUserId: dave.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { invitationId: invitation.id, userId: dave.id },
       },
       {
@@ -273,6 +276,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
         organizationId: world.orgA.id,
         actorUserId: dave.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { memberId: member.id, userId: dave.id, role: "admin" },
       },
     ]);
@@ -293,6 +297,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: carol.memberId,
           userId: carol.userId,
@@ -336,6 +341,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: carol.memberId,
           userId: carol.userId,
@@ -442,6 +448,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
         organizationId: stored.id,
         actorUserId: world.alice.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { name: "Org C", slug: "org-c", ownerUserId: world.alice.id },
       },
     ]);
@@ -553,6 +560,7 @@ describe("organization role guard on real better-auth", () => {
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           invitationId: invitation.id,
           email: "nowy@a.example",
@@ -604,6 +612,7 @@ describe("leaving and deleting an organization on real better-auth", () => {
         organizationId: world.orgB.id,
         actorUserId: erinInA.userId,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: erinInB.id,
           userId: erinInA.userId,
@@ -636,6 +645,7 @@ describe("leaving and deleting an organization on real better-auth", () => {
         organizationId: world.orgA.id,
         actorUserId: frank.userId,
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: frank.memberId,
           userId: frank.userId,
@@ -704,6 +714,7 @@ describe("deleting an organization on real better-auth", () => {
           organizationId: world.orgA.id,
           actorUserId: world.alice.id,
           serviceMode: false,
+          impersonatedBy: null,
           payload: { name: "Org A" },
         },
       ]);
@@ -734,6 +745,7 @@ describe("deleting an organization on real better-auth", () => {
         organizationId: world.orgB.id,
         actorUserId: world.alice.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { name: "Org B" },
       },
     ]);
@@ -793,6 +805,7 @@ describe("deleting an organization on real better-auth", () => {
         organizationId: world.orgA.id,
         actorUserId: world.alice.id,
         serviceMode: false,
+        impersonatedBy: null,
         payload: { name: "Org A" },
       },
     ]);

@@ -85,6 +85,7 @@ function makeRow(overrides: Partial<AuditLogRow> = {}): AuditLogRow {
     newData: null,
     channel: "WEB",
     serviceMode: false,
+    impersonatedBy: null,
     ...overrides,
   };
 }
@@ -107,6 +108,7 @@ beforeEach(() => {
     userRole: "user",
     serviceMode: false,
     timezone: "Europe/Warsaw",
+    impersonatedBy: null,
   });
 });
 

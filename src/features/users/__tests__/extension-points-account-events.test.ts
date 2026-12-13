@@ -44,7 +44,7 @@ describe("users extension points", () => {
     );
   });
 
-  it("lists exactly the seven commands", () => {
+  it("lists exactly the eight commands", () => {
     expect(Object.keys(manifest.commands).sort()).toEqual([
       "users.ban",
       "users.invite",
@@ -52,13 +52,14 @@ describe("users extension points", () => {
       "users.revoke-sessions",
       "users.send-password-reset",
       "users.set-role",
+      "users.start-impersonation",
       "users.unban",
     ]);
   });
 });
 
 describe("users module", () => {
-  it("declares exactly the seven commands, the first six in their existing order", () => {
+  it("declares the eight commands, the first six in their existing order", () => {
     expect(usersModule.commands?.slice(0, 6)).toEqual([
       "users.invite",
       "users.ban",
@@ -67,7 +68,8 @@ describe("users module", () => {
       "users.send-password-reset",
       "users.revoke-sessions",
     ]);
-    expect(usersModule.commands).toHaveLength(7);
+    expect(usersModule.commands).toHaveLength(8);
     expect(usersModule.commands).toContain("users.remove");
+    expect(usersModule.commands).toContain("users.start-impersonation");
   });
 });

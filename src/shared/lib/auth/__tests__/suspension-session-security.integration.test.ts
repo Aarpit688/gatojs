@@ -39,6 +39,7 @@ afterAll(() => {
 });
 
 import { auth } from "@/shared/lib/auth";
+import { withImpersonationStart } from "@/shared/lib/auth/impersonation-start-scope";
 import { getOrgContext } from "@/shared/lib/auth/org-context";
 import { prisma } from "@/shared/lib/prisma";
 import { banUserCommand } from "@/features/users/services/commands/ban-user-command";
@@ -206,10 +207,12 @@ describe("after a ban the suspended user's old session is dead", () => {
     await banU1AsAdmin();
 
     const error = await rejection(
-      auth.api.impersonateUser({
-        headers: world.s1Headers,
-        body: { userId: world.u1.id },
-      }),
+      withImpersonationStart("TICKET-1", () =>
+        auth.api.impersonateUser({
+          headers: world.s1Headers,
+          body: { userId: world.u1.id },
+        }),
+      ),
     );
 
     expect(error).toMatchObject({

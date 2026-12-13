@@ -23,5 +23,6 @@ export default defineModule({
     "users.send-password-reset",
     "users.revoke-sessions",
     "users.remove",
+    "users.start-impersonation",
   ],
 });

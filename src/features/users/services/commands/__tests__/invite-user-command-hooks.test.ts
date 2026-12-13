@@ -134,6 +134,7 @@ const MEMBER_CONTEXT = {
   orgRole: "admin",
   userRole: "admin",
   serviceMode: false,
+  impersonatedBy: null,
 };
 
 const SERVICE_CONTEXT = {
@@ -142,6 +143,7 @@ const SERVICE_CONTEXT = {
   orgRole: "owner",
   userRole: "superadmin",
   serviceMode: true,
+  impersonatedBy: null,
 };
 
 const validInput = {
@@ -204,7 +206,7 @@ beforeEach(() => {
 });
 
 describe("users module declares its commands", () => {
-  it("module.ts declares the users.invite command first, then the five account commands and users.remove", () => {
+  it("module.ts declares the users.invite command first, then the five account commands, users.remove and users.start-impersonation", () => {
     expect(usersModule.commands).toEqual([
       "users.invite",
       "users.ban",
@@ -213,6 +215,7 @@ describe("users module declares its commands", () => {
       "users.send-password-reset",
       "users.revoke-sessions",
       "users.remove",
+      "users.start-impersonation",
     ]);
   });
 });
@@ -238,6 +241,7 @@ describe("users.invite: a before hook changes the input", () => {
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           invitationId: "inv-1",
           email: "jan@firma.pl",
@@ -249,6 +253,7 @@ describe("users.invite: a before hook changes the input", () => {
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-new-1",
           userId: "new-user-1",
@@ -656,6 +661,7 @@ describe("users.invite: users.invited is emitted only after a successful run", (
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           invitationId: "inv-1",
           email: "jan@firma.pl",
@@ -667,6 +673,7 @@ describe("users.invite: users.invited is emitted only after a successful run", (
         organizationId: "org-1",
         actorUserId: "admin-1",
         serviceMode: false,
+        impersonatedBy: null,
         payload: {
           memberId: "mem-new-1",
           userId: "new-user-1",

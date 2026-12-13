@@ -21,6 +21,7 @@ type SendPasswordResetResult = OperationResult<{ userId: string }> & {
 
 const sendPasswordReset = defineCommand({
   key: "users.send-password-reset",
+  blockedWhenImpersonating: true,
   module: "users",
   access: "global-admin",
   input: sendPasswordResetSchema,

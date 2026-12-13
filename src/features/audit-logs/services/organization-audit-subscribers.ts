@@ -6,11 +6,15 @@ import {
 
 function auditOrigin(
   event: DomainEvent,
-): Pick<AuditEvent, "organizationId" | "actorUserId" | "serviceMode"> {
+): Pick<
+  AuditEvent,
+  "organizationId" | "actorUserId" | "serviceMode" | "impersonatedBy"
+> {
   return {
     organizationId: event.organizationId,
     actorUserId: event.actorUserId,
     serviceMode: event.serviceMode,
+    impersonatedBy: event.impersonatedBy,
   };
 }
 
@@ -143,6 +147,37 @@ export const organizationAuditSubscribers = defineSubscribers({
         action: "user.password_reset_sent",
         entityType: "user",
         entityId: event.payload.userId,
+      });
+    },
+  },
+  "users.impersonation-started": {
+    id: "audit-logs.impersonation-started",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "impersonation.started",
+        entityType: "user",
+        entityId: event.payload.targetUserId,
+        newData: {
+          targetUserId: event.payload.targetUserId,
+          reason: event.payload.reason,
+          expiresAt: event.payload.expiresAt,
+        },
+      });
+    },
+  },
+  "users.impersonation-stopped": {
+    id: "audit-logs.impersonation-stopped",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "impersonation.stopped",
+        entityType: "user",
+        entityId: event.payload.targetUserId,
+        newData: {
+          targetUserId: event.payload.targetUserId,
+          durationSeconds: event.payload.durationSeconds,
+        },
       });
     },
   },

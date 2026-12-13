@@ -35,6 +35,9 @@
   "banner-stop": "Wróć do własnego konta",
   "banner-stopping": "Wracanie...",
   "banner-stop-error": "Nie udało się zakończyć impersonacji",
+  "banner-reason": "Powód: {reason}",
+  "banner-remaining": "Pozostało {minutes} min",
+  "banner-ending-soon": "Sesja wkrótce wygaśnie",
   "col-status": "Status",
   "status-active": "Aktywne",
   "status-suspended": "Zawieszone",
@@ -71,12 +74,11 @@
   "errors": {
     "invite-failed": "Nie udało się zaprosić użytkownika",
     "invite-email-exists": "Użytkownik z tym adresem już istnieje",
-    "impersonation-log-failed": "Nie udało się zapisać zdarzenia impersonacji",
     "ban-failed": "Nie udało się zawiesić konta",
     "unban-failed": "Nie udało się odwiesić konta",
     "send-reset-failed": "Nie udało się wysłać linku do resetu hasła",
     "revoke-failed": "Nie udało się unieważnić sesji",
-    "reason-required": "Podaj powód zawieszenia",
+    "reason-required": "Podaj powód",
     "reason-too-long": "Powód może mieć najwyżej 500 znaków",
     "impersonating": "Zakończ podszywanie się, aby zarządzać kontami",
     "user-not-found": "Nie znaleziono użytkownika",
@@ -87,6 +89,12 @@
     "last-admin": "Nie możesz zawiesić, zdegradować ani usunąć ostatniego aktywnego administratora",
     "set-role-failed": "Nie udało się zmienić roli",
     "remove-failed": "Nie udało się usunąć użytkownika",
-    "last-owner": "Nie możesz usunąć jedynego właściciela organizacji. Przekaż własność lub usuń organizację"
-  }
+    "last-owner": "Nie możesz usunąć jedynego właściciela organizacji. Przekaż własność lub usuń organizację",
+    "impersonation-start-failed": "Nie udało się zalogować jako ten użytkownik",
+    "impersonation-no-organization": "To konto nie należy do żadnej organizacji, więc nie można się pod nie podszyć"
+  },
+  "impersonate-dialog-title": "Zaloguj jako {name}",
+  "impersonate-reason-label": "Powód (np. numer zgłoszenia)",
+  "impersonate-submit": "Zaloguj",
+  "blocked-hint": "Niedostępne, gdy działasz jako inny użytkownik"
 }

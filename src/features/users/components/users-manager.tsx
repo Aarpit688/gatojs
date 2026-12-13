@@ -4,19 +4,16 @@ import { useCallback, useMemo, useState } from "react";
 import { pl, enUS } from "date-fns/locale";
 import type { Locale as DateFnsLocale } from "date-fns";
 import { Users as UsersIcon } from "lucide-react";
-import { toast } from "sonner";
 import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { Card, CardContent } from "@/components/ui/card";
-import { useRouter } from "@/i18n/routing";
 import { clientModuleSlots } from "@/modules.client.generated";
 import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import { PageHeader } from "@/shared/components/page-header";
-import { authClient } from "@/shared/lib/auth/client";
 import type { OrgRole, UserRole } from "@/shared/lib/auth/roles";
 import { visibleContributions } from "@/shared/lib/modules/slot-access";
-import { logImpersonationStartCommand } from "../services/commands/impersonation-commands";
+import { ImpersonateUserDialog } from "./impersonate-user-dialog";
 import { InviteUserDialog } from "./invite-user-dialog";
 import type { UserAccountListItem } from "../contracts/user-account.types";
 import { buildUserAccountColumns } from "./user-account-columns";
@@ -45,10 +42,10 @@ export function UsersManager({
 }: UsersManagerProps) {
   const t = useTranslations("users");
   const translateAny = useTranslations();
-  const router = useRouter();
   const dateLocale = DATE_FNS_LOCALES[useLocale()] ?? pl;
   const timeZone = useTimezone();
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [impersonationTarget, setImpersonationTarget] =
+    useState<UserAccountListItem | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "suspended">("all");
   const visibleUsers = useMemo(
     () =>
@@ -67,29 +64,10 @@ export function UsersManager({
   );
 
   const handleImpersonate = useCallback(
-    async (userId: string) => {
-      setPendingId(userId);
-      try {
-        const { error } = await authClient.admin.impersonateUser({ userId });
-        if (error) {
-          toast.error(t("impersonate-error"));
-          return;
-        }
-        const loggingResult = await logImpersonationStartCommand();
-        if (!loggingResult.success) {
-          // eslint-disable-next-line no-console -- client components have no server logger
-          console.error(
-            "Impersonation-start logging failed:",
-            loggingResult.error,
-          );
-        }
-        router.push("/dashboard");
-        router.refresh();
-      } finally {
-        setPendingId(null);
-      }
+    (userId: string) => {
+      setImpersonationTarget(users.find((user) => user.id === userId) ?? null);
     },
-    [t, router],
+    [users],
   );
 
   const columns = useMemo(() => {
@@ -109,7 +87,7 @@ export function UsersManager({
         orgRole: currentOrgRole,
         multiOrg,
       },
-      pendingId,
+      null,
       handleImpersonate,
       contributed,
       timeZone,
@@ -126,7 +104,6 @@ export function UsersManager({
     multiOrg,
     organizationId,
     adminImpersonation,
-    pendingId,
     handleImpersonate,
   ]);
 
@@ -165,6 +142,17 @@ export function UsersManager({
           )}
         </CardContent>
       </Card>
+      {impersonationTarget && (
+        <ImpersonateUserDialog
+          user={impersonationTarget}
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setImpersonationTarget(null);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

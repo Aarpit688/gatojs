@@ -16,7 +16,6 @@ import { ServiceModeBanner } from "@/shared/components/service-mode/service-mode
 import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
 import { Slot } from "@/shared/components/slot";
 import { ImpersonationBanner } from "@/features/users/components/impersonation-banner";
-import { logImpersonationStopCommand } from "@/features/users/services/commands/impersonation-commands";
 import { OrgSwitcher } from "@/features/organizations/components/org-switcher";
 import { getSwitchableOrganizationsQuery } from "@/features/organizations/services/queries/switchable-organizations-query";
 
@@ -39,7 +38,8 @@ async function resolveOrgContext(locale: string): Promise<OrgContext> {
 export default async function AppLayout({ children, params }: AppLayoutProps) {
   const { locale } = await params;
   const orgContext = await resolveOrgContext(locale);
-  const { user, impersonatedBy } = await getCurrentUserWithImpersonation();
+  const { user, impersonatedBy, expiresAt, impersonationReason } =
+    await getCurrentUserWithImpersonation();
   if (!user) {
     return redirect({ href: "/sign-in", locale });
   }
@@ -67,7 +67,8 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
           <ImpersonationBanner
             active={impersonatedBy !== null}
             userName={user.name || user.email}
-            onStopLogged={logImpersonationStopCommand}
+            reason={impersonationReason}
+            expiresAt={expiresAt?.toISOString() ?? ""}
           />
           <div className="flex min-h-screen">
             <AppSidebar

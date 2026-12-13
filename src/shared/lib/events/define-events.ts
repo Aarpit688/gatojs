@@ -14,6 +14,7 @@ export interface EventOrigin {
   organizationId: string;
   actorUserId: string | null;
   serviceMode?: boolean;
+  impersonatedBy?: string | null;
 }
 
 export interface DomainEvent<N extends string = string, P = unknown> {
@@ -21,6 +22,7 @@ export interface DomainEvent<N extends string = string, P = unknown> {
   readonly organizationId: string;
   readonly actorUserId: string | null;
   readonly serviceMode: boolean;
+  readonly impersonatedBy: string | null;
   readonly payload: Readonly<P>;
 }
 
@@ -94,5 +96,6 @@ export function eventOrigin(context: OrgContext): EventOrigin {
     organizationId: context.organizationId,
     actorUserId: context.userId,
     serviceMode: context.serviceMode,
+    impersonatedBy: context.impersonatedBy,
   };
 }

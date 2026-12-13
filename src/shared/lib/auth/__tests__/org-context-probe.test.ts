@@ -95,6 +95,7 @@ describe("getOrgContext probe", () => {
       userRole: "user",
       serviceMode: false,
       timezone: "Europe/Warsaw",
+      impersonatedBy: null,
     });
     expect(records).toEqual([
       {
@@ -251,6 +252,7 @@ describe("getOrgContext probe", () => {
       userRole: "user",
       serviceMode: false,
       timezone: "Europe/Warsaw",
+      impersonatedBy: null,
     };
     const run = async () => {
       mockSession({ userId: "u1", activeOrganizationId: "org-1" });
