@@ -67,8 +67,10 @@ describe("brandingProblems: email block valid", () => {
   it("an app logo together with an email block has no problems", () => {
     expect(
       brandingProblems({
-        logo: { src: "/logo.svg", alt: "Acme", width: 120, height: 32 },
-        email: { logo: LOGO },
+        branding: {
+          logo: { src: "/logo.svg", alt: "Acme", width: 120, height: 32 },
+          email: { logo: LOGO },
+        },
       }),
     ).toEqual([]);
   });

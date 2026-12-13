@@ -126,6 +126,7 @@ describe("readExtensionPoints", () => {
         jobs: { "demo.job": point("J") },
         schedules: { "demo.schedule": point("H") },
         mail: { "demo.mail": point("M") },
+        emails: { "demo.email": point("L") },
         devtoolsTabs: { "demo.tab": point("T") },
       },
     });
@@ -149,6 +150,7 @@ describe("readExtensionPoints", () => {
       jobs: [row("demo.job", "J")],
       schedules: [row("demo.schedule", "H")],
       mail: [row("demo.mail", "M")],
+      emails: [row("demo.email", "L")],
       devtoolsTabs: [row("demo.tab", "T")],
     });
   });
