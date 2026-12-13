@@ -39,7 +39,7 @@ async function startAsTarget(
   reason: string,
   userId: string,
   actorUserId: string,
-): Promise<true | null> {
+): Promise<StartImpersonationResult> {
   let sessionId: string | null = null;
   try {
     const started = await withImpersonationStart(reason, async () =>
@@ -51,7 +51,7 @@ async function startAsTarget(
     );
     sessionId = createdSessionId(started);
     await forwardAuthCookies(started.headers);
-    return true;
+    return { success: true, data: { userId } };
   } catch (error) {
     logger.error("[USERS] Impersonation start failed", {
       err: error,
@@ -65,7 +65,7 @@ async function startAsTarget(
         userId,
       });
     });
-    return null;
+    return failure("users.impersonation-start-failed");
   }
 }
 
@@ -105,11 +105,7 @@ const startImpersonation = defineCommand({
     if ((await getDefaultActiveOrganizationId(userId)) === null) {
       return failure("users.impersonation-no-organization");
     }
-    const started = await startAsTarget(reason, userId, context.userId);
-    if (started === null) {
-      return failure("users.impersonation-start-failed");
-    }
-    return { success: true, data: { userId } };
+    return startAsTarget(reason, userId, context.userId);
   },
 });
 

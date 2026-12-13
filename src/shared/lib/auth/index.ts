@@ -21,11 +21,7 @@ import { trackServiceModeEntry } from "@/features/organizations/services/service
 import { env } from "@/env";
 import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
-import {
-  IMPERSONATE_PATH,
-  createAdminRoles,
-  assertAdminActionAllowed,
-} from "./admin-access";
+import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
 import {
   isGuardedAdminPath,
   carriesRoleField,
@@ -98,9 +94,6 @@ export const auth = betterAuth({
   },
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== IMPERSONATE_PATH) {
-        return;
-      }
       const stripped = withoutImpersonationReason(ctx.context.returned);
       if (stripped !== null) {
         return ctx.json(stripped);
