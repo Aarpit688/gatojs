@@ -172,13 +172,15 @@ const DENIED = {
 const IMPERSONATING = {
   pl: {
     success: false,
-    code: "users.impersonating",
-    error: "Zakończ podszywanie się, aby zarządzać kontami",
+    code: "core.impersonation-blocked",
+    error:
+      "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
   },
   en: {
     success: false,
-    code: "users.impersonating",
-    error: "End impersonation to manage accounts",
+    code: "core.impersonation-blocked",
+    error:
+      "This action is not available while you act as another user. Return to your own account first.",
   },
 } as const;
 
@@ -495,7 +497,7 @@ describe("users.start-impersonation: refusals before the start", () => {
   );
 
   it.each(LOCALES)(
-    "a start inside an impersonation session gives users.impersonating in %s, even when the cached session says nothing",
+    "a start inside an impersonation session gives core.impersonation-blocked in %s, even when the cached session says nothing",
     async (locale) => {
       translationState.locale = locale;
       signIn({ ...ADMIN, impersonatedBy: "u-super" }, "user");

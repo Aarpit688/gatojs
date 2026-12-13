@@ -1,0 +1,378 @@
+// @vitest-environment node
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+import {
+  IMPERSONATION_ALLOWED_PATHS,
+  IMPERSONATION_BLOCKED_PATHS,
+  IMPERSONATION_BLOCKED_PREFIXES,
+} from "@/shared/lib/auth/impersonation-block";
+
+const ROOT = process.cwd();
+const SRC = join(ROOT, "src");
+const BETTER_AUTH_DIST = join(ROOT, "node_modules/better-auth/dist");
+
+const BLOCKED_PATHS = [
+  "/change-password",
+  "/set-password",
+  "/change-email",
+  "/delete-user",
+  "/delete-user/callback",
+  "/link-social",
+  "/unlink-account",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+  "/list-sessions",
+  "/get-access-token",
+  "/refresh-token",
+  "/organization/delete",
+  "/organization/leave",
+  "/organization/update-member-role",
+  "/organization/invite-member",
+  "/organization/create-role",
+  "/organization/update-role",
+  "/organization/delete-role",
+  "/verify-password",
+  "/organization/accept-invitation",
+  "/organization/create",
+];
+
+const BLOCKED_PREFIXES = ["/admin/", "/passkey/", "/two-factor/"];
+
+const ALLOWED_PATHS = ["/admin/stop-impersonating"];
+
+const CONDITIONALLY_BLOCKED_PATHS = ["/update-user"];
+
+const REVIEWED_ALLOWED_PATHS = [
+  "/account-info",
+  "/callback/:id",
+  "/error",
+  "/get-session",
+  "/list-accounts",
+  "/ok",
+  "/organization/add-team-member",
+  "/organization/cancel-invitation",
+  "/organization/check-slug",
+  "/organization/create-team",
+  "/organization/get-active-member",
+  "/organization/get-active-member-role",
+  "/organization/get-full-organization",
+  "/organization/get-invitation",
+  "/organization/get-organization",
+  "/organization/get-role",
+  "/organization/list",
+  "/organization/list-invitations",
+  "/organization/list-members",
+  "/organization/list-roles",
+  "/organization/list-team-members",
+  "/organization/list-teams",
+  "/organization/list-user-invitations",
+  "/organization/list-user-teams",
+  "/organization/reject-invitation",
+  "/organization/remove-member",
+  "/organization/remove-team",
+  "/organization/remove-team-member",
+  "/organization/set-active",
+  "/organization/set-active-team",
+  "/organization/update",
+  "/organization/update-team",
+  "/request-password-reset",
+  "/reset-password",
+  "/reset-password/:token",
+  "/send-verification-email",
+  "/sign-in/email",
+  "/sign-in/social",
+  "/sign-out",
+  "/sign-up/email",
+  "/update-session",
+  "/verify-email",
+];
+
+const FLAGGED_COMMANDS = [
+  "api-keys.create",
+  "api-keys.delete",
+  "api-keys.revoke",
+  "users.ban",
+  "users.invite",
+  "users.remove",
+  "users.revoke-sessions",
+  "users.send-password-reset",
+  "users.set-role",
+  "users.start-impersonation",
+  "users.unban",
+];
+
+const UNFLAGGED_COMMANDS = new Map([
+  [
+    "organizations.update-timezone",
+    "business data of the organization, not account or access control",
+  ],
+  ["uploads.delete", "business data of the organization, not account control"],
+  ["jobs.retry", "operational action on the job queue, not account control"],
+  ["jobs.run-now", "operational action on the job queue, not account control"],
+]);
+
+interface FoundCommand {
+  key: string;
+  file: string;
+  flagged: boolean;
+}
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return ["__tests__", "generated", "node_modules"].includes(entry.name)
+        ? []
+        : sourceFiles(path);
+    }
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)
+      ? [path]
+      : [];
+  });
+}
+
+function propertyNamed(
+  literal: ts.ObjectLiteralExpression,
+  name: string,
+): ts.ObjectLiteralElementLike | undefined {
+  return literal.properties.find(
+    (property) =>
+      property.name !== undefined &&
+      ts.isIdentifier(property.name) &&
+      property.name.text === name,
+  );
+}
+
+function commandsIn(file: string): FoundCommand[] {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const found: FoundCommand[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "defineCommand"
+    ) {
+      const [definition] = node.arguments;
+      if (
+        definition !== undefined &&
+        ts.isObjectLiteralExpression(definition)
+      ) {
+        const key = propertyNamed(definition, "key");
+        const flag = propertyNamed(definition, "blockedWhenImpersonating");
+        if (
+          key !== undefined &&
+          ts.isPropertyAssignment(key) &&
+          ts.isStringLiteral(key.initializer)
+        ) {
+          found.push({
+            key: key.initializer.text,
+            file,
+            flagged:
+              flag !== undefined &&
+              ts.isPropertyAssignment(flag) &&
+              flag.initializer.kind === ts.SyntaxKind.TrueKeyword,
+          });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+interface GatoState {
+  modules: Record<string, { manifest: { files: string[] } }>;
+  projectModules?: Record<string, { manifest: { files: string[] } }>;
+}
+
+function globToRegExp(glob: string): RegExp {
+  const pattern = glob
+    .split("**")
+    .map((part) =>
+      part
+        .split("*")
+        .map((piece) => piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+        .join("[^/]*"),
+    )
+    .join(".*");
+  return new RegExp(`^${pattern}$`);
+}
+
+function matchesAnyGlob(path: string, globs: string[]): boolean {
+  return globs.some((glob) => globToRegExp(glob).test(path));
+}
+
+function manifestGlobs(modules: GatoState["modules"] | undefined): string[] {
+  return Object.values(modules ?? {}).flatMap((entry) => entry.manifest.files);
+}
+
+function isGatoOwned(path: string, state: GatoState): boolean {
+  return (
+    !matchesAnyGlob(path, manifestGlobs(state.projectModules)) &&
+    matchesAnyGlob(path, manifestGlobs(state.modules))
+  );
+}
+
+const GATO_STATE = JSON.parse(
+  readFileSync(join(ROOT, ".gato/state.json"), "utf8"),
+) as GatoState;
+
+const FOUND_COMMANDS = sourceFiles(SRC)
+  .filter((file) => isGatoOwned(relative(ROOT, file), GATO_STATE))
+  .flatMap(commandsIn);
+
+function installedEndpointPaths(): string[] {
+  const files = [
+    ...readdirSync(join(BETTER_AUTH_DIST, "api/routes"))
+      .filter((name) => name.endsWith(".mjs"))
+      .map((name) => join(BETTER_AUTH_DIST, "api/routes", name)),
+    join(BETTER_AUTH_DIST, "plugins/admin/routes.mjs"),
+    ...readdirSync(join(BETTER_AUTH_DIST, "plugins/organization/routes"))
+      .filter((name) => name.endsWith(".mjs"))
+      .map((name) =>
+        join(BETTER_AUTH_DIST, "plugins/organization/routes", name),
+      ),
+  ];
+  const paths = files.flatMap((file) =>
+    [
+      ...readFileSync(file, "utf8").matchAll(
+        /createAuthEndpoint\(\s*"([^"]+)"/g,
+      ),
+    ].map((match) => match[1] ?? ""),
+  );
+  return [...new Set(paths)].sort();
+}
+
+function isClassified(path: string): boolean {
+  if (ALLOWED_PATHS.includes(path)) {
+    return true;
+  }
+  if (BLOCKED_PATHS.includes(path)) {
+    return true;
+  }
+  if (BLOCKED_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return true;
+  }
+  if (CONDITIONALLY_BLOCKED_PATHS.includes(path)) {
+    return true;
+  }
+  return REVIEWED_ALLOWED_PATHS.includes(path);
+}
+
+describe("the blocked surface equals the reviewed literal lists", () => {
+  it("blocks exactly the reviewed exact paths", () => {
+    expect([...IMPERSONATION_BLOCKED_PATHS].sort()).toEqual(
+      [...BLOCKED_PATHS].sort(),
+    );
+  });
+
+  it("blocks exactly the reviewed prefixes", () => {
+    expect([...IMPERSONATION_BLOCKED_PREFIXES].sort()).toEqual(
+      [...BLOCKED_PREFIXES].sort(),
+    );
+  });
+
+  it("exempts exactly the reviewed paths", () => {
+    expect([...IMPERSONATION_ALLOWED_PATHS].sort()).toEqual(
+      [...ALLOWED_PATHS].sort(),
+    );
+  });
+
+  it("never lists a path as both blocked and reviewed-allowed", () => {
+    const overlap = REVIEWED_ALLOWED_PATHS.filter(
+      (path) =>
+        BLOCKED_PATHS.includes(path) ||
+        BLOCKED_PREFIXES.some((prefix) => path.startsWith(prefix)),
+    );
+
+    expect(overlap).toEqual([]);
+  });
+});
+
+describe("every installed better-auth endpoint is classified", () => {
+  it("finds the endpoint list of the installed better-auth", () => {
+    expect(existsSync(BETTER_AUTH_DIST)).toBe(true);
+    expect(installedEndpointPaths().length).toBeGreaterThan(40);
+    expect(installedEndpointPaths()).toContain("/change-password");
+    expect(installedEndpointPaths()).toContain("/admin/stop-impersonating");
+    expect(installedEndpointPaths()).toContain("/organization/invite-member");
+  });
+
+  it("leaves no endpoint neither blocked, allowed nor reviewed", () => {
+    const unclassified = installedEndpointPaths().filter(
+      (path) => !isClassified(path),
+    );
+
+    expect(unclassified).toEqual([]);
+  });
+});
+
+describe("every command is classified for impersonation", () => {
+  it("finds the commands of the project", () => {
+    expect(FOUND_COMMANDS.length).toBeGreaterThan(5);
+  });
+
+  it("leaves no defineCommand key unclassified, naming the key", () => {
+    const unclassified = FOUND_COMMANDS.map(({ key }) => key).filter(
+      (key) => !FLAGGED_COMMANDS.includes(key) && !UNFLAGGED_COMMANDS.has(key),
+    );
+
+    expect(unclassified).toEqual([]);
+  });
+
+  it("ignores commands that live in a project module", () => {
+    const state: GatoState = {
+      modules: {
+        core: { manifest: { files: ["src/features/users/**"] } },
+      },
+      projectModules: {
+        invoices: { manifest: { files: ["src/features/invoices/**"] } },
+      },
+    };
+
+    expect(
+      isGatoOwned("src/features/invoices/services/commands/issue.ts", state),
+    ).toBe(false);
+    expect(
+      isGatoOwned("src/features/users/services/commands/ban.ts", state),
+    ).toBe(true);
+    expect(isGatoOwned("src/features/unknown/x.ts", state)).toBe(false);
+  });
+
+  it("lists no key as both flagged and unflagged", () => {
+    expect(
+      FLAGGED_COMMANDS.filter((key) => UNFLAGGED_COMMANDS.has(key)),
+    ).toEqual([]);
+  });
+
+  it("sets blockedWhenImpersonating: true on every flagged command", () => {
+    const unflagged = FOUND_COMMANDS.filter(
+      ({ key, flagged }) => FLAGGED_COMMANDS.includes(key) && !flagged,
+    ).map(({ key }) => key);
+
+    expect(unflagged).toEqual([]);
+  });
+
+  it("sets the flag on no unflagged command", () => {
+    const flaggedByMistake = FOUND_COMMANDS.filter(
+      ({ key, flagged }) => UNFLAGGED_COMMANDS.has(key) && flagged,
+    ).map(({ key }) => key);
+
+    expect(flaggedByMistake).toEqual([]);
+  });
+
+  it("gives every unflagged command a reason", () => {
+    for (const [key, reason] of UNFLAGGED_COMMANDS) {
+      expect(reason.length, key).toBeGreaterThan(10);
+    }
+  });
+});

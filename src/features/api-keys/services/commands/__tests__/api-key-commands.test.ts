@@ -91,6 +91,7 @@ const OWNER_CONTEXT = {
   orgRole: "owner",
   userRole: "user",
   serviceMode: false,
+  impersonatedBy: null,
 };
 
 const SERVICE_CONTEXT = {
@@ -99,6 +100,7 @@ const SERVICE_CONTEXT = {
   orgRole: "owner",
   userRole: "superadmin",
   serviceMode: true,
+  impersonatedBy: null,
 };
 
 const SERVICE_MODE_ERROR = {

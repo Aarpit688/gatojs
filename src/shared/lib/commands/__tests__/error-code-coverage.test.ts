@@ -29,9 +29,10 @@ function codeListsOf(exported: Record<string, unknown>): (readonly string[])[] {
 }
 
 describe("core error codes", () => {
-  it("lists exactly the four core codes", () => {
+  it("lists exactly the five core codes", () => {
     expect([...CORE_ERROR_CODES].sort()).toEqual([
       "core.denied",
+      "core.impersonation-blocked",
       "core.invalid-input",
       "core.service-mode-confirmation-required",
       "core.session-expired",
@@ -40,6 +41,11 @@ describe("core error codes", () => {
 
   it.each([
     ["en", "core.denied", "You do not have permission"],
+    [
+      "en",
+      "core.impersonation-blocked",
+      "This action is not available while you act as another user. Return to your own account first.",
+    ],
     ["en", "core.invalid-input", "Invalid data"],
     [
       "en",
@@ -48,6 +54,11 @@ describe("core error codes", () => {
     ],
     ["en", "core.session-expired", "Your session has expired. Sign in again."],
     ["pl", "core.denied", "Brak uprawnień"],
+    [
+      "pl",
+      "core.impersonation-blocked",
+      "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
+    ],
     ["pl", "core.invalid-input", "Nieprawidłowe dane"],
     [
       "pl",

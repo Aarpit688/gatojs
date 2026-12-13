@@ -136,6 +136,7 @@ const MEMBER_CONTEXT = {
   orgRole: "admin",
   userRole: "admin",
   serviceMode: false,
+  impersonatedBy: null,
 };
 
 const SERVICE_CONTEXT = {
@@ -144,6 +145,7 @@ const SERVICE_CONTEXT = {
   orgRole: "owner",
   userRole: "superadmin",
   serviceMode: true,
+  impersonatedBy: null,
 };
 
 const SERVICE_MODE_ERROR = {

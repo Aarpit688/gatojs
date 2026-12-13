@@ -53,7 +53,8 @@
       "service-mode-confirmation-required": "Potwierdź zmianę w trybie serwisowym",
       "session-expired": "Sesja wygasła. Zaloguj się ponownie.",
       "denied": "Brak uprawnień",
-      "invalid-input": "Nieprawidłowe dane"
+      "invalid-input": "Nieprawidłowe dane",
+      "impersonation-blocked": "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta."
     }
   }
 }

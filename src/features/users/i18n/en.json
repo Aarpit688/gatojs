@@ -92,5 +92,6 @@
   },
   "impersonate-dialog-title": "Sign in as {name}",
   "impersonate-reason-label": "Reason (for example a ticket number)",
-  "impersonate-submit": "Sign in"
+  "impersonate-submit": "Sign in",
+  "blocked-hint": "Not available while you act as another user"
 }

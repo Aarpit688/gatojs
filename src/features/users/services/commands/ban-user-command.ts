@@ -54,6 +54,7 @@ function expiryOf(now: Date, seconds: number | null): Date | null {
 
 const banUser = defineCommand({
   key: "users.ban",
+  blockedWhenImpersonating: true,
   module: "users",
   access: "global-admin",
   input: banUserSchema,

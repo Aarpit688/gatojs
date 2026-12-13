@@ -71,6 +71,7 @@ async function startAsTarget(
 
 const startImpersonation = defineCommand({
   key: "users.start-impersonation",
+  blockedWhenImpersonating: true,
   module: "users",
   access: "global-admin",
   input: startImpersonationSchema,

@@ -66,6 +66,7 @@ function contextIn(timezone: string) {
     userRole: "user",
     serviceMode: false,
     timezone,
+    impersonatedBy: null,
   };
 }
 

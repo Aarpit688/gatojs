@@ -1,4 +1,3 @@
-import { getImpersonatedByUserId } from "@/shared/lib/auth/helpers";
 import { roleFromStored } from "@/shared/lib/auth/admin-guard";
 import { accountActionRefusal } from "@/shared/lib/auth/account-action-policy";
 import { isGlobalAdmin, type UserRole } from "@/shared/lib/auth/roles";
@@ -26,7 +25,7 @@ export async function resolveAccountAction(input: {
   userId: string;
   context: CommandContext;
 }): Promise<AccountActionResolution> {
-  if ((await getImpersonatedByUserId()) !== null) {
+  if ((input.context.impersonatedBy ?? null) !== null) {
     return { ok: false, code: ACCOUNT_ACTION_CODES.impersonating };
   }
   if (!isGlobalAdmin(input.context.userRole)) {
