@@ -197,3 +197,29 @@ describe("ImpersonationBanner: reason and countdown", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("ImpersonationBanner: invalid expiry", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(["", "not-a-date"])(
+    "with expiresAt %j shows no countdown and no NaN, and keeps the stop button",
+    (expiresAt) => {
+      const { container } = renderBanner({
+        now: "2026-12-12T12:00:00.000Z",
+        expiresAt,
+      });
+
+      expect(container).not.toHaveTextContent("NaN");
+      expect(screen.queryByText(/Pozostało/)).not.toBeInTheDocument();
+      expect(screen.getByRole("button")).toHaveAccessibleName(
+        "Wróć do własnego konta",
+      );
+    },
+  );
+});
