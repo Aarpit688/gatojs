@@ -197,7 +197,7 @@ describe("sendEmail", () => {
       await mail.sendEmail({
         to: "ann@example.com",
         subject: "Plain",
-        html: "<p>Hi</p>",
+        trustedHtml: "<p>Hi</p>",
         text: "Hi there",
       });
 
@@ -211,7 +211,7 @@ describe("sendEmail", () => {
       await mail.sendEmail({
         to: "ann@example.com",
         subject: "Plain",
-        html: "<p>Hi</p>",
+        trustedHtml: "<p>Hi</p>",
       });
 
       expect(sendMail.mock.calls[0]?.[0].text).toBe("Hi");
@@ -247,6 +247,144 @@ describe("sendEmail", () => {
       expect(sendMail).not.toHaveBeenCalled();
     });
 
+    it("keeps the received prop value out of the MailPropsError message", async () => {
+      const strict = mail.defineEmail({
+        id: "test.strict",
+        props: z.object({
+          count: z.number(),
+          kind: z.enum(["a", "b"]),
+          note: z.string().refine(() => false, { message: "bad SECRET-789" }),
+        }),
+        subject: () => "Strict",
+        render: () => <p>Body</p>,
+      });
+
+      const failure = await mail
+        .sendEmail({
+          template: strict,
+          to: "ann@example.com",
+          props: {
+            count: "SECRET-123",
+            kind: "SECRET-456",
+            note: "x",
+          } as never,
+        })
+        .then(
+          () => null,
+          (thrown: unknown) => thrown,
+        );
+
+      const message = (failure as Error).message;
+      expect(failure).toBeInstanceOf(mail.MailPropsError);
+      expect(message).toContain("test.strict");
+      expect(message).toContain("count");
+      expect(message).toContain("invalid_type");
+      expect(message).toContain("kind");
+      expect(message).toContain("invalid_value");
+      expect(message).not.toContain("SECRET-123");
+      expect(message).not.toContain("SECRET-456");
+      expect(message).toContain("note");
+      expect(message).toContain("custom");
+      expect(message).not.toContain("SECRET-789");
+    });
+
+    it("refuses the legacy html field of a raw message with MailOptionsError and sends nothing", async () => {
+      const legacy = {
+        to: "ann@example.com",
+        subject: "Plain",
+        html: "<p>Hi</p>",
+      };
+
+      // @ts-expect-error html was renamed to trustedHtml
+      const outcome = mail.sendEmail(legacy);
+
+      await expect(outcome).rejects.toBeInstanceOf(mail.MailOptionsError);
+      expect(sendMail).not.toHaveBeenCalled();
+    });
+
+    it("refuses the legacy html field even when trustedHtml is also given", async () => {
+      const both = {
+        to: "ann@example.com",
+        subject: "Plain",
+        trustedHtml: "<p>Hi</p>",
+        html: "<p>Other</p>",
+      };
+
+      // @ts-expect-error html was renamed to trustedHtml
+      const outcome = mail.sendEmail(both);
+
+      await expect(outcome).rejects.toBeInstanceOf(mail.MailOptionsError);
+      expect(sendMail).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        "Mailbox JAN.Kowalski@Example.com unavailable",
+        "Mailbox ja**********@example.com unavailable",
+      ],
+      ["mailbox jan.kowalski unavailable", "mailbox *** unavailable"],
+      [
+        "JAN.KOWALSKI twice jan.kowalski@example.com",
+        "*** twice ja**********@example.com",
+      ],
+    ])(
+      "redacts the recipient and its local part from the logged provider error %j",
+      async (providerMessage, logged) => {
+        sendMail.mockRejectedValue(new Error(providerMessage));
+
+        await mail.sendEmail({
+          to: "jan.kowalski@example.com",
+          subject: "Plain",
+          trustedHtml: "<p>Hi</p>",
+        });
+
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(error.mock.calls[0]?.[1].err).toBe(logged);
+        expect(loggedText().toLowerCase()).not.toContain("jan.kowalski");
+      },
+    );
+
+    it("logs the masked recipient in the provider error of a one-letter local part", async () => {
+      sendMail.mockRejectedValue(new Error("bounce to a@b.co"));
+
+      await mail.sendEmail({
+        template: fixtures.greeting,
+        to: "a@b.co",
+        props: { name: "A" },
+      });
+
+      expect(error.mock.calls[0]?.[1].err).toBe("bounce to *@b.co");
+    });
+
+    it("logs the template id with the failure of a template message", async () => {
+      sendMail.mockRejectedValue(new Error("ECONNREFUSED"));
+
+      await mail.sendEmail({ template: fixtures.greeting, ...ann });
+
+      expect(error.mock.calls[0]?.[1]).toEqual({
+        toMasked: "an*@example.com",
+        templateId: "test.greeting",
+        err: "ECONNREFUSED",
+      });
+    });
+
+    it("logs exactly the masked recipient and the error with the failure of a raw message", async () => {
+      sendMail.mockRejectedValue(new Error("ECONNREFUSED"));
+
+      await mail.sendEmail({
+        to: "ann@example.com",
+        subject: "Plain",
+        trustedHtml: "<p>Hi</p>",
+      });
+
+      const fields = error.mock.calls[0]?.[1];
+      expect(Object.keys(fields).sort()).toEqual(["err", "toMasked"]);
+      expect(fields).toEqual({
+        toMasked: "an*@example.com",
+        err: "ECONNREFUSED",
+      });
+    });
+
     it.each([
       ["a CRLF-injected Bcc", "ann@example.com\r\nBcc: evil@example.com"],
       ["a bare LF", "ann@example.com\nBcc: evil@example.com"],
@@ -269,7 +407,7 @@ describe("sendEmail", () => {
       const result = await mail.sendEmail({
         to: "ann@example.com\r\nBcc: evil@example.com",
         subject: "Plain",
-        html: "<p>Hi</p>",
+        trustedHtml: "<p>Hi</p>",
       });
 
       expect(result).toEqual({ ok: false, code: "mail.invalid-recipient" });
@@ -296,7 +434,7 @@ describe("sendEmail", () => {
       const result = await mail.sendEmail({
         to: "ann@example.com",
         subject: "Hi\r\nBcc: x@example.com",
-        html: "<p>Hi</p>",
+        trustedHtml: "<p>Hi</p>",
       });
 
       expect(result).toEqual({ ok: false, code: "mail.invalid-header" });
@@ -406,6 +544,24 @@ describe("sendEmail", () => {
     });
   });
 
+  describe("deliverMessage through Resend", () => {
+    it("resolves a null id when Resend answers with neither data nor error", async () => {
+      send.mockResolvedValue({ data: null, error: null });
+      const { deliverMessage } = await import("@/shared/lib/mail/deliver");
+
+      await expect(
+        deliverMessage({ provider: "resend", apiKey: "re_test" } as never, {
+          from: "Gato Project <noreply@example.com>",
+          to: "ann@example.com",
+          subject: "Hi",
+          html: "<p>Hi</p>",
+          text: "Hi",
+          headers: {},
+        }),
+      ).resolves.toEqual({ id: null });
+    });
+  });
+
   describe("through the console provider", () => {
     const consoleLine = "[MAIL] mail provider is console, email not sent";
 
@@ -431,7 +587,7 @@ describe("sendEmail", () => {
       await mail.sendEmail({
         to: "ann@example.com",
         subject: "Plain",
-        html: "<p>Hi</p>",
+        trustedHtml: "<p>Hi</p>",
       });
 
       const fields = info.mock.calls[0]?.[1];
@@ -454,6 +610,20 @@ describe("sendEmail", () => {
         templateId: "test.with-link",
         firstLink: "https://app.example.com/reset/abc",
       });
+    });
+
+    it("logs no firstLink key in TARGET_ENV=local when the body has no link", async () => {
+      envMock.TARGET_ENV = "local";
+
+      await mail.sendEmail({
+        to: "ann@example.com",
+        subject: "Plain",
+        trustedHtml: "<p>Hi</p>",
+      });
+
+      const fields = info.mock.calls[0]?.[1];
+      expect(Object.keys(fields).sort()).toEqual(["subject", "toMasked"]);
+      expect(fields).not.toHaveProperty("firstLink");
     });
 
     it.each([
@@ -480,6 +650,14 @@ describe("sendEmail", () => {
   });
 
   describe("isSensitive", () => {
+    it("is false without a template and without the call flag", () => {
+      expect(isSensitive(undefined, {})).toBe(false);
+    });
+
+    it("is true without a template when the call is sensitive", () => {
+      expect(isSensitive(undefined, { sensitive: true })).toBe(true);
+    });
+
     it.each([
       [{ sensitive: true }, { sensitive: false }, true],
       [{ sensitive: false }, { sensitive: true }, true],

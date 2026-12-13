@@ -29,4 +29,23 @@ describe("firstLink", () => {
       "http://plain.example/p",
     );
   });
+
+  it.each([
+    [
+      '<a href="https://a.example/?q=1&quot;2">x</a>',
+      'https://a.example/?q=1"2',
+    ],
+    [
+      '<a href="https://a.example/?q=1&#39;2">x</a>',
+      "https://a.example/?q=1'2",
+    ],
+    [
+      '<a href="https://a.example/?q=1&#x27;2">x</a>',
+      "https://a.example/?q=1'2",
+    ],
+    ['<a href="https://a.example/?q=1&lt;2">x</a>', "https://a.example/?q=1<2"],
+    ['<a href="https://a.example/?q=1&gt;2">x</a>', "https://a.example/?q=1>2"],
+  ])("decodes the entity in %s", (html, expected) => {
+    expect(firstLink(html)).toBe(expected);
+  });
 });

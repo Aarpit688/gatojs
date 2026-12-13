@@ -3,12 +3,31 @@ import { describe, expect, it } from "vitest";
 import { hasHeaderBreak, isSingleAddress } from "@/shared/lib/mail/validate";
 
 describe("isSingleAddress", () => {
-  it.each(["ann@example.com", "ann.b+tag@sub.example.co.uk", "a@b.co"])(
-    "accepts %s",
-    (value) => {
-      expect(isSingleAddress(value)).toBe(true);
-    },
-  );
+  it.each([
+    "ann@example.com",
+    "ann.b+tag@sub.example.co.uk",
+    "a@b.co",
+    "a!b@x.com",
+    "a#b@x.com",
+    "a$b@x.com",
+    "a%b@x.com",
+    "a&b@x.com",
+    "a'b@x.com",
+    "a*b@x.com",
+    "a/b@x.com",
+    "a=b@x.com",
+    "a?b@x.com",
+    "a^b@x.com",
+    "a_b@x.com",
+    "a`b@x.com",
+    "a{b@x.com",
+    "a|b@x.com",
+    "a}b@x.com",
+    "a~b@x.com",
+    "a-b@x.com",
+  ])("accepts %s", (value) => {
+    expect(isSingleAddress(value)).toBe(true);
+  });
 
   it.each([
     "",
@@ -24,6 +43,15 @@ describe("isSingleAddress", () => {
     " ann@example.com",
     "ann@example.com ",
     "ann@exa mple.com",
+    "foo:bar@x.com",
+    ":foo@x.com",
+    "foo:@x.com",
+    "a\0b@x.com",
+    "\0a@x.com",
+    "a\\b@x.com",
+    "\\a@x.com",
+    "ann@example.com\0",
+    "ann@exa\\mple.com",
   ])("rejects %j", (value) => {
     expect(isSingleAddress(value)).toBe(false);
   });

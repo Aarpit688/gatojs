@@ -43,6 +43,12 @@ describe("defineEmail", () => {
   });
 });
 
+describe("MailOptionsError", () => {
+  it("has the name MailOptionsError", () => {
+    expect(new MailOptionsError("m").name).toBe("MailOptionsError");
+  });
+});
+
 describe("resolveMailLocale", () => {
   it.each([
     ["en", "en"],
