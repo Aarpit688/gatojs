@@ -1,0 +1,201 @@
+// @vitest-environment node
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { findMailSurfaceViolations } from "../../../scripts/lib/architecture/mail-public-surface";
+
+const PRODUCTION = "src/features/invoices/services/x.ts";
+const TEST_FILE = "src/features/invoices/services/__tests__/x.test.ts";
+const GUIDANCE = "import from @/shared/lib/mail";
+
+describe("findMailSurfaceViolations", () => {
+  let root: string;
+
+  const write = (relative: string, content: string) => {
+    const file = path.join(root, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  };
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "mail-surface-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("flags an alias import of the render internals", () => {
+    write(
+      PRODUCTION,
+      'import { renderEmail } from "@/shared/lib/mail/render";\nexport const x = renderEmail;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `${PRODUCTION} imports @/shared/lib/mail/render; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("flags an alias import of send-email", () => {
+    write(
+      PRODUCTION,
+      'import { sendEmail } from "@/shared/lib/mail/send-email";\nexport const x = sendEmail;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `${PRODUCTION} imports @/shared/lib/mail/send-email; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("flags a relative import of deliver", () => {
+    write(
+      PRODUCTION,
+      'import { deliverMessage } from "../../../shared/lib/mail/deliver";\nexport const x = deliverMessage;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `${PRODUCTION} imports ../../../shared/lib/mail/deliver; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("flags a type-only import of define-email", () => {
+    write(
+      PRODUCTION,
+      'import type { EmailDefinition } from "@/shared/lib/mail/define-email";\nexport type X = EmailDefinition;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `${PRODUCTION} imports @/shared/lib/mail/define-email; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("flags a re-export from an internal file", () => {
+    write(
+      PRODUCTION,
+      'export { sendEmail } from "@/shared/lib/mail/send-email";\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toHaveLength(1);
+  });
+
+  it("flags a dynamic import of an internal file", () => {
+    write(
+      PRODUCTION,
+      'export const load = () => import("@/shared/lib/mail/render");\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toHaveLength(1);
+  });
+
+  it("reports one violation per offending import", () => {
+    write(
+      PRODUCTION,
+      'import "@/shared/lib/mail/render";\nimport "@/shared/lib/mail/send-email";\nimport "@/shared/lib/mail";\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toHaveLength(2);
+  });
+
+  it("passes the public entry point", () => {
+    write(
+      PRODUCTION,
+      'import { sendEmail } from "@/shared/lib/mail";\nexport const x = sendEmail;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("passes the emails entry point", () => {
+    write(
+      PRODUCTION,
+      'import { x } from "@/shared/lib/mail/emails";\nexport const y = x;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("passes the testing helper imported from a test file", () => {
+    write(
+      TEST_FILE,
+      'import { captureMail } from "@/shared/lib/mail/testing";\nexport const x = captureMail;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("flags the testing helper imported from production code", () => {
+    write(
+      PRODUCTION,
+      'import { captureMail } from "@/shared/lib/mail/testing";\nexport const x = captureMail;\n',
+    );
+
+    const violations = findMailSurfaceViolations(root);
+
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain(PRODUCTION);
+    expect(violations[0]).toContain("@/shared/lib/mail/testing");
+    expect(violations[0]).toContain("testing helper in production code");
+  });
+
+  it("flags the testing helper imported by a .tsx production file", () => {
+    write(
+      "src/features/invoices/components/panel.tsx",
+      'import { captureMail } from "@/shared/lib/mail/testing";\nexport const x = captureMail;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toHaveLength(1);
+  });
+
+  it("passes internal imports between files inside the mail directory", () => {
+    write(
+      "src/shared/lib/mail/send-email.ts",
+      'import { renderEmail } from "./render";\nimport { deliverMessage } from "@/shared/lib/mail/deliver";\nexport const x = [renderEmail, deliverMessage];\n',
+    );
+    write(
+      "src/shared/lib/mail/__tests__/send-email.test.ts",
+      'import { sendEmail } from "@/shared/lib/mail/send-email";\nimport { captureMail } from "@/shared/lib/mail/testing";\nexport const x = [sendEmail, captureMail];\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("passes a sibling directory whose name only starts with mail", () => {
+    write(
+      PRODUCTION,
+      'import { extra } from "@/shared/lib/mail-extras";\nimport { more } from "@/shared/lib/mail-extras/render";\nexport const x = [extra, more];\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("passes a relative import of a sibling directory whose name only starts with mail", () => {
+    write(
+      PRODUCTION,
+      'import { extra } from "../../../shared/lib/mail-extras/send-email";\nexport const x = extra;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("flags every offending file separately", () => {
+    write(PRODUCTION, 'import "@/shared/lib/mail/render";\n');
+    write(
+      "src/features/billing/services/y.ts",
+      'import "@/shared/lib/mail/deliver";\n',
+    );
+
+    expect(findMailSurfaceViolations(root).sort()).toEqual([
+      `src/features/billing/services/y.ts imports @/shared/lib/mail/deliver; ${GUIDANCE}`,
+      `${PRODUCTION} imports @/shared/lib/mail/render; ${GUIDANCE}`,
+    ]);
+  });
+});
+
+describe("the repository", () => {
+  it("has no module reaching into mail internals", () => {
+    const repoRoot = path.resolve(import.meta.dirname, "../../..");
+
+    expect(findMailSurfaceViolations(repoRoot)).toEqual([]);
+  });
+});
