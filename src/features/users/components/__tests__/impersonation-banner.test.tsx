@@ -25,7 +25,12 @@ import { ImpersonationBanner } from "../impersonation-banner";
 function renderBanner(active: boolean) {
   return render(
     <TestIntlProvider locale="pl" messages={usersMessages}>
-      <ImpersonationBanner active={active} userName="Jan Kowalski" />
+      <ImpersonationBanner
+        active={active}
+        userName="Jan Kowalski"
+        reason="TICKET-42"
+        expiresAt="2099-01-01T00:00:00.000Z"
+      />
     </TestIntlProvider>,
   );
 }
