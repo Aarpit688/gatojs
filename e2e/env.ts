@@ -65,6 +65,7 @@ export function appEnv(options: {
     JOBS_PREFIX: E2E_JOBS_PREFIX,
     LOG_LEVEL: "warn",
     TARGET_ENV: "e2e",
+    IMPERSONATION_NOTIFY: "true",
     GATO_DEVTOOLS: "true",
   };
 }
