@@ -16,6 +16,21 @@ export function blankAsUndefined<T extends z.ZodType>(schema: T) {
   );
 }
 
+export function boundedInteger(options: {
+  min: number;
+  max: number;
+  fallback: number;
+}) {
+  return blankAsUndefined(
+    z.coerce
+      .number()
+      .int()
+      .min(options.min)
+      .max(options.max)
+      .default(options.fallback),
+  );
+}
+
 export function flag() {
   return z
     .string()

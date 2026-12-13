@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { blankAsUndefined, flag, httpUrl, redisUrl } from "./fragments";
+import {
+  blankAsUndefined,
+  boundedInteger,
+  flag,
+  httpUrl,
+  redisUrl,
+} from "./fragments";
 import { MAIL_PROVIDERS, mailRules } from "./mail";
 import {
   EXAMPLE_VALUE_REFUSED_MESSAGE,
@@ -12,6 +18,9 @@ import {
 const SECRET_MIN_LENGTH = 32;
 const DEFAULT_SMTP_PORT = 587;
 const MAX_PORT = 65535;
+const MIN_IMPERSONATION_SESSION_SECONDS = 60;
+const MAX_IMPERSONATION_SESSION_SECONDS = 28800;
+const DEFAULT_IMPERSONATION_SESSION_SECONDS = 1800;
 const REDIS_URL_SCHEME_MESSAGE = "must be a redis:// or rediss:// URL";
 
 export const EXAMPLE_BETTER_AUTH_SECRET =
@@ -82,6 +91,11 @@ const coreEnvObject = z
     AUTH_PUBLIC_SIGNUP: flag(),
     MULTI_ORG: flag(),
     ADMIN_IMPERSONATION: flag(),
+    IMPERSONATION_SESSION_SECONDS: boundedInteger({
+      min: MIN_IMPERSONATION_SESSION_SECONDS,
+      max: MAX_IMPERSONATION_SESSION_SECONDS,
+      fallback: DEFAULT_IMPERSONATION_SESSION_SECONDS,
+    }),
     ADMIN_EMAIL: optionalString(),
     ADMIN_PASSWORD: optionalString(),
     LOG_LEVEL: optionalString(),
@@ -119,6 +133,7 @@ export const CORE_ENV_NAMES: readonly string[] = [
   "AUTH_PUBLIC_SIGNUP",
   "MULTI_ORG",
   "ADMIN_IMPERSONATION",
+  "IMPERSONATION_SESSION_SECONDS",
   "ADMIN_EMAIL",
   "ADMIN_PASSWORD",
   "LOG_LEVEL",
