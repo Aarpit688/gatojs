@@ -1,10 +1,10 @@
 import { defaultLocale } from "@/i18n/config";
-import { env } from "@/env";
 import { defineSubscribers, type EventOf } from "@/shared/lib/events";
 import { logger } from "@/shared/lib/logger";
 import { sendEmail } from "@/shared/lib/mail";
 import { prisma } from "@/shared/lib/prisma";
 import { formatDateTime, resolveTimezone } from "@/shared/lib/timezone";
+import { isImpersonationNoticeEnabled } from "./impersonation-notice-enabled";
 import { impersonationNoticeEmail } from "./emails/impersonation-notice";
 
 const MAX_REMEMBERED_SESSIONS = 1000;
@@ -84,7 +84,7 @@ async function notifyTarget(event: StartedEvent) {
 }
 
 async function handleStarted(event: StartedEvent) {
-  if (!env.IMPERSONATION_NOTIFY) {
+  if (!(await isImpersonationNoticeEnabled())) {
     return;
   }
   const { sessionId } = event.payload;

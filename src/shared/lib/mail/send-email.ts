@@ -1,7 +1,6 @@
 import type { z } from "zod";
 import { resolveMailConfig } from "@gatojs/env";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
-import { env } from "@/env";
 import { logger } from "@/shared/lib/logger";
 import { deliverMessage } from "./deliver";
 import type { EmailDefinition } from "./define-email";
@@ -124,12 +123,16 @@ function redactAddress(error: unknown, to: string): string {
   );
 }
 
-function logConsole(to: string, message: ComposedMessage): void {
+function logConsole(
+  to: string,
+  message: ComposedMessage,
+  targetEnv: string,
+): void {
   logger.info(CONSOLE_LINE, {
     toMasked: maskEmail(to),
     subject: message.subject,
     ...(message.templateId === null ? {} : { templateId: message.templateId }),
-    ...(env.TARGET_ENV === "local" ? linkField(message.html) : {}),
+    ...(targetEnv === "local" ? linkField(message.html) : {}),
   });
 }
 
@@ -182,9 +185,11 @@ export async function sendEmail<S extends z.ZodType>(
     }
     return { ok: true, queued: false, id: null };
   }
+  // WHY: @/env re-exports the server registry, which loads subscribers that import this file.
+  const { env } = await import("@/env");
   const config = resolveMailConfig(env);
   if (config.provider === "console") {
-    logConsole(input.to, message);
+    logConsole(input.to, message, env.TARGET_ENV);
     return { ok: true, queued: false, id: null };
   }
   try {
