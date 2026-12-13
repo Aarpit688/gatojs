@@ -1,5 +1,5 @@
 import type { Metafile } from "esbuild";
-import { isReactEmailPath } from "@/shared/lib/mail/react-email-paths";
+import { isReactEmailPath } from "../../../shared/lib/mail/react-email-paths";
 
 export interface BundleViolation {
   moduleFile: string;
