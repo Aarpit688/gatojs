@@ -13,6 +13,8 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.session-expired": "Sesja wygasła. Zaloguj się ponownie.",
       "errors.denied": "Brak uprawnień",
       "errors.invalid-input": "Nieprawidłowe dane",
+      "errors.impersonation-blocked":
+        "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
     },
     users: {
       "errors.invite-failed": "Nie udało się zaprosić użytkownika",
@@ -51,6 +53,8 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.session-expired": "Your session has expired. Sign in again.",
       "errors.denied": "You do not have permission",
       "errors.invalid-input": "Invalid data",
+      "errors.impersonation-blocked":
+        "This action is not available while you act as another user. Return to your own account first.",
     },
     users: {
       "errors.invite-failed": "Could not invite the user",

@@ -358,7 +358,7 @@ describe("users.start-impersonation refusals on the real auth", () => {
 
     expect(chained).toMatchObject({
       success: false,
-      code: "users.impersonating",
+      code: "core.impersonation-blocked",
     });
     expect(await impersonationRows(world.target.id)).toEqual([]);
   });
