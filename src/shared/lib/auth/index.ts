@@ -21,10 +21,7 @@ import { trackServiceModeEntry } from "@/features/organizations/services/service
 import { env } from "@/env";
 import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
-import {
-  assertNotImpersonating,
-  isImpersonationBlockedPath,
-} from "./impersonation-block";
+import { assertNotImpersonating } from "./impersonation-block";
 import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
 import {
   isGuardedAdminPath,
@@ -104,13 +101,9 @@ export const auth = betterAuth({
       }
     }),
     before: createAuthMiddleware(async (ctx) => {
-      if (isImpersonationBlockedPath(ctx.path, ctx.body)) {
-        assertNotImpersonating(
-          ctx.path,
-          ctx.body,
-          await getAuthoritativeSessionFromCtx(ctx),
-        );
-      }
+      await assertNotImpersonating(ctx.path, ctx.body, () =>
+        getAuthoritativeSessionFromCtx(ctx),
+      );
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
         if (!session) {

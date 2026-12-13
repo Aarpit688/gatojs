@@ -21,6 +21,9 @@ export const IMPERSONATION_BLOCKED_PATHS: readonly string[] = [
   "/organization/create-role",
   "/organization/update-role",
   "/organization/delete-role",
+  "/verify-password",
+  "/organization/accept-invitation",
+  "/organization/create",
 ];
 
 export const IMPERSONATION_BLOCKED_PREFIXES: readonly string[] = [
@@ -40,10 +43,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function updatesEmail(body: unknown): boolean {
+  if (!isRecord(body)) {
+    return false;
+  }
   return (
-    isRecord(body) &&
-    isRecord(body.data) &&
-    Object.prototype.hasOwnProperty.call(body.data, "email")
+    Object.prototype.hasOwnProperty.call(body, "email") ||
+    (isRecord(body.data) &&
+      Object.prototype.hasOwnProperty.call(body.data, "email"))
   );
 }
 
@@ -63,17 +69,24 @@ export function isImpersonationBlockedPath(
   );
 }
 
-export function assertNotImpersonating(
+const IMPERSONATION_BLOCKED_ERROR_BODY = {
+  code: "IMPERSONATION_BLOCKED",
+  message: "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik",
+};
+
+export async function assertNotImpersonating(
   path: string,
   body: unknown,
-  session: { session: { impersonatedBy?: string | null } } | null,
-): void {
+  loadSession: () => Promise<{
+    session: { impersonatedBy?: string | null };
+  } | null>,
+): Promise<void> {
+  if (!isImpersonationBlockedPath(path, body)) {
+    return;
+  }
+  const session = await loadSession();
   const impersonating = (session?.session.impersonatedBy ?? null) !== null;
-  if (impersonating && isImpersonationBlockedPath(path, body)) {
-    throw new APIError("FORBIDDEN", {
-      code: "IMPERSONATION_BLOCKED",
-      message:
-        "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik",
-    });
+  if (impersonating) {
+    throw new APIError("FORBIDDEN", IMPERSONATION_BLOCKED_ERROR_BODY);
   }
 }
