@@ -1,7 +1,7 @@
 import { Body, Container, Html, Preview, Text } from "@react-email/components";
 import { z } from "zod";
 import type { Locale } from "@/i18n/config";
-import { defineEmail, pickMessages } from "@/shared/lib/mail";
+import { defineEmail, pickMessages } from "@/shared/lib/mail/define-email";
 
 type Messages = {
   serviceTeamSubject: string;

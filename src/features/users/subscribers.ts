@@ -24,8 +24,18 @@ function remember(sessionId: string, run: () => Promise<void>) {
   return pending;
 }
 
-async function notifyTarget(event: StartedEvent, actorId: string) {
+async function notifyTarget(event: StartedEvent) {
   const { targetUserId, sessionId, expiresAt } = event.payload;
+  const session = await prisma.session.findUnique({
+    where: { id: sessionId },
+    select: { userId: true, impersonatedBy: true, createdAt: true },
+  });
+  if (!session || session.userId !== targetUserId || !session.impersonatedBy) {
+    logger.warn("Impersonation notice skipped: session does not match", {
+      sessionId,
+    });
+    return;
+  }
   const target = await prisma.user.findUnique({
     where: { id: targetUserId },
     select: { email: true },
@@ -40,10 +50,12 @@ async function notifyTarget(event: StartedEvent, actorId: string) {
     return;
   }
   const [actor, organization] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: actorId },
-      select: { role: true },
-    }),
+    event.actorUserId
+      ? prisma.user.findUnique({
+          where: { id: event.actorUserId },
+          select: { role: true },
+        })
+      : null,
     prisma.organization.findUnique({
       where: { id: event.organizationId },
       select: { name: true, timezone: true },
@@ -57,7 +69,7 @@ async function notifyTarget(event: StartedEvent, actorId: string) {
     to: target.email,
     props: {
       organizationName: organization?.name ?? "",
-      startedAt: format(new Date()),
+      startedAt: format(session.createdAt),
       latestEndAt: format(new Date(expiresAt)),
       actor: actor?.role === "superadmin" ? "service-team" : "administrator",
     },
@@ -72,8 +84,7 @@ async function notifyTarget(event: StartedEvent, actorId: string) {
 }
 
 async function handleStarted(event: StartedEvent) {
-  const { impersonatedBy } = event;
-  if (!impersonatedBy || !env.IMPERSONATION_NOTIFY) {
+  if (!env.IMPERSONATION_NOTIFY) {
     return;
   }
   const { sessionId } = event.payload;
@@ -84,7 +95,7 @@ async function handleStarted(event: StartedEvent) {
   }
   await remember(sessionId, async () => {
     try {
-      await notifyTarget(event, impersonatedBy);
+      await notifyTarget(event);
     } catch (error) {
       logger.error("Impersonation notice failed", { sessionId, err: error });
     }
