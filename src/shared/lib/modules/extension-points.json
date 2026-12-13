@@ -12,5 +12,11 @@
       "stability": "experimental",
       "description": "Server contributions under the user menu of the app sidebar, rendered with the organization id"
     }
+  },
+  "mail": {
+    "mail.send": {
+      "stability": "stable",
+      "description": "Send a transactional email with sendEmail; define templates with defineEmail"
+    }
   }
 }

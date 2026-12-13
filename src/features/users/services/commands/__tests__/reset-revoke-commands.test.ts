@@ -44,8 +44,9 @@ vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
 vi.mock("@/shared/lib/auth/password-reset-url", () => ({
   createPasswordResetUrl: (userId: string) => mockCreateUrl(userId),
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendPasswordResetEmail: (input: unknown) => mockSendMail(input),
+vi.mock("@/shared/lib/mail", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/mail")>()),
+  sendEmail: (input: unknown) => mockSendMail(input),
 }));
 vi.mock("@/shared/lib/events", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/shared/lib/events")>();
@@ -177,7 +178,7 @@ beforeEach(() => {
   mockPrisma.user.findUnique.mockResolvedValue(TARGET);
   mockPrisma.session.deleteMany.mockResolvedValue({ count: 2 });
   mockCreateUrl.mockResolvedValue(RESET_URL);
-  mockSendMail.mockResolvedValue({ data: null });
+  mockSendMail.mockResolvedValue({ ok: true, queued: false, id: null });
 });
 
 afterEach(() => {
@@ -193,8 +194,10 @@ describe("users.send-password-reset: success", () => {
     expect(mockCreateUrl).toHaveBeenCalledWith("u1");
     expect(mockSendMail).toHaveBeenCalledTimes(1);
     expect(mockSendMail).toHaveBeenCalledWith({
+      template: expect.objectContaining({ id: "auth.password-reset" }),
       to: "ann@example.com",
-      resetUrl: RESET_URL,
+      props: { resetUrl: RESET_URL },
+      locale: "pl",
     });
     expect(rawEmits).toEqual([
       { name: "users.password-reset-sent", payload: { userId: "u1" } },
@@ -234,8 +237,10 @@ describe("users.send-password-reset: success", () => {
     );
     expect(mockCreateUrl).toHaveBeenCalledWith("u2");
     expect(mockSendMail).toHaveBeenCalledWith({
+      template: expect.objectContaining({ id: "auth.password-reset" }),
       to: "bob@example.com",
-      resetUrl: RESET_URL,
+      props: { resetUrl: RESET_URL },
+      locale: "pl",
     });
   });
 
@@ -272,7 +277,10 @@ describe("users.send-password-reset: mail delivery fails", () => {
     "an { error } delivery is a success with warning mail-failed under %s, with no event",
     async (locale) => {
       translationState.locale = locale;
-      mockSendMail.mockResolvedValue({ error: "x" });
+      mockSendMail.mockResolvedValue({
+        ok: false,
+        code: "mail.provider-failed",
+      });
 
       const result = await sendPasswordResetCommand({ userId: "u1" });
 
@@ -287,7 +295,7 @@ describe("users.send-password-reset: mail delivery fails", () => {
   );
 
   it("the warning result carries no email address", async () => {
-    mockSendMail.mockResolvedValue({ error: "x" });
+    mockSendMail.mockResolvedValue({ ok: false, code: "mail.provider-failed" });
 
     const result = await sendPasswordResetCommand({ userId: "u1" });
 
@@ -296,7 +304,7 @@ describe("users.send-password-reset: mail delivery fails", () => {
 
   it("a suspended target with a failing mail still gets the warning result", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ ...TARGET, banned: true });
-    mockSendMail.mockResolvedValue({ error: "x" });
+    mockSendMail.mockResolvedValue({ ok: false, code: "mail.provider-failed" });
 
     const result = await sendPasswordResetCommand({ userId: "u1" });
 
@@ -346,7 +354,7 @@ describe("users.send-password-reset: revalidation and unexpected failures", () =
   });
 
   it.each(LOCALES)(
-    "an unexpected failure of the mailer under %s answers the send failure text",
+    "an unexpected failure of the mail library under %s answers the send failure text",
     async (locale) => {
       translationState.locale = locale;
       mockSendMail.mockRejectedValue(new Error("smtp down"));

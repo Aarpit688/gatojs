@@ -158,6 +158,14 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 | `jobs.outbox-prune-daily` | jobs | stable | Runs jobs.outbox-prune every day at 04:15, enabled by default |
 | `uploads.orphans-daily` | uploads | stable | Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default |
 
+## Mail
+
+Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory.
+
+| Key | Module | Label | Description |
+| --- | --- | --- | --- |
+| `mail.send` | app | stable | Send a transactional email with sendEmail; define templates with defineEmail |
+
 ## Dev console tabs
 
 Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.

@@ -56,11 +56,13 @@ vi.mock("@/i18n/routing", () => ({
     throw new Error("NEXT_REDIRECT");
   }),
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendWelcomeSetPasswordEmail: vi.fn(async () => ({ data: null })),
-  sendPasswordResetEmail: vi.fn(async () => undefined),
-  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
-}));
+import { captureMail } from "@/shared/lib/mail/testing";
+
+const mailCapture = captureMail();
+
+afterAll(() => {
+  mailCapture.restore();
+});
 
 // WHY: cykl modules.generated -> audit-logs -> audit.ts wiąże audit.ts z oryginalnym
 // auditSinks, jeśli pierwszy załaduje się modules.generated; import audit.ts jako pierwszy

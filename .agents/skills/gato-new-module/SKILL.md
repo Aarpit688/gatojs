@@ -32,7 +32,19 @@ Run `npm run task:mode` first.
    - a component calls the command through `useServiceModeAction().run`;
    - a page in `src/app/[locale]/(app)/<x>/` protected by `requireModuleAccess(key)`.
 
-## 3. Pitfalls
+## 3. Send an email
+
+A module sends mail through `sendEmail` from `@/shared/lib/mail` and never touches a provider itself.
+
+1. **Template:** `src/features/<x>/emails/<name>.tsx` with `defineEmail({ id: "<x>.<name>", props, subject, render })`. Keep `messages` per locale in a typed `LocalizedMessages` object next to the template (`pl` and `en`); `next-intl` is not available in the worker.
+2. **Send:** `await sendEmail({ template, to, props, locale })`. Pass the recipient's `locale` (default is `defaultLocale`). The result is `{ ok: true, ... }` or `{ ok: false, code }`; a provider failure does not throw. Mail is sent directly; there is no `organizationId` option yet (organization context and queued delivery are deferred, ADR-93).
+3. **Secrets:** mark a template or a call `sensitive: true` when the body carries a link with a secret.
+4. **Test:** `captureMail()` from `@/shared/lib/mail/testing` records what was sent without a provider, a network or mailpit.
+5. Never import `nodemailer`, `resend` or the mail config of `@gatojs/env` in a module, and never import other files under `@/shared/lib/mail/`.
+
+Works the same from a command, a subscriber and a job handler (it is worker-safe).
+
+## 4. Pitfalls
 
 - Prisma reports a missing back-relation and suggests `prisma format` or a manual edit. Do neither: add `schemaRelations` and run `npm run gato -- generate`.
 - No `npm run db:generate` after a migration: TypeScript doesn't know the model (`Property '<x>' does not exist on type 'PrismaClient'`).
@@ -40,3 +52,4 @@ Run `npm run task:mode` first.
 - An API route (`src/app/**/route.ts`) or a `"use server"` file in `src/app/` outside the `files` patterns of every module (except `core`), including a project's own route, has no module: `src/__tests__/architecture/module-entry-points-check-enabled.test.ts` reports each of its methods (`<path>#GET`), because the guard has no key. Fix: add the route directory to the entry's `files` (for example `src/app/api/<x>/**`) and start every method with `if (!isModuleEnabled("<x>"))` returning 404, or with `await requireModuleAccess("<x>")`. Don't change the `ALLOWED` map in the core test.
 - `src/__tests__/server-entrypoints-guard.test.ts` is syntactic: it doesn't see the context or Prisma in a service from another file. Call the guard and the assert in the action itself.
 - Core tests compare the registry with core modules only (`src/test/core-modules.ts`), so a new feature doesn't require changing core tests. If a core test fails, look for the bug in the feature.
+- A project template under src/app/emails/ is not required any more (the directory is gone): keep templates in `src/features/<x>/emails/`.

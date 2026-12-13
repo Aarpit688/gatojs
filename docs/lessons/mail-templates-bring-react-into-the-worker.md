@@ -22,3 +22,5 @@ outside `src/app/emails/`, `next` that is not a stub, `next-intl` that is not a 
 `@/modules.client.generated`, and names the first file under `src/features/<module>/` in the chain.
 
 **Applies to**: `src/features/jobs/worker/build.ts`, `src/shared/lib/mailer.ts`, `src/app/emails/`, jobs plan Task 9.
+
+**Rule update 2026-12-13**: the allowed directories are now `src/app/emails/`, `src/features/<module>/emails/` and `src/shared/lib/mail/`, matched by one prefix check (`isReactEmailPath` in `src/shared/lib/mail/react-email-paths.ts`) used by both the static graph test and the bundle check. Look-alike paths (`emails-extra/`, `sub/emails/`, `mailer/`) stay violations, and Next stays forbidden in all three.

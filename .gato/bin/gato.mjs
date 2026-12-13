@@ -1252,7 +1252,7 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [13, 14, 15];
+var SUPPORTED_GATO_FORMATS = [13, 14, 15, 16];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
@@ -1268,7 +1268,8 @@ var SUPPORTED_BASE_FORMATS = [
   12,
   13,
   14,
-  15
+  15,
+  16
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21482,6 +21483,7 @@ var CATALOG_KINDS = [
   "permissions",
   "jobs",
   "schedules",
+  "mail",
   "devtoolsTabs"
 ];
 var APP_EXTENSION_POINTS_FILE = "src/shared/lib/modules/extension-points.json";
@@ -21499,6 +21501,7 @@ var FILE_KEY_TO_KIND = {
   permissions: "permissions",
   jobs: "jobs",
   schedules: "schedules",
+  mail: "mail",
   devtoolsTabs: "devtoolsTabs"
 };
 var stabilitySchema = external_exports.enum(["stable", "experimental"], {
@@ -21523,6 +21526,7 @@ var pointFields = {
   permissions: pointsSchema,
   jobs: pointsSchema,
   schedules: pointsSchema,
+  mail: pointsSchema,
   devtoolsTabs: pointsSchema
 };
 var featureFileSchema = external_exports.strictObject({
@@ -21590,6 +21594,7 @@ function emptyCatalog() {
     permissions: [],
     jobs: [],
     schedules: [],
+    mail: [],
     devtoolsTabs: []
   };
 }
@@ -21644,7 +21649,8 @@ var UNION_TYPES = [
   ["CommandKey", "commands"],
   ["PermissionKey", "permissions"],
   ["JobName", "jobs"],
-  ["ScheduleId", "schedules"]
+  ["ScheduleId", "schedules"],
+  ["MailPoint", "mail"]
 ];
 function renderTsRow(row) {
   const fields = [
@@ -21735,6 +21741,11 @@ var MARKDOWN_SECTIONS = [
     "schedules",
     "Schedules",
     "Declared in a module's `jobs.ts`; the jobs worker runs them on their cron."
+  ],
+  [
+    "mail",
+    "Mail",
+    "Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory."
   ],
   [
     "devtoolsTabs",
@@ -27111,7 +27122,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.27.0"
+  version: "0.28.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
