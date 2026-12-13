@@ -17,12 +17,12 @@ function parseNotify(value: string | undefined) {
 }
 
 describe("IMPERSONATION_NOTIFY", () => {
-  it("defaults to true when unset", () => {
-    expect(parseNotify(undefined)).toBe(true);
+  it("defaults to false when unset", () => {
+    expect(parseNotify(undefined)).toBe(false);
   });
 
-  it.each(["", " ", "   "])("defaults to true when blank (%j)", (value) => {
-    expect(parseNotify(value)).toBe(true);
+  it.each(["", " ", "   "])("defaults to false when blank (%j)", (value) => {
+    expect(parseNotify(value)).toBe(false);
   });
 
   it.each([

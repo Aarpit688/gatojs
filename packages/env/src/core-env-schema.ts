@@ -97,7 +97,7 @@ const coreEnvObject = z
       max: MAX_IMPERSONATION_SESSION_SECONDS,
       fallback: DEFAULT_IMPERSONATION_SESSION_SECONDS,
     }),
-    IMPERSONATION_NOTIFY: flagDefaultingTo(true),
+    IMPERSONATION_NOTIFY: flagDefaultingTo(false),
     ADMIN_EMAIL: optionalString(),
     ADMIN_PASSWORD: optionalString(),
     LOG_LEVEL: optionalString(),
