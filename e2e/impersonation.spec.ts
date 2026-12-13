@@ -178,9 +178,11 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     test.skip(!auditLogsInstalled, "the audit-logs module is not installed");
     await page.goto("/audit-log");
     const rows = page.getByRole("table").getByRole("row");
-    await expect(
-      rows.filter({ hasText: "Rozpoczęto podszywanie się" }).first(),
-    ).toContainText(REASON);
+    const started = rows
+      .filter({ hasText: "Rozpoczęto podszywanie się" })
+      .first();
+    await started.click();
+    await expect(page.locator("pre").filter({ hasText: REASON })).toBeVisible();
     await expect(
       rows.filter({ hasText: "Zakończono podszywanie się" }).first(),
     ).toBeVisible();
@@ -277,11 +279,14 @@ test.describe("impersonation v2: MULTI_ORG=true", () => {
 
     const switcher = page.getByRole("group", { name: LABELS.orgSwitcher });
     await expect(switcher).toBeVisible();
+    await switcher.getByRole("combobox").click();
+    const options = page.getByRole("option");
+    await expect(options).toHaveCount(names.own.length);
     for (const name of names.own) {
-      await expect(switcher).toContainText(name);
+      await expect(options.filter({ hasText: name })).toHaveCount(1);
     }
     for (const name of names.others) {
-      await expect(switcher).not.toContainText(name);
+      await expect(options.filter({ hasText: name })).toHaveCount(0);
     }
   });
 });
