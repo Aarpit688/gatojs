@@ -48,9 +48,9 @@ describe("src/devtools.generated.ts", () => {
     );
   });
 
-  it("lists the jobs tabs for the jobs module, behind the enabled-module filter", () => {
+  it("lists the devtools mail tab and the jobs tabs, behind the enabled-module filter", () => {
     expect(lines()).toContain(
-      'export const moduleDevtoolsTabs = enabledModuleEntries([{ module: "jobs", value: jobsDevtoolsTabs }], gatoConfig);',
+      'export const moduleDevtoolsTabs = enabledModuleEntries([{ module: "devtools", value: devtoolsDevtoolsTabs }, { module: "jobs", value: jobsDevtoolsTabs }], gatoConfig);',
     );
   });
 
