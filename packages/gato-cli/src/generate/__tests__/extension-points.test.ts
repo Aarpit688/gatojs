@@ -49,6 +49,7 @@ const EMPTY: ExtensionPointCatalog = {
   permissions: [],
   jobs: [],
   schedules: [],
+  mail: [],
   devtoolsTabs: [],
 };
 
@@ -123,6 +124,7 @@ describe("readExtensionPoints", () => {
         permissions: { "demo.permission": point("P") },
         jobs: { "demo.job": point("J") },
         schedules: { "demo.schedule": point("H") },
+        mail: { "demo.mail": point("M") },
         devtoolsTabs: { "demo.tab": point("T") },
       },
     });
@@ -145,6 +147,7 @@ describe("readExtensionPoints", () => {
       permissions: [row("demo.permission", "P")],
       jobs: [row("demo.job", "J")],
       schedules: [row("demo.schedule", "H")],
+      mail: [row("demo.mail", "M")],
       devtoolsTabs: [row("demo.tab", "T")],
     });
   });
@@ -565,6 +568,7 @@ describe("renderExtensionPointsTs", () => {
         "  permissions: [],",
         "  jobs: [],",
         "  schedules: [],",
+        "  mail: [],",
         "  devtoolsTabs: [],",
         TS_SATISFIES,
         "",
@@ -617,6 +621,7 @@ describe("renderExtensionPointsTs", () => {
         "  permissions: [],",
         "  jobs: [],",
         "  schedules: [],",
+        "  mail: [],",
         "  devtoolsTabs: [],",
         TS_SATISFIES,
         "",
@@ -653,6 +658,7 @@ describe("renderExtensionPointsTs", () => {
         permissions: [row("m.permission")],
         jobs: [row("m.job")],
         schedules: [row("m.schedule")],
+        mail: [row("m.mail")],
         devtoolsTabs: [row("m.tab")],
       }),
     ).toBe(
@@ -687,6 +693,9 @@ describe("renderExtensionPointsTs", () => {
         "  ],",
         "  schedules: [",
         '    { key: "m.schedule", module: "m", stability: "stable", description: "d" },',
+        "  ],",
+        "  mail: [",
+        '    { key: "m.mail", module: "m", stability: "stable", description: "d" },',
         "  ],",
         "  devtoolsTabs: [",
         '    { key: "m.tab", module: "m", stability: "stable", description: "d" },',
@@ -739,8 +748,9 @@ describe("renderExtensionPointsTs", () => {
       "  ],",
     ]);
     expect(lines[jobsAt - 1]).toBe("  permissions: [],");
-    expect(lines[jobsAt + 6]).toBe("  devtoolsTabs: [],");
-    expect(lines[jobsAt + 7]).toBe(TS_SATISFIES);
+    expect(lines[jobsAt + 6]).toBe("  mail: [],");
+    expect(lines[jobsAt + 7]).toBe("  devtoolsTabs: [],");
+    expect(lines[jobsAt + 8]).toBe(TS_SATISFIES);
   });
 
   it("joins two job names into one union", () => {
@@ -1004,7 +1014,7 @@ describe("renderExtensionPointsMarkdown", () => {
       "| `invoices.nightly` | invoices | stable | Nightly run |",
       "",
     ]);
-    expect(lines[schedulesAt + 8]).toBe("## Dev console tabs");
+    expect(lines[schedulesAt + 8]).toBe("## Mail");
   });
 
   it("puts each kind under its own heading", () => {
@@ -1025,6 +1035,7 @@ describe("renderExtensionPointsMarkdown", () => {
       permissions: [row("m.permission")],
       jobs: [row("m.job")],
       schedules: [row("m.schedule")],
+      mail: [row("m.mail")],
       devtoolsTabs: [row("m.tab")],
     }).split("\n");
     const rowAfter = (heading: string) => lines[lines.indexOf(heading) + 6];
@@ -1042,6 +1053,7 @@ describe("renderExtensionPointsMarkdown", () => {
     );
     expect(rowAfter("## Jobs")).toBe("| `m.job` | m | stable | d |");
     expect(rowAfter("## Schedules")).toBe("| `m.schedule` | m | stable | d |");
+    expect(rowAfter("## Mail")).toBe("| `m.mail` | m | stable | d |");
     expect(rowAfter("## Dev console tabs")).toBe(
       "| `m.tab` | m | stable | d |",
     );
@@ -1358,5 +1370,114 @@ describe("devtoolsTabs catalog", () => {
       '    { key: "jobs.queues", module: "jobs", stability: "experimental", description: "Queue depth and failed runs" },',
     );
     expect(ts[at + 2]).toBe("  ],");
+  });
+});
+
+describe("the Mail catalog kind", () => {
+  const MAIL_SEND = {
+    key: "mail.send",
+    module: "app",
+    stability: "stable" as const,
+    description:
+      "Send a transactional email with sendEmail; define templates with defineEmail",
+  };
+  const MAIL_SENTENCE =
+    "Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory.";
+
+  it("reads a mail key of the app file into the mail list", async () => {
+    const dir = await project({
+      [APP_FILE]: {
+        mail: {
+          "mail.send": {
+            stability: "stable",
+            description: MAIL_SEND.description,
+          },
+        },
+      },
+    });
+    await expect(readExtensionPoints(dir, [])).resolves.toEqual({
+      ...EMPTY,
+      mail: [MAIL_SEND],
+    });
+  });
+
+  it("renders the Mail section with its sentence and the mail.send row", () => {
+    const lines = renderExtensionPointsMarkdown({
+      ...EMPTY,
+      mail: [MAIL_SEND],
+    }).split("\n");
+    const mailAt = lines.indexOf("## Mail");
+    expect(mailAt).toBeGreaterThan(-1);
+    expect(lines[mailAt + 2]).toBe(MAIL_SENTENCE);
+    expect(lines.slice(mailAt + 3, mailAt + 8)).toEqual([
+      "",
+      ...TABLE_HEAD,
+      "| `mail.send` | app | stable | Send a transactional email with sendEmail; define templates with defineEmail |",
+      "",
+    ]);
+  });
+
+  it("orders the headings Schedules, Mail, Dev console tabs and keeps Dev console tabs last", () => {
+    const headings = renderExtensionPointsMarkdown({
+      ...EMPTY,
+      mail: [MAIL_SEND],
+    })
+      .split("\n")
+      .filter((line) => line.startsWith("## "));
+    expect(headings.slice(-3)).toEqual([
+      "## Schedules",
+      "## Mail",
+      "## Dev console tabs",
+    ]);
+  });
+
+  it("keeps mail rows out of every other section", () => {
+    const lines = renderExtensionPointsMarkdown({
+      ...EMPTY,
+      mail: [MAIL_SEND],
+    }).split("\n");
+    const mailAt = lines.indexOf("## Mail");
+    const before = lines.slice(0, mailAt);
+    const after = lines.slice(lines.indexOf("## Dev console tabs"));
+    expect(before.some((line) => line.includes("mail.send"))).toBe(false);
+    expect(after.some((line) => line.includes("mail.send"))).toBe(false);
+    expect(lines.slice(lines.indexOf("## Schedules") + 4, mailAt)).toEqual([
+      "_None._",
+      "",
+    ]);
+  });
+
+  it("renders _None._ under Mail when no module sends mail", () => {
+    const lines = renderExtensionPointsMarkdown(EMPTY).split("\n");
+    const mailAt = lines.indexOf("## Mail");
+    expect(lines[mailAt + 4]).toBe("_None._");
+  });
+
+  it("rejects a mail description longer than 160 characters", async () => {
+    const dir = await project({
+      [APP_FILE]: {
+        mail: {
+          "mail.send": { stability: "stable", description: DESCRIPTION_161 },
+        },
+      },
+    });
+    await expect(readExtensionPoints(dir, [])).rejects.toThrow(
+      new Error(
+        "src/shared/lib/modules/extension-points.json: mail.mail.send.description: must be at most 160 characters",
+      ),
+    );
+  });
+
+  it("renders the mail list in the TS catalog between schedules and devtoolsTabs", () => {
+    const ts = renderExtensionPointsTs({ ...EMPTY, mail: [MAIL_SEND] }).split(
+      "\n",
+    );
+    const at = ts.indexOf("  mail: [");
+    expect(at).toBeGreaterThan(ts.indexOf("  schedules: [],"));
+    expect(ts[at + 1]).toBe(
+      '    { key: "mail.send", module: "app", stability: "stable", description: "Send a transactional email with sendEmail; define templates with defineEmail" },',
+    );
+    expect(ts[at + 3]).toBe("  devtoolsTabs: [],");
+    expect(ts).toContain('export type MailPoint = "mail.send";');
   });
 });
