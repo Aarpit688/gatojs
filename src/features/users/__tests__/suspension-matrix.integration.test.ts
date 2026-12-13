@@ -1,8 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeSignedCookie } from "better-call";
 
-const { headerStore, domainEvents, mockSendMail } = vi.hoisted(() => ({
-  mockSendMail: vi.fn(),
+const { headerStore, domainEvents } = vi.hoisted(() => ({
   headerStore: {
     current: undefined as
       import("node:async_hooks").AsyncLocalStorage<Headers> | undefined,
@@ -59,11 +58,13 @@ vi.mock("@/i18n/routing", () => ({
     throw new Error("NEXT_REDIRECT");
   }),
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendWelcomeSetPasswordEmail: vi.fn(async () => ({ data: null })),
-  sendPasswordResetEmail: (input: unknown) => mockSendMail(input),
-  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
-}));
+import { captureMail } from "@/shared/lib/mail/testing";
+
+const mailCapture = captureMail();
+
+afterAll(() => {
+  mailCapture.restore();
+});
 
 import { getOrganizationMembersQuery } from "@/features/organizations/services/queries/organization-queries";
 import { prisma } from "@/shared/lib/prisma";
@@ -233,7 +234,8 @@ const COMMANDS: CommandCase[] = [
       ),
     assertApplied: async (userId) => {
       expect(await resetRows(userId)).toHaveLength(1);
-      expect(mockSendMail).toHaveBeenCalledTimes(1);
+      expect(mailCapture.sent).toHaveLength(1);
+      expect(mailCapture.sent[0]?.templateId).toBe("auth.password-reset");
       expect(domainEvents.map((event) => event.name)).toEqual([
         "users.password-reset-sent",
       ]);
@@ -252,15 +254,14 @@ async function expectUntouched(
   expect(row.role).toBe(before.role);
   expect(await sessionCount(userId)).toBe(sessionsBefore);
   expect(domainEvents).toEqual([]);
-  expect(mockSendMail).not.toHaveBeenCalled();
+  expect(mailCapture.sent).toEqual([]);
   expect(await resetRows(userId)).toHaveLength(0);
 }
 
 beforeEach(async () => {
   vi.restoreAllMocks();
   domainEvents.length = 0;
-  mockSendMail.mockReset();
-  mockSendMail.mockResolvedValue({ data: null });
+  mailCapture.clear();
   translationState.locale = "pl";
   translationState.reject = false;
   await resetDatabase();
@@ -485,7 +486,7 @@ describe("stale role after demotion", () => {
     );
 
     expect(result).toEqual(FAILURES.denied.pl);
-    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(mailCapture.sent).toEqual([]);
     expect(await resetRows(world.u1.id)).toHaveLength(0);
     expect(domainEvents).toEqual([]);
   });

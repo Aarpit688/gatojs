@@ -46,11 +46,13 @@ vi.mock("@/i18n/routing", () => ({
     throw new Error("NEXT_REDIRECT");
   }),
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendWelcomeSetPasswordEmail: vi.fn(async () => ({ data: null })),
-  sendPasswordResetEmail: vi.fn(async () => undefined),
-  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
-}));
+import { captureMail } from "@/shared/lib/mail/testing";
+
+const mailCapture = captureMail();
+
+afterAll(() => {
+  mailCapture.restore();
+});
 
 // WHY: importing audit.ts before modules.generated binds it to the mocked auditSinks
 // (the modules.generated -> audit-logs -> audit.ts cycle would bind the original list).

@@ -44,11 +44,6 @@ vi.mock("@/i18n/routing", () => ({
     throw new Error(`NEXT_REDIRECT ${href}`);
   }),
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendWelcomeSetPasswordEmail: vi.fn(async () => ({ data: null })),
-  sendPasswordResetEmail: vi.fn(async () => undefined),
-  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
-}));
 
 const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6390";
 const DEAD_REDIS_URL = "redis://127.0.0.1:6399";
