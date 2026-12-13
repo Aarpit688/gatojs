@@ -1,4 +1,8 @@
-import { betterAuth, type BetterAuthOptions } from "better-auth";
+import {
+  betterAuth,
+  type BetterAuthOptions,
+  type GenericEndpointContext,
+} from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
   APIError,
@@ -70,6 +74,26 @@ function withoutImpersonationReason(
     ),
   );
   return { ...body, session };
+}
+
+async function isImpersonationSessionRequest(
+  context: GenericEndpointContext | null,
+): Promise<boolean> {
+  if (!context) {
+    return false;
+  }
+  const token = await context.getSignedCookie(
+    context.context.authCookies.sessionToken.name,
+    context.context.secret,
+  );
+  if (!token) {
+    return false;
+  }
+  const row = await prisma.session.findUnique({
+    where: { token },
+    select: { impersonatedBy: true },
+  });
+  return Boolean(row?.impersonatedBy);
 }
 
 const verifyInvitedUserEmail: NonNullable<UserCreateHooks["before"]> = async (
@@ -174,6 +198,14 @@ export const auth = betterAuth({
       },
     },
     session: {
+      update: {
+        before: async (data, context) => {
+          if (!(await isImpersonationSessionRequest(context))) {
+            return undefined;
+          }
+          return { data: { ...data, expiresAt: undefined } };
+        },
+      },
       create: {
         before: async (session) => {
           const start = readImpersonationStart();
