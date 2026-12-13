@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TestIntlProvider } from "@/test/intl";
@@ -26,6 +27,9 @@ vi.mock("../../services/commands/invite-user-command", () => ({
 vi.mock("@/modules.client.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules.client.generated")>()),
   clientModuleSlots: [],
+}));
+vi.mock("@/shared/lib/modules/overridable", () => ({
+  overridable: (_handle: string, Base: ComponentType) => Base,
 }));
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
