@@ -317,6 +317,17 @@ describe("captureMail", () => {
     expect(outbox.sent).toHaveLength(1);
   });
 
+  it("ignores a stale restore after a newer capture started", async () => {
+    const stale = testing.captureMail();
+    stale.restore();
+    const current = capture();
+
+    stale.restore();
+    await sendGreeting("Ann");
+
+    expect(current.sent).toHaveLength(1);
+  });
+
   it("keeps the first capture working after a rejected second one", async () => {
     const first = capture();
 

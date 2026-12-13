@@ -178,6 +178,62 @@ describe("findMailSurfaceViolations", () => {
     expect(findMailSurfaceViolations(root)).toEqual([]);
   });
 
+  it("passes a file under the emails directory", () => {
+    write(
+      PRODUCTION,
+      'import { welcome } from "@/shared/lib/mail/emails/welcome";\nexport const x = welcome;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("flags a directory whose name only starts with emails", () => {
+    write(
+      PRODUCTION,
+      'import { foo } from "@/shared/lib/mail/emailsx/foo";\nexport const x = foo;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `${PRODUCTION} imports @/shared/lib/mail/emailsx/foo; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("passes the react-email-paths entry point", () => {
+    write(
+      PRODUCTION,
+      'import { paths } from "@/shared/lib/mail/react-email-paths";\nexport const x = paths;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("flags a relative import of send-email from a sibling directory of mail", () => {
+    write(
+      "src/shared/lib/foo.ts",
+      'import x from "./mail/send-email";\nexport const y = x;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/shared/lib/foo.ts imports ./mail/send-email; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("ignores a plain call with a mail path and a file that exports a name twice over", () => {
+    write(
+      "src/x/a.ts",
+      'export const a = 1;\nexport { a };\nfoo("@/shared/lib/mail/send-email");\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("ignores files whose extension only contains ts or tsx", () => {
+    write("src/x/a.ts.snap", 'import "@/shared/lib/mail/send-email";\n');
+    write("src/x/a.tsx.bak", 'import "@/shared/lib/mail/send-email";\n');
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
   it("flags every offending file separately", () => {
     write(PRODUCTION, 'import "@/shared/lib/mail/render";\n');
     write(
