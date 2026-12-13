@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import { isReactEmailPath } from "../../../src/shared/lib/mail/react-email-paths";
 import { listFiles, readRepoFile } from "./repo-files";
 
 export const WORKER_ROOT_FILES =
@@ -17,7 +18,6 @@ const NEXT_PACKAGES = ["next", "next-intl"];
 const REACT_PACKAGES = ["react", "react-dom"];
 const REACT_EMAIL_SCOPE = "@react-email/";
 const CLIENT_REGISTRIES = ["@/modules.generated", "@/modules.client.generated"];
-const EMAILS_DIRECTORY = "src/app/emails/";
 const SOURCE_ROOT = "src/";
 const ALIAS_ROOT = "@/";
 const RELATIVE_SPECIFIER = /^\.\.?\//;
@@ -28,10 +28,6 @@ const CHAIN_SEPARATOR = " → ";
 
 function isPackage(specifier: string, name: string): boolean {
   return specifier === name || specifier.startsWith(`${name}/`);
-}
-
-function isEmailFile(file: string): boolean {
-  return file.startsWith(EMAILS_DIRECTORY);
 }
 
 function isSessionFile(file: string): boolean {
@@ -48,7 +44,7 @@ function forbiddenSpecifier(file: string, specifier: string): boolean {
   const isReact =
     REACT_PACKAGES.some((name) => isPackage(specifier, name)) ||
     specifier.startsWith(REACT_EMAIL_SCOPE);
-  return isReact && !isEmailFile(file);
+  return isReact && !isReactEmailPath(file);
 }
 
 function runtimeSpecifiers(file: string, source: string): string[] {
@@ -140,7 +136,7 @@ function violationsFrom(root: string, start: string): string[] {
       if (target === null || parents.has(target)) {
         continue;
       }
-      if (COMPONENT_FILE.test(target) && !isEmailFile(target)) {
+      if (COMPONENT_FILE.test(target) && !isReactEmailPath(target)) {
         report(target, file);
         continue;
       }

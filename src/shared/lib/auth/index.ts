@@ -23,6 +23,8 @@ import {
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
+import type { Locale } from "@/i18n/config";
+import { logger } from "@/shared/lib/logger";
 import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
@@ -96,6 +98,33 @@ async function isImpersonationSessionRequest(
   return Boolean(row?.impersonatedBy);
 }
 
+type MailLibrary = typeof import("@/shared/lib/mail");
+type CoreEmails = typeof import("@/shared/lib/mail/emails");
+
+async function sendCoreMail(
+  request: Request | undefined,
+  send: (
+    mail: MailLibrary,
+    emails: CoreEmails,
+    locale: Locale,
+  ) => ReturnType<MailLibrary["sendEmail"]>,
+): Promise<void> {
+  try {
+    const [mail, emails] = await Promise.all([
+      import("@/shared/lib/mail"),
+      import("@/shared/lib/mail/emails"),
+    ]);
+    const result = await send(mail, emails, mail.localeFromRequest(request));
+    if (!result.ok) {
+      logger.error("[AUTH] Mail not delivered", { code: result.code });
+    }
+  } catch (error) {
+    logger.error("[AUTH] Mail could not be sent", {
+      err: error instanceof Error ? error.name : "unknown",
+    });
+  }
+}
+
 const verifyInvitedUserEmail: NonNullable<UserCreateHooks["before"]> = async (
   user,
 ) =>
@@ -114,9 +143,15 @@ export const auth = betterAuth({
     enabled: true,
     autoSignIn: false,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
-    async sendResetPassword({ user, url }) {
-      const mailer = await import("@/shared/lib/mailer");
-      await mailer.sendPasswordResetEmail({ to: user.email, resetUrl: url });
+    async sendResetPassword({ user, url }, request) {
+      await sendCoreMail(request, (mail, emails, locale) =>
+        mail.sendEmail({
+          template: emails.passwordResetEmail,
+          to: user.email,
+          props: { resetUrl: url },
+          locale,
+        }),
+      );
     },
   },
   hooks: {
@@ -268,14 +303,19 @@ export const auth = betterAuth({
           },
         },
       },
-      async sendInvitationEmail(data) {
-        const mailer = await import("@/shared/lib/mailer");
-        await mailer.sendOrganizationInvitationEmail({
-          to: data.email,
-          organizationName: data.organization.name,
-          inviterName: data.inviter.user.name,
-          acceptUrl: `${env.APP_URL.replace(/\/$/, "")}/accept-invitation/${data.id}`,
-        });
+      async sendInvitationEmail(data, request) {
+        await sendCoreMail(request, (mail, emails, locale) =>
+          mail.sendEmail({
+            template: emails.organizationInvitationEmail,
+            to: data.email,
+            props: {
+              organizationName: data.organization.name,
+              inviterName: data.inviter.user.name,
+              acceptUrl: `${env.APP_URL.replace(/\/$/, "")}/accept-invitation/${data.id}`,
+            },
+            locale,
+          }),
+        );
       },
     }),
     orgRoleGuardPlugin,

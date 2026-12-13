@@ -56,5 +56,13 @@
       "invalid-input": "Nieprawidłowe dane",
       "impersonation-blocked": "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta."
     }
+  },
+  "mail": {
+    "errors": {
+      "provider-failed": "Nie udało się wysłać wiadomości",
+      "invalid-recipient": "Nieprawidłowy adres e-mail",
+      "invalid-header": "Nieprawidłowy temat lub nazwa nadawcy",
+      "attachments-unsupported": "Załączniki nie są obsługiwane"
+    }
   }
 }

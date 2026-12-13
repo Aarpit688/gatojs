@@ -56,5 +56,13 @@
       "invalid-input": "Invalid data",
       "impersonation-blocked": "This action is not available while you act as another user. Return to your own account first."
     }
+  },
+  "mail": {
+    "errors": {
+      "provider-failed": "The email could not be sent",
+      "invalid-recipient": "Invalid email address",
+      "invalid-header": "Invalid subject or sender name",
+      "attachments-unsupported": "Attachments are not supported"
+    }
   }
 }

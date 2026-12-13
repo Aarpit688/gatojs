@@ -13,9 +13,9 @@ Run `git diff --no-renames --name-only origin/<base>` (it lists both the old and
 
 Paths:
 
-- `src/shared/lib/auth/**`, `src/shared/lib/tenant-scope/**`, `src/shared/lib/mailer.ts`, `src/shared/lib/security-headers.ts`
+- `src/shared/lib/auth/**`, `src/shared/lib/tenant-scope/**`, `src/shared/lib/mail/**`, `src/shared/lib/security-headers.ts`
 - `src/features/{auth,organizations,users,uploads,api-keys,encryption}/**`
-- `src/app/emails/**`, `src/app/api/**`, `next.config.ts`, `packages/env/**`, `src/env.ts`, `.env.example`
+- `src/app/api/**`, `next.config.ts`, `packages/env/**`, `src/env.ts`, `.env.example`
 - `prisma/schema/**`, `Dockerfile`, `docker/**`, `docker-compose*.yml`, `deploy/helm/**`, `.github/workflows/**`
 - `package.json`, `package-lock.json`
 - any changed file under `src/features/*/services/**` or `src/app/**` that mentions `organizationId`, `getOrgContext`, `withoutTenantScope` or `requireModuleAccess` (a tenant-scope change in a module not listed above must still trigger)
@@ -97,7 +97,7 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 
 ### 8. Mail links
 
-- Links in `src/app/emails/` and `src/shared/lib/mailer.ts` are built from `APP_URL`, never from a request header (`Host`, `X-Forwarded-Host`).
+- Links in `src/shared/lib/mail/**` and in the auth hooks that call it are built from `APP_URL`, never from a request header (`Host`, `X-Forwarded-Host`).
 - Reset and invite tokens are single-use with an expiry (`resetPasswordTokenExpiresIn` in `src/shared/lib/auth/index.ts`).
 
 ### 9. Fetching URLs and files (SSRF)

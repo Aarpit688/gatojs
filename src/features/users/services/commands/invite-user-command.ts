@@ -7,7 +7,9 @@ import { prisma } from "@/shared/lib/prisma";
 import { logger } from "@/shared/lib/logger";
 import { withInviteSignup } from "@/shared/lib/auth/invite-signup-scope";
 import { createWelcomeSetPasswordUrl } from "@/shared/lib/auth/welcome-set-password";
-import { sendWelcomeSetPasswordEmail } from "@/shared/lib/mailer";
+import { getLocale } from "next-intl/server";
+import { resolveMailLocale, sendEmail } from "@/shared/lib/mail";
+import { welcomeSetPasswordEmail } from "@/shared/lib/mail/emails";
 import { failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
@@ -124,15 +126,16 @@ async function sendWelcomeEmailBestEffort(recipient: {
 }): Promise<boolean> {
   try {
     const resetUrl = await createWelcomeSetPasswordUrl(recipient.userId);
-    const delivery = await sendWelcomeSetPasswordEmail({
+    const delivery = await sendEmail({
+      template: welcomeSetPasswordEmail,
       to: recipient.email,
-      name: recipient.name,
-      resetUrl,
+      props: { name: recipient.name, resetUrl },
+      locale: resolveMailLocale(await getLocale()),
     });
-    if ("error" in delivery) {
+    if (!delivery.ok) {
       logger.error("[USERS] Welcome set-password email not delivered", {
         userId: recipient.userId,
-        err: delivery.error,
+        err: delivery.code,
       });
       return false;
     }
