@@ -12,16 +12,6 @@ async function readSession() {
   return auth.api.getSession({ headers: await headers() });
 }
 
-// WHY: a refresh would move an impersonation session's expiry to the default
-// lifetime, and the banner must show the expiry the session was started with.
-async function readSessionWithoutRefresh() {
-  const { auth } = await import("@/shared/lib/auth");
-  return auth.api.getSession({
-    headers: await headers(),
-    query: { disableRefresh: true },
-  });
-}
-
 async function readAuthoritativeSession() {
   const { auth } = await import("@/shared/lib/auth");
   return auth.api.getSession({
@@ -64,11 +54,11 @@ export async function getImpersonatedByUserId(): Promise<string | null> {
 }
 
 async function readImpersonationReason(sessionId: string) {
-  const row = await prisma.session.findUnique({
+  const row = await prisma.session.findUniqueOrThrow({
     where: { id: sessionId },
     select: { impersonationReason: true },
   });
-  return row?.impersonationReason ?? null;
+  return row.impersonationReason;
 }
 
 export async function getCurrentUserWithImpersonation(): Promise<{
@@ -77,7 +67,7 @@ export async function getCurrentUserWithImpersonation(): Promise<{
   expiresAt: Date | null;
   impersonationReason: string | null;
 }> {
-  const session = await readSessionWithoutRefresh();
+  const session = await readSession();
   const sessionRow = session?.session as
     | { id: string; impersonatedBy?: string | null; expiresAt?: Date | string }
     | undefined;

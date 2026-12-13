@@ -41,7 +41,10 @@ export function ImpersonationBanner({
     return null;
   }
 
-  const minutes = remainingMinutes(new Date(expiresAt), now);
+  const expiry = new Date(expiresAt);
+  const minutes = Number.isNaN(expiry.getTime())
+    ? null
+    : remainingMinutes(expiry, now);
 
   async function handleStop() {
     setPending(true);
@@ -70,8 +73,10 @@ export function ImpersonationBanner({
       <UserCog className="h-4 w-4 shrink-0" />
       <span>{t("banner-active", { name: userName })}</span>
       {reason !== null && <span>{t("banner-reason", { reason })}</span>}
-      <span>{t("banner-remaining", { minutes })}</span>
-      {minutes < ENDING_SOON_MINUTES && <span>{t("banner-ending-soon")}</span>}
+      {minutes !== null && <span>{t("banner-remaining", { minutes })}</span>}
+      {minutes !== null && minutes < ENDING_SOON_MINUTES && (
+        <span>{t("banner-ending-soon")}</span>
+      )}
       <Button
         size="sm"
         variant="outline"
