@@ -147,8 +147,9 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     const banner = page.getByRole("status").filter({ hasText: "Reason" });
     await expect(banner).toContainText(`Signed in as ${IVY.name}`);
     await expect(banner).toContainText(`Reason: ${REASON}`);
-    const text = (await banner.textContent()) ?? "";
-    const minutes = Number(/(\d+) min left/.exec(text)?.[1]);
+    const remaining = banner.locator("span", { hasText: /^\d+ min left$/ });
+    const text = (await remaining.textContent()) ?? "";
+    const minutes = Number(/^(\d+) min left$/.exec(text)?.[1]);
     expect(minutes).toBeGreaterThan(0);
     expect(minutes).toBeLessThanOrEqual(30);
   });
