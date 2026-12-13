@@ -3,6 +3,7 @@ import {
   blankAsUndefined,
   boundedInteger,
   flag,
+  flagDefaultingTo,
   httpUrl,
   redisUrl,
 } from "./fragments";
@@ -96,6 +97,7 @@ const coreEnvObject = z
       max: MAX_IMPERSONATION_SESSION_SECONDS,
       fallback: DEFAULT_IMPERSONATION_SESSION_SECONDS,
     }),
+    IMPERSONATION_NOTIFY: flagDefaultingTo(false),
     ADMIN_EMAIL: optionalString(),
     ADMIN_PASSWORD: optionalString(),
     LOG_LEVEL: optionalString(),
@@ -134,6 +136,7 @@ export const CORE_ENV_NAMES: readonly string[] = [
   "MULTI_ORG",
   "ADMIN_IMPERSONATION",
   "IMPERSONATION_SESSION_SECONDS",
+  "IMPERSONATION_NOTIFY",
   "ADMIN_EMAIL",
   "ADMIN_PASSWORD",
   "LOG_LEVEL",

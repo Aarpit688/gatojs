@@ -39,3 +39,14 @@ export function flag() {
     .pipe(z.enum(["", "true", "false"]))
     .transform((value) => value === "true");
 }
+
+export function flagDefaultingTo(fallback: boolean) {
+  return blankAsUndefined(
+    z
+      .string()
+      .transform((value) => value.trim().toLowerCase())
+      .pipe(z.enum(["true", "false"]))
+      .transform((value) => value === "true")
+      .default(fallback),
+  );
+}
