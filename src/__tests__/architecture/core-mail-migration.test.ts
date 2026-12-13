@@ -26,6 +26,25 @@ function sourceFiles(directory: string): string[] {
     });
 }
 
+const REMOVED = String.raw`@\/(shared\/lib\/mailer|app\/emails)(["'/])`;
+const STATIC_IMPORT = new RegExp(
+  String.raw`^\s*(import|export)\b[^;'"]*?(from\s*)?["']` + REMOVED,
+  "m",
+);
+const SIDE_EFFECT_IMPORT = new RegExp(
+  String.raw`^\s*import\s*["']` + REMOVED,
+  "m",
+);
+const DYNAMIC_IMPORT = new RegExp(
+  String.raw`(?<!["'\x60])\bimport\(\s*["']` + REMOVED,
+);
+
+function importsRemovedModule(source: string): boolean {
+  return [STATIC_IMPORT, SIDE_EFFECT_IMPORT, DYNAMIC_IMPORT].some((pattern) =>
+    pattern.test(source),
+  );
+}
+
 describe("the three core emails live on the public mail api", () => {
   it.each([
     "src/shared/lib/mailer.ts",
@@ -52,9 +71,7 @@ describe("the three core emails live on the public mail api", () => {
   it("no source file imports the removed mailer module or the removed app emails directory", () => {
     const offenders = sourceFiles("src")
       .filter((file) => file !== SELF)
-      .filter((file) =>
-        /["']@\/(shared\/lib\/mailer|app\/emails)(["'/])/.test(read(file)),
-      );
+      .filter((file) => importsRemovedModule(read(file)));
 
     expect(offenders).toEqual([]);
   });
@@ -97,5 +114,23 @@ describe("the three core emails live on the public mail api", () => {
 
     expect(workflow).toContain("src/shared/lib/mail/**");
     expect(workflow).not.toContain("src/shared/lib/mailer.ts");
+  });
+
+  it.each([
+    'import { a } from "@/shared/lib/mailer";',
+    'import {\n  a,\n} from "@/app/emails/welcome";',
+    'export { a } from "@/app/emails/welcome";',
+    'import "@/shared/lib/mailer";',
+    'const m = await import("@/shared/lib/mailer");',
+  ])("the scan flags the real import %j", (source) => {
+    expect(importsRemovedModule(source)).toBe(true);
+  });
+
+  it.each([
+    "const fixture = 'import { A } from \"@/app/emails/t\";';",
+    'const fixture = `import("@/shared/lib/mailer")`;',
+    'import { a } from "@/shared/lib/mail";',
+  ])("the scan ignores %j", (source) => {
+    expect(importsRemovedModule(source)).toBe(false);
   });
 });
