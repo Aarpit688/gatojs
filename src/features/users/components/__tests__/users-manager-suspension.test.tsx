@@ -20,6 +20,9 @@ vi.mock("@/i18n/routing", () => ({
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: { admin: { impersonateUser: vi.fn() } },
 }));
+vi.mock("../../services/commands/start-impersonation-command", () => ({
+  startImpersonationCommand: vi.fn(),
+}));
 vi.mock("../../services/commands/impersonation-commands", () => ({
   logImpersonationStartCommand: vi.fn(),
 }));

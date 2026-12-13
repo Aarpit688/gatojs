@@ -25,11 +25,18 @@ const NON_IMPERSONATION_TARGET_PATHS = [
   "/admin/list-user-sessions",
 ] as const;
 
-type Input = Parameters<typeof assertAdminActionAllowed>[0];
+type Input = Omit<
+  Parameters<typeof assertAdminActionAllowed>[0],
+  "impersonationStartOpen" | "sessionImpersonatedBy"
+> & { impersonationStartOpen?: boolean; sessionImpersonatedBy?: string | null };
 
 function caughtError(input: Input): unknown {
   try {
-    assertAdminActionAllowed(input);
+    assertAdminActionAllowed({
+      impersonationStartOpen: true,
+      sessionImpersonatedBy: null,
+      ...input,
+    });
   } catch (error) {
     return error;
   }

@@ -10,7 +10,7 @@ import {
 import type { OperationResult } from "@/shared/types/common";
 import { handleCommandError } from "@/shared/utils/error-handling";
 import { accountNameSchema } from "../../contracts/account.schemas";
-import { forwardAuthCookies } from "../forward-auth-cookies";
+import { forwardAuthCookies } from "@/shared/lib/auth/forward-auth-cookies";
 
 type UpdateAccountNameResult = OperationResult<{ name: string }>;
 

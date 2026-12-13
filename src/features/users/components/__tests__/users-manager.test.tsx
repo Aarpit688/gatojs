@@ -10,9 +10,9 @@ import { usersMessages } from "./messages";
 const {
   mockImpersonateUser,
   mockLogStart,
+  mockStart,
   mockOverridableProps,
   mockPush,
-  mockRefresh,
   mockToastError,
   stableRouter,
 } = vi.hoisted(() => {
@@ -21,9 +21,9 @@ const {
   return {
     mockImpersonateUser: vi.fn(),
     mockLogStart: vi.fn(),
+    mockStart: vi.fn(),
     mockOverridableProps: vi.fn(),
     mockPush: push,
-    mockRefresh: refresh,
     mockToastError: vi.fn(),
     stableRouter: { push, refresh },
   };
@@ -53,6 +53,9 @@ vi.mock("@/shared/lib/auth/client", () => ({
 }));
 vi.mock("../../services/commands/impersonation-commands", () => ({
   logImpersonationStartCommand: mockLogStart,
+}));
+vi.mock("../../services/commands/start-impersonation-command", () => ({
+  startImpersonationCommand: mockStart,
 }));
 vi.mock("../../services/commands/invite-user-command", () => ({
   inviteUserCommand: vi.fn(),
@@ -225,72 +228,64 @@ describe("UsersManager", () => {
     );
   });
 
-  it("impersonuje innego użytkownika i przechodzi na dashboard przez router", async () => {
+  it("Zaloguj jako otwiera okno z powodem dla tego użytkownika i nie woła jeszcze komendy", async () => {
     const user = userEvent.setup();
-    renderManager([makeUser({ id: "user-2" })]);
+    renderManager([makeUser({ id: "user-2", name: "Ula Nowak" })]);
 
     await user.click(screen.getByRole("button", IMPERSONATE));
 
-    expect(mockImpersonateUser).toHaveBeenCalledWith({ userId: "user-2" });
-    expect(mockLogStart).toHaveBeenCalled();
-    expect(mockPush).toHaveBeenCalledWith("/dashboard");
-    expect(mockRefresh).toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText("Zaloguj jako Ula Nowak"),
+    ).toBeInTheDocument();
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(mockImpersonateUser).not.toHaveBeenCalled();
+    expect(mockLogStart).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("błąd impersonacji → toast, bez nawigacji i bez zapisu zdarzenia", async () => {
-    mockImpersonateUser.mockResolvedValue({ error: { message: "denied" } });
+  it("podanie powodu woła komendę startu z id użytkownika i przechodzi na stronę główną", async () => {
+    mockStart.mockResolvedValue({ success: true, data: { userId: "user-2" } });
     const user = userEvent.setup();
     renderManager([makeUser({ id: "user-2" })]);
 
     await user.click(screen.getByRole("button", IMPERSONATE));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByLabelText("Powód", { exact: false }));
+    await user.paste("TICKET-42");
+    await user.click(dialog.getByRole("button", { name: "Zaloguj" }));
 
-    expect(mockToastError).toHaveBeenCalledWith(
-      "Nie udało się zalogować jako ten użytkownik",
-    );
-    expect(mockPush).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/"));
+    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockStart.mock.calls[0]?.[0]).toEqual({
+      userId: "user-2",
+      reason: "TICKET-42",
+    });
+    expect(mockImpersonateUser).not.toHaveBeenCalled();
     expect(mockLogStart).not.toHaveBeenCalled();
   });
 
-  it("błąd zapisu zdarzenia nie blokuje nawigacji", async () => {
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => {});
-    mockLogStart.mockResolvedValue({ success: false, error: "db down" });
+  it("błąd komendy startu → bez nawigacji", async () => {
+    mockStart.mockResolvedValue({
+      success: false,
+      code: "users.impersonation-no-organization",
+      error: "To konto nie należy do żadnej organizacji",
+    });
     const user = userEvent.setup();
     renderManager([makeUser({ id: "user-2" })]);
 
     await user.click(screen.getByRole("button", IMPERSONATE));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByLabelText("Powód", { exact: false }));
+    await user.paste("TICKET-42");
+    await user.click(dialog.getByRole("button", { name: "Zaloguj" }));
 
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard"));
-    consoleError.mockRestore();
-  });
-
-  it("w trakcie żądania wszystkie przyciski impersonacji są zablokowane", async () => {
-    let resolveImpersonate: (value: { error: null }) => void = () => {};
-    mockImpersonateUser.mockReturnValue(
-      new Promise((resolve) => {
-        resolveImpersonate = resolve;
-      }),
+    await waitFor(() =>
+      expect(mockToastError).toHaveBeenCalledWith(
+        "To konto nie należy do żadnej organizacji",
+      ),
     );
-    const user = userEvent.setup();
-    renderManager([
-      makeUser({ id: "user-2", name: "Dwa" }),
-      makeUser({ id: "user-3", name: "Trzy" }),
-    ]);
-
-    const [first] = screen.getAllByRole("button", IMPERSONATE);
-    await user.click(first);
-
-    for (const button of screen.getAllByRole("button", IMPERSONATE)) {
-      expect(button).toBeDisabled();
-    }
-
-    resolveImpersonate({ error: null });
-    await waitFor(() => {
-      for (const button of screen.getAllByRole("button", IMPERSONATE)) {
-        expect(button).not.toBeDisabled();
-      }
-    });
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });
 
@@ -469,7 +464,7 @@ describe("UsersManager: kto widzi „Zaloguj jako”", () => {
     ).toBeEnabled();
   });
 
-  it("admin przy ADMIN_IMPERSONATION=true impersonuje zwykłego użytkownika", async () => {
+  it("admin przy ADMIN_IMPERSONATION=true otwiera okno z powodem dla zwykłego użytkownika", async () => {
     const user = userEvent.setup();
     renderManager(TARGETS, {
       currentUserId: "viewer",
@@ -481,10 +476,9 @@ describe("UsersManager: kto widzi „Zaloguj jako”", () => {
       within(rowOf(USER_EMAIL)).getByRole("button", IMPERSONATE),
     );
 
-    expect(mockImpersonateUser).toHaveBeenCalledWith({
-      userId: "target-user",
-    });
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Zaloguj jako Ula")).toBeInTheDocument();
+    expect(mockImpersonateUser).not.toHaveBeenCalled();
   });
 });
 

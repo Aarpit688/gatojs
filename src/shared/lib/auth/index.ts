@@ -43,12 +43,31 @@ import {
   isInviteSignup,
   recordInviteSignupMember,
 } from "./invite-signup-scope";
+import { readImpersonationStart } from "./impersonation-start-scope";
 import { readSignupMembership } from "./signup-membership-context";
 import { signupEvents } from "./signup-events";
 
 type UserCreateHooks = NonNullable<
   NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["user"]>["create"]
 >;
+
+function withoutImpersonationReason(
+  returned: unknown,
+): Record<string, unknown> | null {
+  if (typeof returned !== "object" || returned === null) {
+    return null;
+  }
+  const body = returned as { session?: unknown };
+  if (typeof body.session !== "object" || body.session === null) {
+    return null;
+  }
+  const session = Object.fromEntries(
+    Object.entries(body.session).filter(
+      ([key]) => key !== "impersonationReason",
+    ),
+  );
+  return { ...body, session };
+}
 
 const verifyInvitedUserEmail: NonNullable<UserCreateHooks["before"]> = async (
   user,
@@ -74,6 +93,12 @@ export const auth = betterAuth({
     },
   },
   hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      const stripped = withoutImpersonationReason(ctx.context.returned);
+      if (stripped !== null) {
+        return ctx.json(stripped);
+      }
+    }),
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
@@ -93,6 +118,8 @@ export const auth = betterAuth({
           requestedRole: requestedRoleOf(ctx.body),
           carriesRoleField: carriesRoleField(ctx.body),
           adminImpersonation: env.ADMIN_IMPERSONATION,
+          impersonationStartOpen: readImpersonationStart() !== undefined,
+          sessionImpersonatedBy: session?.session.impersonatedBy ?? null,
         });
         return;
       }
@@ -142,14 +169,22 @@ export const auth = betterAuth({
     },
     session: {
       create: {
-        before: async (session) => ({
-          data: {
-            ...session,
-            activeOrganizationId: await getDefaultActiveOrganizationId(
-              session.userId,
-            ),
-          },
-        }),
+        before: async (session) => {
+          const start = readImpersonationStart();
+          const impersonating =
+            "impersonatedBy" in session && Boolean(session.impersonatedBy);
+          return {
+            data: {
+              ...session,
+              activeOrganizationId: await getDefaultActiveOrganizationId(
+                session.userId,
+              ),
+              ...(impersonating && start
+                ? { impersonationReason: start.reason }
+                : {}),
+            },
+          };
+        },
         after: async (session) => {
           await trackServiceModeEntry(session);
         },
@@ -157,6 +192,14 @@ export const auth = betterAuth({
     },
   },
   session: {
+    additionalFields: {
+      impersonationReason: {
+        type: "string",
+        required: false,
+        input: false,
+        returned: false,
+      },
+    },
     cookieCache: {
       enabled: true,
       maxAge: 60 * 5,
