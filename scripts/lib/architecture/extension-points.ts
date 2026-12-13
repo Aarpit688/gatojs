@@ -15,7 +15,8 @@ type Kind =
   | "authPaths"
   | "permissions"
   | "jobs"
-  | "schedules";
+  | "schedules"
+  | "mail";
 
 const KINDS: readonly Kind[] = [
   "modules",
@@ -28,6 +29,7 @@ const KINDS: readonly Kind[] = [
   "permissions",
   "jobs",
   "schedules",
+  "mail",
 ];
 
 const NAMESPACED_KINDS: ReadonlySet<Kind> = new Set([
@@ -51,6 +53,10 @@ const CORE_SLOTS_FILE = "src/shared/lib/modules/slots.ts";
 const CORE_EVENTS_FILE = "src/shared/lib/events/core-events.ts";
 const ORGANIZATION_EVENTS_FILE = "src/shared/lib/auth/organization-events.ts";
 const FEATURES_DIRECTORY = "src/features";
+const MAIL_INDEX_FILE = "src/shared/lib/mail/index.ts";
+const MAIL_SEND_KEY = "mail.send";
+const SEND_EMAIL_EXPORT =
+  /\bexport\s+(?:async\s+)?function\s+sendEmail\b|\bexport\s*\{[^}]*\bsendEmail\b(?!\w)[^}]*\}/;
 const APP_MODULE = "app";
 const CORE_EVENT_MODULES: ReadonlySet<string> = new Set([
   "auth",
@@ -359,6 +365,17 @@ async function declaredJobDefinitions(
   return declared;
 }
 
+function declaredMail(root: string): Found[] {
+  const file = path.join(root, MAIL_INDEX_FILE);
+  if (!fs.existsSync(file)) {
+    return [];
+  }
+  const text = withoutComments(fs.readFileSync(file, "utf8"));
+  return SEND_EMAIL_EXPORT.test(text)
+    ? [{ key: MAIL_SEND_KEY, file: MAIL_INDEX_FILE }]
+    : [];
+}
+
 async function declaredAuthPaths(root: string): Promise<Found[]> {
   const imported = await importIfExists<{
     ORGANIZATION_EVENT_PATHS?: Iterable<string>;
@@ -391,6 +408,8 @@ function staleMessage(kind: Kind, { key, module }: CatalogRow): string {
       return `${key}: no job (expected in ${featureRepoPath(module, "jobs.ts")})`;
     case "schedules":
       return `${key}: no schedule (expected in ${featureRepoPath(module, "jobs.ts")})`;
+    case "mail":
+      return `${key}: no sendEmail export (expected in ${MAIL_INDEX_FILE})`;
   }
 }
 
@@ -486,6 +505,7 @@ export async function findExtensionPointProblems(
     permissions: modules.permissions,
     jobs: await declaredJobDefinitions(root, "jobs"),
     schedules: await declaredJobDefinitions(root, "schedules"),
+    mail: declaredMail(root),
   };
   const problems: Problem[] = [
     ...KINDS.flatMap((kind) =>
