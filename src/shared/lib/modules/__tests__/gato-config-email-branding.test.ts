@@ -223,6 +223,46 @@ describe("brandingProblems: email logo src", () => {
   );
 });
 
+describe("brandingProblems: email logo alt and size", () => {
+  function withLogo(overrides: Partial<typeof LOGO>): GatoConfig {
+    return withEmail({ logo: { ...LOGO, ...overrides } });
+  }
+
+  it.each(["", "  ", "\t\n"])("alt %j is rejected as blank", (alt) => {
+    expect(brandingProblems(withLogo({ alt }))).toEqual([
+      "branding.email.logo.alt: must not be blank",
+    ]);
+  });
+
+  it("width 0 is rejected", () => {
+    expect(brandingProblems(withLogo({ width: 0 }))).toEqual([
+      "branding.email.logo.width: must be a positive integer: 0",
+    ]);
+  });
+
+  it("height -1 is rejected", () => {
+    expect(brandingProblems(withLogo({ height: -1 }))).toEqual([
+      "branding.email.logo.height: must be a positive integer: -1",
+    ]);
+  });
+
+  it("width 1.5 is rejected", () => {
+    expect(brandingProblems(withLogo({ width: 1.5 }))).toEqual([
+      "branding.email.logo.width: must be a positive integer: 1.5",
+    ]);
+  });
+
+  it("height 0 is rejected", () => {
+    expect(brandingProblems(withLogo({ height: 0 }))).toEqual([
+      "branding.email.logo.height: must be a positive integer: 0",
+    ]);
+  });
+
+  it("width 1 and height 1 are accepted", () => {
+    expect(brandingProblems(withLogo({ width: 1, height: 1 }))).toEqual([]);
+  });
+});
+
 describe("brandingProblems: email footer", () => {
   it("a footer of 300 characters is accepted", () => {
     expect(brandingProblems(withFooter({ en: "a".repeat(300) }))).toEqual([]);

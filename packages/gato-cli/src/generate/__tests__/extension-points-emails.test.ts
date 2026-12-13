@@ -385,3 +385,23 @@ describe("the emails catalog kind: gato generate", () => {
     expect((await generate(dir)).changed).toEqual([]);
   });
 });
+
+describe("the generated TS union type names", () => {
+  it("declares every union under its name", () => {
+    const ts = renderExtensionPointsTs(EMPTY).split("\n");
+    expect(ts).toContain("export type ModuleKey = never;");
+    expect(ts).toContain("export type NavItemId = never;");
+    expect(ts).toContain("export type SlotId = never;");
+    expect(ts).toContain("export type ComponentHandle = never;");
+    expect(ts).toContain("export type EventName = never;");
+    expect(ts).toContain("export type CommandKey = never;");
+    expect(ts).toContain("export type PermissionKey = never;");
+    expect(ts).toContain("export type JobName = never;");
+    expect(ts).toContain("export type ScheduleId = never;");
+    expect(ts).toContain("export type MailPoint = never;");
+    expect(ts).toContain("export type EmailTemplateId = never;");
+    expect(ts.filter((line) => line.startsWith("export type "))).toHaveLength(
+      12,
+    );
+  });
+});

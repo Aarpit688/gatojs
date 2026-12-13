@@ -108,6 +108,15 @@ describe("resolveEmailBranding: email logo", () => {
     ).toBe("https://app.example.com/mail-logo.png");
   });
 
+  it("an APP_URL ending in several slashes still gives a single slash before the path", () => {
+    expect(
+      resolveEmailBranding(
+        { email: { logo: { ...emailLogo, src: "/logo.png" } } },
+        "https://x.test//",
+      ).logo?.src,
+    ).toBe("https://x.test/logo.png");
+  });
+
   test.prop([
     fc.stringMatching(
       /^[a-z0-9][a-z0-9_-]{0,10}(\/[a-z0-9_-]{1,10}){0,2}\.png$/,
