@@ -50,9 +50,6 @@ vi.mock("@/features/users/components/impersonation-banner", () => ({
     return null;
   },
 }));
-vi.mock("@/features/users/services/commands/impersonation-commands", () => ({
-  logImpersonationStopCommand: vi.fn(),
-}));
 vi.mock("@/features/organizations/components/org-switcher", () => ({
   OrgSwitcher: (props: unknown) => {
     switcherProps(props);
@@ -264,6 +261,18 @@ describe("(app) layout", () => {
     expect(bannerProps).toHaveBeenCalledWith(
       expect.objectContaining({ active: true, userName: "u2@firma.pl" }),
     );
+  });
+
+  it("baner impersonacji nie dostaje komendy zapisu zdarzenia zakończenia", async () => {
+    mockGetCurrentUserWithImpersonation.mockResolvedValue({
+      user: { id: "u2", name: "", email: "u2@firma.pl" },
+      impersonatedBy: "admin-1",
+    });
+
+    renderLayout(await AppLayout({ children: null, params }));
+
+    const props = bannerProps.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(Object.keys(props).sort()).toEqual(["active", "userName"]);
   });
 
   describe("pasek trybu serwisowego", () => {

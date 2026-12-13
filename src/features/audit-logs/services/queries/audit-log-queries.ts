@@ -4,7 +4,11 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import type { PaginatedResult } from "@/shared/types/common";
-import { AUDIT_LOG_ACTOR_SELECT, toAuditLogRow } from "../audit-log-mapper";
+import {
+  AUDIT_LOG_ACTOR_SELECT,
+  loadImpersonators,
+  toAuditLogRow,
+} from "../audit-log-mapper";
 import { auditLogFiltersSchema } from "../../contracts/audit-log.schemas";
 import type {
   AuditLogActorOption,
@@ -31,7 +35,7 @@ function buildWhere(
 export async function listAuditLogsQuery(
   input: unknown,
 ): Promise<PaginatedResult<AuditLogRow>> {
-  const { organizationId } = await requireModuleAccess(MODULE_KEY);
+  const { organizationId, userId } = await requireModuleAccess(MODULE_KEY);
   const filters = auditLogFiltersSchema.parse(input);
   const where = buildWhere(organizationId, filters);
 
@@ -46,8 +50,10 @@ export async function listAuditLogsQuery(
     prisma.auditLog.count({ where }),
   ]);
 
+  const impersonators = await loadImpersonators(rows);
+
   return {
-    items: rows.map(toAuditLogRow),
+    items: rows.map((row) => toAuditLogRow(row, impersonators, userId)),
     totalItems,
     totalPages: Math.ceil(totalItems / filters.pageSize),
     currentPage: filters.page,

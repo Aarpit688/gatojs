@@ -38,6 +38,8 @@ import {
   requiresGlobalAdminInSingleOrg,
 } from "./single-org-guard";
 import { eventsPlugin } from "./events-plugin";
+import { impersonationPlugin } from "./impersonation-plugin";
+import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
 import {
   isInviteSignup,
@@ -187,6 +189,13 @@ export const auth = betterAuth({
         },
         after: async (session) => {
           await trackServiceModeEntry(session);
+          const { impersonatedBy } = session;
+          if (typeof impersonatedBy === "string" && impersonatedBy !== "") {
+            await recordImpersonation("started", {
+              ...session,
+              impersonatedBy,
+            });
+          }
         },
       },
     },
@@ -234,6 +243,7 @@ export const auth = betterAuth({
     }),
     orgRoleGuardPlugin,
     eventsPlugin,
+    impersonationPlugin,
     ...authPlugins,
   ],
 });

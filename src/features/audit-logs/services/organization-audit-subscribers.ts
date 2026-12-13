@@ -150,4 +150,35 @@ export const organizationAuditSubscribers = defineSubscribers({
       });
     },
   },
+  "users.impersonation-started": {
+    id: "audit-logs.impersonation-started",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "impersonation.started",
+        entityType: "user",
+        entityId: event.payload.targetUserId,
+        newData: {
+          targetUserId: event.payload.targetUserId,
+          reason: event.payload.reason,
+          expiresAt: event.payload.expiresAt,
+        },
+      });
+    },
+  },
+  "users.impersonation-stopped": {
+    id: "audit-logs.impersonation-stopped",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "impersonation.stopped",
+        entityType: "user",
+        entityId: event.payload.targetUserId,
+        newData: {
+          targetUserId: event.payload.targetUserId,
+          durationSeconds: event.payload.durationSeconds,
+        },
+      });
+    },
+  },
 });

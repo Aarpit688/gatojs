@@ -6,7 +6,7 @@ function accepts(name: keyof typeof coreEvents, payload: unknown): boolean {
 }
 
 describe("coreEvents", () => {
-  it("declares exactly the fifteen core events", () => {
+  it("declares exactly the seventeen core events", () => {
     expect(Object.keys(coreEvents).sort()).toEqual([
       "auth.signed-up",
       "organizations.created",
@@ -16,6 +16,8 @@ describe("coreEvents", () => {
       "organizations.member-role-changed",
       "organizations.timezone-changed",
       "users.banned",
+      "users.impersonation-started",
+      "users.impersonation-stopped",
       "users.invitation-accepted",
       "users.invitation-canceled",
       "users.invited",

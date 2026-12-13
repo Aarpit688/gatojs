@@ -80,6 +80,8 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage |
 | `users.banned` | users | stable | A user account was suspended, with the reason and the expiry (null when indefinite) |
+| `users.impersonation-started` | users | stable | An admin or superadmin started impersonating a user, with the reason and the session expiry |
+| `users.impersonation-stopped` | users | stable | The impersonator ended an impersonation session, with its duration in seconds |
 | `users.invitation-accepted` | users | stable | An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite |
 | `users.invitation-canceled` | users | stable | An invitation was canceled before it was accepted |
 | `users.invited` | users | stable | A user was invited to the organization by email |

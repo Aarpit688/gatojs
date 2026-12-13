@@ -71,7 +71,6 @@
   "errors": {
     "invite-failed": "Nie udało się zaprosić użytkownika",
     "invite-email-exists": "Użytkownik z tym adresem już istnieje",
-    "impersonation-log-failed": "Nie udało się zapisać zdarzenia impersonacji",
     "ban-failed": "Nie udało się zawiesić konta",
     "unban-failed": "Nie udało się odwiesić konta",
     "send-reset-failed": "Nie udało się wysłać linku do resetu hasła",
