@@ -271,6 +271,7 @@ describe("captureMail", () => {
       to: "ann@example.com",
       subject: "Plain",
       trustedHtml: "<p>Hi</p>",
+      locale: "en",
     });
 
     expect(result).toEqual({ ok: true, queued: false, id: null });
