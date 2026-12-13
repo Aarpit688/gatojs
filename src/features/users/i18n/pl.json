@@ -93,5 +93,6 @@
   },
   "impersonate-dialog-title": "Zaloguj jako {name}",
   "impersonate-reason-label": "Powód (np. numer zgłoszenia)",
-  "impersonate-submit": "Zaloguj"
+  "impersonate-submit": "Zaloguj",
+  "blocked-hint": "Niedostępne, gdy działasz jako inny użytkownik"
 }

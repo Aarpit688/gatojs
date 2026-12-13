@@ -45,6 +45,7 @@ function resolveExpiresAt(
 
 const createApiKey = defineCommand({
   key: "api-keys.create",
+  blockedWhenImpersonating: true,
   module: MODULE_KEY,
   access: "module",
   input: createApiKeySchema(),
@@ -102,6 +103,7 @@ const createApiKey = defineCommand({
 
 const revokeApiKey = defineCommand({
   key: "api-keys.revoke",
+  blockedWhenImpersonating: true,
   module: MODULE_KEY,
   access: "module",
   input: apiKeyIdSchema,
@@ -133,6 +135,7 @@ const revokeApiKey = defineCommand({
 
 const deleteApiKey = defineCommand({
   key: "api-keys.delete",
+  blockedWhenImpersonating: true,
   module: MODULE_KEY,
   access: "module",
   input: apiKeyIdSchema,

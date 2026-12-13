@@ -17,6 +17,7 @@ type RevokeUserSessionsResult = OperationResult<{ userId: string }>;
 
 const revokeUserSessions = defineCommand({
   key: "users.revoke-sessions",
+  blockedWhenImpersonating: true,
   module: "users",
   access: "global-admin",
   input: revokeSessionsSchema,

@@ -45,6 +45,7 @@ export interface CommandDefinition<
   deniedMessage?: string;
   invalidInputMessage?: (error: z.ZodError) => string;
   permission?: string;
+  blockedWhenImpersonating?: boolean;
   events?: readonly E[];
   translateResult?: <T extends OperationResult<unknown>>(
     result: T,

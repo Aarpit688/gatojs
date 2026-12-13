@@ -21,6 +21,7 @@ type RemoveUserResult = OperationResult<{ userId: string }>;
 
 const removeUser = defineCommand({
   key: "users.remove",
+  blockedWhenImpersonating: true,
   module: "users",
   access: "global-admin",
   input: removeUserSchema,

@@ -19,6 +19,7 @@ type UnbanUserResult = OperationResult<{ userId: string }>;
 
 const unbanUser = defineCommand({
   key: "users.unban",
+  blockedWhenImpersonating: true,
   module: "users",
   access: "global-admin",
   input: unbanUserSchema,
