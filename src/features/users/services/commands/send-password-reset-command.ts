@@ -7,7 +7,9 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import { failure } from "@/shared/lib/commands/command-errors";
 import { DomainError } from "@/shared/utils/error-handling";
 import { logger } from "@/shared/lib/logger";
-import { sendPasswordResetEmail } from "@/shared/lib/mailer";
+import { getLocale } from "next-intl/server";
+import { resolveMailLocale, sendEmail } from "@/shared/lib/mail";
+import { passwordResetEmail } from "@/shared/lib/mail/emails";
 import type { OperationResult } from "@/shared/types/common";
 import { invalidInputCode } from "../../contracts/user-suspension.messages";
 import { sendPasswordResetSchema } from "../../contracts/user-suspension.schemas";
@@ -39,11 +41,13 @@ const sendPasswordReset = defineCommand({
         });
       },
     );
-    const delivery = await sendPasswordResetEmail({
+    const delivery = await sendEmail({
+      template: passwordResetEmail,
       to: resolved.target.email,
-      resetUrl,
+      props: { resetUrl },
+      locale: resolveMailLocale(await getLocale()),
     });
-    if (delivery.error) {
+    if (!delivery.ok) {
       logger.warn("[USERS] password reset mail failed", { userId });
       return { success: true, data: { userId }, warning: "mail-failed" };
     }

@@ -9,3 +9,4 @@ export {
   MailPropsError,
 } from "./errors";
 export type { MailErrorCode } from "./errors";
+export { localeFromRequest } from "./request-locale";
