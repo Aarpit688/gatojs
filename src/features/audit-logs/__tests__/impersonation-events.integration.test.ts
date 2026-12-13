@@ -419,4 +419,15 @@ describe("impersonation rows in the audit log view", () => {
     ).toEqual([world.superadmin.id]);
     findMany.mockRestore();
   });
+
+  it("makes no user lookup for a page without impersonated rows", async () => {
+    await startAs(world.superadminHeaders, world.target.id);
+    const findMany = vi.spyOn(prisma.user, "findMany");
+
+    const view = await as(world.adminHeaders, () => listAuditLogsQuery({}));
+
+    expect(view.items.map((item) => item.impersonatedBy)).toEqual([null]);
+    expect(findMany).not.toHaveBeenCalled();
+    findMany.mockRestore();
+  });
 });
