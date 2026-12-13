@@ -59,15 +59,22 @@ describe("findMailSurfaceViolations", () => {
     ]);
   });
 
-  it("flags a type-only import of define-email", () => {
+  it("passes a value import of define-email from production code", () => {
+    write(
+      PRODUCTION,
+      'import { defineEmail } from "@/shared/lib/mail/define-email";\nexport const x = defineEmail;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("passes a type-only import of define-email from production code", () => {
     write(
       PRODUCTION,
       'import type { EmailDefinition } from "@/shared/lib/mail/define-email";\nexport type X = EmailDefinition;\n',
     );
 
-    expect(findMailSurfaceViolations(root)).toEqual([
-      `${PRODUCTION} imports @/shared/lib/mail/define-email; ${GUIDANCE}`,
-    ]);
+    expect(findMailSurfaceViolations(root)).toEqual([]);
   });
 
   it("flags a re-export from an internal file", () => {

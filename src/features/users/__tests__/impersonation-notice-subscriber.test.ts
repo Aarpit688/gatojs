@@ -82,37 +82,58 @@ let counter = 0;
 const STARTED_AT = "2026-12-13T09:00:00.000Z";
 const EXPIRES_AT = "2026-12-13T09:30:00.000Z";
 
+const CLOCK_NOW = "2026-12-13T09:05:00.000Z";
+
 function startedEvent(
   overrides: {
     sessionId?: string;
-    impersonatedBy?: string | null;
+    actor?: string;
     targetUserId?: string;
     organizationId?: string;
     expiresAt?: string;
+    createdAt?: string;
+    sessionUserId?: string;
+    sessionImpersonatedBy?: string | null;
+    withoutSession?: boolean;
   } = {},
 ) {
   const targetUserId = overrides.targetUserId ?? "u-target";
+  const actor = overrides.actor ?? "u-super";
+  const sessionId = overrides.sessionId ?? `s-${(counter += 1)}`;
+  const expiresAt = overrides.expiresAt ?? EXPIRES_AT;
+  if (!overrides.withoutSession) {
+    tables.session[sessionId] = {
+      id: sessionId,
+      userId: overrides.sessionUserId ?? targetUserId,
+      createdAt: new Date(overrides.createdAt ?? STARTED_AT),
+      expiresAt: new Date(expiresAt),
+      impersonatedBy:
+        overrides.sessionImpersonatedBy === undefined
+          ? actor
+          : overrides.sessionImpersonatedBy,
+    };
+  }
   return Object.freeze({
     name: "users.impersonation-started",
     organizationId: overrides.organizationId ?? "org-acme",
-    actorUserId: targetUserId,
+    actorUserId: actor,
     serviceMode: false,
-    impersonatedBy:
-      overrides.impersonatedBy === undefined
-        ? "u-super"
-        : overrides.impersonatedBy,
+    impersonatedBy: null,
     payload: Object.freeze({
       targetUserId,
       reason: "TICKET-42",
-      sessionId: overrides.sessionId ?? `s-${(counter += 1)}`,
-      expiresAt: overrides.expiresAt ?? EXPIRES_AT,
+      sessionId,
+      expiresAt,
     }),
   });
 }
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(STARTED_AT));
+  vi.setSystemTime(new Date(CLOCK_NOW));
+  for (const key of Object.keys(tables.session)) {
+    delete tables.session[key];
+  }
   tables.failUserLookup = false;
   tables.user["u-target"] = {
     id: "u-target",
@@ -198,7 +219,7 @@ describe("users impersonation notice subscriber: what is sent", () => {
 
   it("an admin actor gets the administrator wording", async () => {
     i18nConfig.defaultLocale = "en";
-    await subscriber.run(startedEvent({ impersonatedBy: "u-admin" }));
+    await subscriber.run(startedEvent({ actor: "u-admin" }));
     expect(capture.sent).toHaveLength(1);
     expect(capture.sent[0].subject).toBe(
       "An administrator of your organization signed in to your account",
@@ -207,7 +228,7 @@ describe("users impersonation notice subscriber: what is sent", () => {
   });
 
   it("the superadmin wording never leaks into an admin mail in Polish", async () => {
-    await subscriber.run(startedEvent({ impersonatedBy: "u-admin" }));
+    await subscriber.run(startedEvent({ actor: "u-admin" }));
     expect(capture.sent[0].subject).toBe(
       "Administrator Twojej organizacji otworzył Twoje konto",
     );
@@ -255,7 +276,7 @@ describe("users impersonation notice subscriber: what is never sent", () => {
   });
 
   it("the same holds for an admin actor", async () => {
-    await subscriber.run(startedEvent({ impersonatedBy: "u-admin" }));
+    await subscriber.run(startedEvent({ actor: "u-admin" }));
     const sent = capture.sent[0];
     const everything = `${sent.subject}\n${sent.html}\n${sent.text}`;
     expect(everything).not.toContain("TICKET-42");
@@ -307,11 +328,6 @@ describe("users impersonation notice subscriber: what is never sent", () => {
     await expect(
       subscriber.run(startedEvent({ targetUserId: "u-ghost" })),
     ).resolves.toBeUndefined();
-    expect(capture.sent).toHaveLength(0);
-  });
-
-  it("an event without impersonatedBy sends no mail", async () => {
-    await subscriber.run(startedEvent({ impersonatedBy: null }));
     expect(capture.sent).toHaveLength(0);
   });
 });
@@ -366,5 +382,230 @@ describe("users impersonation notice subscriber: failures never block the start"
     await expect(subscriber.run(startedEvent())).resolves.toBeUndefined();
     expect(capture.sent).toHaveLength(0);
     expect(error).toHaveBeenCalled();
+  });
+});
+
+async function deliverThroughBus(
+  overrides: {
+    actor?: string;
+    actorMembership?: boolean;
+    sessionId?: string;
+    activeOrganizationId?: string;
+  } = {},
+) {
+  const { buildImpersonationStarted } =
+    await import("@/shared/lib/auth/impersonation-events");
+  const { coreEvents } = await import("@/shared/lib/events/core-events");
+  const { createEventBus } = await import("@/shared/lib/events/event-bus");
+  const { subscribers } = await import("../subscribers");
+  const sessionId = overrides.sessionId ?? "s-real";
+  const actor = overrides.actor ?? "u-super";
+  tables.session[sessionId] = {
+    id: sessionId,
+    userId: "u-target",
+    createdAt: new Date(STARTED_AT),
+    expiresAt: new Date(EXPIRES_AT),
+    impersonatedBy: actor,
+  };
+  const emit = buildImpersonationStarted(
+    {
+      id: sessionId,
+      userId: "u-target",
+      impersonatedBy: actor,
+      impersonationReason: "TICKET-42",
+      activeOrganizationId: overrides.activeOrganizationId ?? "org-acme",
+      createdAt: new Date(STARTED_AT),
+      expiresAt: new Date(EXPIRES_AT),
+    },
+    overrides.actorMembership ?? false,
+  );
+  if (emit === null) {
+    throw new Error("the builder returned null");
+  }
+  const bus = createEventBus({
+    core: coreEvents,
+    events: [],
+    subscribers: [{ module: "users", value: subscribers }],
+  } as unknown as Parameters<typeof createEventBus>[0]);
+  await bus.emit(emit.origin, emit.name, emit.payload);
+}
+
+describe("users impersonation notice subscriber: the real start event", () => {
+  it("the event built by buildImpersonationStarted and delivered by the bus sends exactly one mail to the target", async () => {
+    await deliverThroughBus();
+    expect(capture.sent).toHaveLength(1);
+    expect(capture.sent[0].to).toBe("target@example.com");
+    expect(capture.sent[0].templateId).toBe("users.impersonation-notice");
+    expect(capture.sent[0].subject).toBe(
+      "Ktoś z zespołu wsparcia otworzył Twoje konto",
+    );
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("the same real event with an admin actor sends the administrator wording", async () => {
+    i18nConfig.defaultLocale = "en";
+    await deliverThroughBus({ actor: "u-admin", actorMembership: true });
+    expect(capture.sent).toHaveLength(1);
+    expect(capture.sent[0].subject).toBe(
+      "An administrator of your organization signed in to your account",
+    );
+  });
+
+  it("the real event delivered twice by the bus sends one mail", async () => {
+    await deliverThroughBus({ sessionId: "s-real-twice" });
+    await deliverThroughBus({ sessionId: "s-real-twice" });
+    expect(capture.sent).toHaveLength(1);
+  });
+
+  it("the real event carries the actor in actorUserId and null in impersonatedBy", async () => {
+    const received: Record<string, unknown>[] = [];
+    const { buildImpersonationStarted } =
+      await import("@/shared/lib/auth/impersonation-events");
+    const { coreEvents } = await import("@/shared/lib/events/core-events");
+    const { createEventBus } = await import("@/shared/lib/events/event-bus");
+    const emit = buildImpersonationStarted(
+      {
+        id: "s-shape",
+        userId: "u-target",
+        impersonatedBy: "u-super",
+        activeOrganizationId: "org-acme",
+        createdAt: new Date(STARTED_AT),
+        expiresAt: new Date(EXPIRES_AT),
+      },
+      false,
+    );
+    const bus = createEventBus({
+      core: coreEvents,
+      events: [],
+      subscribers: [
+        {
+          module: "probe",
+          value: {
+            "users.impersonation-started": {
+              id: "probe.record",
+              run: (event: unknown) => {
+                received.push(event as Record<string, unknown>);
+              },
+            },
+          },
+        },
+      ],
+    } as unknown as Parameters<typeof createEventBus>[0]);
+    await bus.emit(emit!.origin, emit!.name, emit!.payload);
+    expect(received).toHaveLength(1);
+    expect(received[0].actorUserId).toBe("u-super");
+    expect(received[0].impersonatedBy).toBeNull();
+  });
+});
+
+describe("users impersonation notice subscriber: the session is verified", () => {
+  it("a missing session sends no mail and logs one warning without personal data", async () => {
+    await expect(
+      subscriber.run(startedEvent({ withoutSession: true })),
+    ).resolves.toBeUndefined();
+    expect(capture.sent).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).not.toContain("target@example.com");
+    expect(logged).not.toContain("TICKET-42");
+  });
+
+  it("a session that belongs to another user sends no mail and logs one warning", async () => {
+    await subscriber.run(startedEvent({ sessionUserId: "u-admin" }));
+    expect(capture.sent).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("a session without impersonatedBy sends no mail and logs one warning", async () => {
+    await subscriber.run(startedEvent({ sessionImpersonatedBy: null }));
+    expect(capture.sent).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("a verified session logs no warning", async () => {
+    await subscriber.run(startedEvent());
+    expect(capture.sent).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("startedAt comes from the session's createdAt, not from the clock", async () => {
+    await subscriber.run(
+      startedEvent({ createdAt: "2026-12-13T08:00:00.000Z" }),
+    );
+    const props = capture.sent[0].props as Record<string, unknown>;
+    expect(props.startedAt).toBe("13.12.2026, 09:00");
+  });
+});
+
+describe("users impersonation notice subscriber: dedupe window", () => {
+  async function sendDistinct(count: number) {
+    for (let index = 0; index < count; index += 1) {
+      await subscriber.run(startedEvent({ sessionId: `s-cap-${index}` }));
+    }
+  }
+
+  it("1000 distinct sessions then a replay of the first sends no second mail", async () => {
+    await sendDistinct(1000);
+    expect(capture.sent).toHaveLength(1000);
+    await subscriber.run(startedEvent({ sessionId: "s-cap-0" }));
+    expect(capture.sent).toHaveLength(1000);
+  });
+
+  it("a 1001st distinct session evicts the first: replaying it sends again", async () => {
+    await sendDistinct(1001);
+    expect(capture.sent).toHaveLength(1001);
+    await subscriber.run(startedEvent({ sessionId: "s-cap-0" }));
+    expect(capture.sent).toHaveLength(1002);
+  });
+});
+
+describe("users impersonation notice subscriber: missing data and formatting", () => {
+  it("an unknown target resolves, sends nothing and logs no error", async () => {
+    await expect(
+      subscriber.run(startedEvent({ targetUserId: "u-ghost" })),
+    ).resolves.toBeUndefined();
+    expect(capture.sent).toHaveLength(0);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("a missing organization and a missing actor still send with an empty name, UTC and the administrator actor", async () => {
+    await subscriber.run(
+      startedEvent({ organizationId: "org-ghost", actor: "u-ghost" }),
+    );
+    expect(capture.sent).toHaveLength(1);
+    const props = capture.sent[0].props as Record<string, unknown>;
+    expect(props.organizationName).toBe("");
+    expect(props.actor).toBe("administrator");
+    expect(props.startedAt).toBe("13.12.2026, 09:00");
+    expect(props.latestEndAt).toBe("13.12.2026, 09:30");
+  });
+
+  it("a superadmin actor yields the service-team actor prop", async () => {
+    await subscriber.run(startedEvent());
+    const props = capture.sent[0].props as Record<string, unknown>;
+    expect(props.actor).toBe("service-team");
+  });
+
+  it("pl locale with the America/New_York organization timezone formats start and end", async () => {
+    tables.organization["org-acme"].timezone = "America/New_York";
+    await subscriber.run(startedEvent());
+    const props = capture.sent[0].props as Record<string, unknown>;
+    expect(props.startedAt).toBe("13.12.2026, 04:00");
+    expect(props.latestEndAt).toBe("13.12.2026, 04:30");
+  });
+
+  it("en locale with the America/New_York organization timezone formats start and end", async () => {
+    i18nConfig.defaultLocale = "en";
+    tables.organization["org-acme"].timezone = "America/New_York";
+    await subscriber.run(startedEvent());
+    const props = capture.sent[0].props as Record<string, unknown>;
+    expect(props.startedAt).toMatch(/^12\/13\/26, 4:00\sAM$/);
+    expect(props.latestEndAt).toMatch(/^12\/13\/26, 4:30\sAM$/);
+  });
+
+  it("a successful send logs no error", async () => {
+    await subscriber.run(startedEvent());
+    expect(capture.sent).toHaveLength(1);
+    expect(error).not.toHaveBeenCalled();
   });
 });
