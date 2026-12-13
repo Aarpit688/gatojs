@@ -730,6 +730,98 @@ describe("captureMail with queued delivery", () => {
   });
 });
 
+describe("sendEmail option validation", () => {
+  it.each([
+    ["an unknown delivery mode", { delivery: "fast" }],
+    ["an empty organizationId", { organizationId: "" }],
+    ["a numeric organizationId", { organizationId: 123 }],
+  ])(
+    "rejects %s with MailOptionsError and sends nothing",
+    async (_label, extra) => {
+      await expect(sendGreeting(extra)).rejects.toBeInstanceOf(
+        mail.MailOptionsError,
+      );
+
+      expect(entries()).toEqual([]);
+      expect(sendMail).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("sendEmail organization scope binding", () => {
+  it.each(["auto", "queued", "direct"])(
+    "rejects an organizationId other than the active scope with delivery %s and sends nothing",
+    async (delivery) => {
+      const attempt = scope.runInOrganizationScope("org-a", () =>
+        sendGreeting({ organizationId: "org-b", delivery }),
+      );
+
+      await expect(attempt).rejects.toBeInstanceOf(mail.MailOptionsError);
+      await expect(attempt).rejects.toThrow(/organization/i);
+      expect(entries()).toEqual([]);
+      expect(sendMail).not.toHaveBeenCalled();
+    },
+  );
+
+  it("records nothing under captureMail when the organizationId leaves the active scope", async () => {
+    active = testing.captureMail();
+
+    await expect(
+      scope.runInOrganizationScope("org-a", () =>
+        sendGreeting({ organizationId: "org-b" }),
+      ),
+    ).rejects.toBeInstanceOf(mail.MailOptionsError);
+
+    expect(active.sent).toEqual([]);
+    expect(entries()).toEqual([]);
+  });
+
+  it("queues for the active organization when organizationId matches the scope", async () => {
+    const result = await scope.runInOrganizationScope("org-a", () =>
+      sendGreeting({ organizationId: "org-a", delivery: "queued" }),
+    );
+
+    expect(result).toEqual({ ok: true, queued: true, id: null });
+    expect(entries()).toHaveLength(1);
+    expect(entries()[0]?.organizationId).toBe("org-a");
+  });
+
+  it("queues for any organization outside an organization scope", async () => {
+    const result = await sendGreeting({
+      organizationId: "org-b",
+      delivery: "queued",
+    });
+
+    expect(result).toEqual({ ok: true, queued: true, id: null });
+    expect(entries()[0]?.organizationId).toBe("org-b");
+  });
+});
+
+describe("captureMail delivery labels", () => {
+  it("records delivery direct for an implicit console provider", async () => {
+    envMock.SMTP_URL = undefined;
+    envMock.MAIL_PROVIDER = undefined;
+    active = testing.captureMail();
+
+    await sendGreeting({ delivery: "direct" });
+
+    expect(active.sent[0]?.delivery).toBe("direct");
+  });
+
+  it("records the simulated provider failure on a direct entry", async () => {
+    active = testing.captureMail({ fail: "mail.provider-failed" });
+
+    const result = await sendGreeting({ delivery: "direct" });
+
+    expect(result).toEqual({ ok: false, code: "mail.provider-failed" });
+    expect(active.sent).toHaveLength(1);
+    expect(active.sent[0]).toMatchObject({
+      delivery: "direct",
+      error: "mail.provider-failed",
+    });
+  });
+});
+
 describe("mail error codes for queued delivery", () => {
   it("lists the queue error codes with their message keys", () => {
     expect(mail.MAIL_ERROR_CODES).toEqual(

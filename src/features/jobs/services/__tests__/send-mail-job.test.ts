@@ -159,10 +159,108 @@ describe("runSendMail", () => {
       expect((failure as InstanceType<typeof JobFailure>).retryable).toBe(
         false,
       );
+      expect(failure.message).toContain("mail.invalid-recipient");
       expect(sendMail).not.toHaveBeenCalled();
       expect(send).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    ["an empty string", ""],
+    ["a header break", "Hi\r\nBcc: x@y.z"],
+  ])(
+    "fails for good without sending for a subject that is %s",
+    async (_label, subject) => {
+      const failure = await rejection(runSendMail({ ...PAYLOAD, subject }));
+
+      expect(failure).toBeInstanceOf(JobFailure);
+      expect((failure as InstanceType<typeof JobFailure>).retryable).toBe(
+        false,
+      );
+      expect(failure.message).toContain("mail.invalid-header");
+      expect(sendMail).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [
+      "an SMTP code and response code",
+      Object.assign(new Error("x"), {
+        code: "ECONNREFUSED",
+        responseCode: 421,
+      }),
+      "mail provider failed (ECONNREFUSED 421): x",
+    ],
+    [
+      "only a code",
+      Object.assign(new Error("x"), { code: "ETIMEDOUT" }),
+      "mail provider failed (ETIMEDOUT): x",
+    ],
+    [
+      "only a numeric response code",
+      Object.assign(new Error("x"), { responseCode: 550 }),
+      "mail provider failed (550): x",
+    ],
+    ["no code at all", new Error("x"), "mail provider failed: x"],
+    [
+      "a code that is neither string nor number",
+      Object.assign(new Error("x"), {
+        code: { nested: true },
+        responseCode: null,
+      }),
+      "mail provider failed: x",
+    ],
+    ["a string rejection", "boom", "mail provider failed: boom"],
+    ["a null rejection", null, "mail provider failed: null"],
+  ])(
+    "reports a provider failure with %s",
+    async (_label, rejected, expectedMessage) => {
+      sendMail.mockRejectedValue(rejected);
+
+      const failure = await rejection(runSendMail(PAYLOAD));
+
+      expect(failure).not.toBeInstanceOf(JobFailure);
+      expect(failure.message).toBe(expectedMessage);
+    },
+  );
+
+  it("masks the recipient address inside a provider failure message", async () => {
+    sendMail.mockRejectedValue(
+      Object.assign(new Error("550 ann@example.com rejected"), {
+        code: "EENVELOPE",
+        responseCode: 550,
+      }),
+    );
+
+    const failure = await rejection(runSendMail(PAYLOAD));
+
+    expect(failure.message).not.toContain("ann@example.com");
+    expect(failure.message).toContain("(EENVELOPE 550)");
+  });
+
+  it("logs the console delivery without a templateId key when the payload has none", async () => {
+    envMock.MAIL_PROVIDER = "console";
+    const withoutTemplate: Record<string, unknown> = { ...PAYLOAD };
+    delete withoutTemplate.templateId;
+
+    await runSendMail(withoutTemplate as typeof PAYLOAD);
+
+    expect(info).toHaveBeenCalledTimes(1);
+    const fields = info.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(Object.keys(fields)).not.toContain("templateId");
+    expect(fields.subject).toBe("Hello Ann");
+  });
+
+  it("logs the console delivery with the templateId when the payload has one", async () => {
+    envMock.MAIL_PROVIDER = "console";
+
+    await runSendMail(PAYLOAD);
+
+    expect(info.mock.calls[0]?.[1]).toMatchObject({
+      templateId: "test.greeting",
+    });
+  });
 
   it("does not send under the console provider and resolves", async () => {
     envMock.MAIL_PROVIDER = "console";

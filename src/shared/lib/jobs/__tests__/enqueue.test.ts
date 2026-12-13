@@ -476,6 +476,7 @@ describe("createJobEnqueuer: job, zakres i payload", () => {
     expect(error).toBeInstanceOf(JobPayloadError);
     expect(error.name).toBe("JobPayloadError");
     expect(error.message).toBe("unknown job nope.x");
+    expect((error as JobPayloadError).code).toBe("unknown-job");
     expect(runtime.calls).toHaveLength(0);
   });
 
@@ -492,6 +493,7 @@ describe("createJobEnqueuer: job, zakres i payload", () => {
     expect(error.message).toBe(
       "invoices.render-pdf is an organization job and needs an organization origin",
     );
+    expect((error as JobPayloadError).code).toBe("scope-mismatch");
     expect(runtime.calls).toHaveLength(0);
   });
 
@@ -509,6 +511,7 @@ describe("createJobEnqueuer: job, zakres i payload", () => {
     expect(error.message).toBe(
       "maintenance.prune is a system job and needs a system origin",
     );
+    expect((error as JobPayloadError).code).toBe("scope-mismatch");
     expect(runtime.calls).toHaveLength(0);
   });
 

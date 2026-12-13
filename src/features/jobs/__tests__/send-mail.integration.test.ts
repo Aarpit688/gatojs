@@ -151,8 +151,14 @@ describe("queued mail and the transactional outbox", () => {
 
     expect(await outboxRows(orgB.id)).toEqual([]);
     const [row] = await outboxRows(orgA.id);
-    const envelope = row?.envelope as { organizationId: string };
+    const envelope = row?.envelope as {
+      organizationId: string;
+      actorUserId: string | null;
+      serviceMode: boolean;
+    };
     expect(envelope.organizationId).toBe(orgA.id);
+    expect(envelope.actorUserId).toBeNull();
+    expect(envelope.serviceMode).toBe(false);
     expect(JSON.stringify(row?.envelope)).not.toContain(orgB.id);
   });
 
