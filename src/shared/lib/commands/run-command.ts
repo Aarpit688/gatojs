@@ -209,7 +209,7 @@ async function execute(
   trace.session(sessionCtx);
   if (
     command.blockedWhenImpersonating === true &&
-    (sessionCtx.impersonatedBy ?? null) !== null
+    sessionCtx.impersonatedBy !== null
   ) {
     throw codedError("core.impersonation-blocked");
   }
