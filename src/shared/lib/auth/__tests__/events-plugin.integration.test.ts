@@ -69,10 +69,13 @@ vi.mock("@/server-registry.generated", async () => {
     ],
   };
 });
-vi.mock("@/shared/lib/mailer", () => ({
-  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
-  sendPasswordResetEmail: vi.fn(async () => undefined),
-}));
+import { captureMail } from "@/shared/lib/mail/testing";
+
+const mailCapture = captureMail();
+
+afterAll(() => {
+  mailCapture.restore();
+});
 
 import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";

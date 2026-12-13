@@ -15,10 +15,10 @@ describe("isReactEmailPath", () => {
 
   it.each([
     "src/features/invoices/components/x.tsx",
-    "src/shared/lib/mailer.ts",
+    "src/shared/lib/mail-sender.ts",
     "src/features/invoices/emails-extra/x.tsx",
     "src/shared/lib/mailing/x.ts",
-    "src/shared/lib/mailer/t.tsx",
+    "src/shared/lib/mail-sender/t.tsx",
     "src/app/emails-old/x.tsx",
     "src/features/invoices/lib/emails/x.tsx",
     "src/features/emails/x.tsx",

@@ -107,7 +107,7 @@ describe("checkWorkerMetafile and the mail directories", () => {
   it.each([
     "src/features/fixture/emails-extra/t.tsx",
     "src/features/fixture/sub/emails/t.tsx",
-    "src/shared/lib/mailer/t.tsx",
+    "src/shared/lib/mail-sender/t.tsx",
     "src/features/emails/t.tsx",
   ])("reports a .tsx at the look-alike path %s", (file) => {
     const violations = checkWorkerMetafile(throughSubscribers([file]));
@@ -127,9 +127,9 @@ describe("checkWorkerMetafile and the mail directories", () => {
     expect(violations[0]?.what).toBe("React");
   });
 
-  it("reports React imported by src/shared/lib/mailer.ts, a look-alike of the mail directory", () => {
-    const graph = throughSubscribers(["src/shared/lib/mailer.ts"], {
-      "src/shared/lib/mailer.ts": [REACT],
+  it("reports React imported by src/shared/lib/mail-sender.ts, a look-alike of the mail directory", () => {
+    const graph = throughSubscribers(["src/shared/lib/mail-sender.ts"], {
+      "src/shared/lib/mail-sender.ts": [REACT],
     });
 
     expect(checkWorkerMetafile(graph)[0]?.what).toBe("React");

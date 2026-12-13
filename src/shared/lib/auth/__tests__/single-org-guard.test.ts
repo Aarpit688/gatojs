@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma, mockEnv, mockMailer } = vi.hoisted(() => ({
+const { mockPrisma, mockEnv, mockSendEmail } = vi.hoisted(() => ({
   mockPrisma: {
     user: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
     account: { findFirst: vi.fn(), findMany: vi.fn() },
@@ -27,12 +27,15 @@ const { mockPrisma, mockEnv, mockMailer } = vi.hoisted(() => ({
     AUTH_PUBLIC_SIGNUP: false,
     MULTI_ORG: false,
   },
-  mockMailer: { sendOrganizationInvitationEmail: vi.fn() },
+  mockSendEmail: vi.fn(),
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
-vi.mock("@/shared/lib/mailer", () => mockMailer);
+vi.mock("@/shared/lib/mail", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/mail")>()),
+  sendEmail: mockSendEmail,
+}));
 
 import { organization } from "better-auth/plugins";
 import { auth } from "../index";
@@ -107,7 +110,7 @@ async function stubCaller({ globalRole, orgRole }: Caller) {
       id: "inv-new",
     }),
   );
-  mockMailer.sendOrganizationInvitationEmail.mockResolvedValue({ data: null });
+  mockSendEmail.mockResolvedValue({ ok: true, queued: false, id: null });
 }
 
 async function signInHeaders(): Promise<Headers> {

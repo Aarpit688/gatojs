@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockPrisma, mockEnv, mockMailer } = vi.hoisted(() => ({
+const { mockPrisma, mockEnv, mockSendEmail } = vi.hoisted(() => ({
   mockPrisma: {
     user: {
       findFirst: vi.fn(),
@@ -55,15 +55,15 @@ const { mockPrisma, mockEnv, mockMailer } = vi.hoisted(() => ({
     MULTI_ORG: false,
     ADMIN_IMPERSONATION: false,
   },
-  mockMailer: {
-    sendOrganizationInvitationEmail: vi.fn(),
-    sendPasswordResetEmail: vi.fn(),
-  },
+  mockSendEmail: vi.fn(),
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
-vi.mock("@/shared/lib/mailer", () => mockMailer);
+vi.mock("@/shared/lib/mail", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/mail")>()),
+  sendEmail: mockSendEmail,
+}));
 
 import { auth } from "../index";
 
@@ -399,7 +399,7 @@ async function stubInvitingAdmin(authInstance: Auth) {
       id: "inv-42",
     }),
   );
-  mockMailer.sendOrganizationInvitationEmail.mockResolvedValue({ data: null });
+  mockSendEmail.mockResolvedValue({ ok: true, queued: false, id: null });
 }
 
 async function inviteMember(authInstance: Auth) {
@@ -416,12 +416,16 @@ describe("organizacja: mail z zaproszeniem", () => {
 
     await inviteMember(auth);
 
-    expect(mockMailer.sendOrganizationInvitationEmail).toHaveBeenCalledTimes(1);
-    expect(mockMailer.sendOrganizationInvitationEmail).toHaveBeenCalledWith({
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    expect(mockSendEmail).toHaveBeenCalledWith({
+      template: expect.objectContaining({ id: "organizations.invitation" }),
       to: INVITEE_EMAIL,
-      organizationName: "Firma Testowa",
-      inviterName: "Anna Admin",
-      acceptUrl: "http://localhost:3000/accept-invitation/inv-42",
+      props: {
+        organizationName: "Firma Testowa",
+        inviterName: "Anna Admin",
+        acceptUrl: "http://localhost:3000/accept-invitation/inv-42",
+      },
+      locale: "pl",
     });
   });
 
@@ -433,9 +437,11 @@ describe("organizacja: mail z zaproszeniem", () => {
 
     await inviteMember(authWithSlash);
 
-    expect(mockMailer.sendOrganizationInvitationEmail).toHaveBeenCalledWith(
+    expect(mockSendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        acceptUrl: "http://localhost:3000/accept-invitation/inv-42",
+        props: expect.objectContaining({
+          acceptUrl: "http://localhost:3000/accept-invitation/inv-42",
+        }),
       }),
     );
   });
@@ -450,16 +456,18 @@ describe("mail resetu hasła", () => {
         id: "ver-1",
       }),
     );
-    mockMailer.sendPasswordResetEmail.mockResolvedValue({ data: null });
+    mockSendEmail.mockResolvedValue({ ok: true, queued: false, id: null });
 
     await auth.api.requestPasswordReset({
       body: { email: CALLER_EMAIL, redirectTo: "/reset-password" },
     });
 
-    expect(mockMailer.sendPasswordResetEmail).toHaveBeenCalledTimes(1);
-    const [{ to, resetUrl }] = mockMailer.sendPasswordResetEmail.mock.calls[0];
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    const [{ template, to, props, locale }] = mockSendEmail.mock.calls[0];
+    expect(template.id).toBe("auth.password-reset");
     expect(to).toBe(CALLER_EMAIL);
-    expect(resetUrl).toMatch(
+    expect(locale).toBe("pl");
+    expect(props.resetUrl).toMatch(
       /^http:\/\/localhost:3000\/api\/auth\/reset-password\/[^/?]+/,
     );
   });
@@ -479,7 +487,7 @@ describe("mail resetu hasła", () => {
       body: { email: "ghost@example.com", redirectTo: "/reset-password" },
     });
 
-    expect(mockMailer.sendPasswordResetEmail).not.toHaveBeenCalled();
+    expect(mockSendEmail).not.toHaveBeenCalled();
   });
 });
 

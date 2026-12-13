@@ -1,8 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serializeSignedCookie } from "better-call";
 
-const { headerStore, domainEvents, mockSendMail } = vi.hoisted(() => ({
-  mockSendMail: vi.fn(),
+const { headerStore, domainEvents } = vi.hoisted(() => ({
   headerStore: {
     current: undefined as
       import("node:async_hooks").AsyncLocalStorage<Headers> | undefined,
@@ -51,11 +50,13 @@ vi.mock("@/i18n/routing", () => ({
     throw new Error("NEXT_REDIRECT");
   }),
 }));
-vi.mock("@/shared/lib/mailer", () => ({
-  sendWelcomeSetPasswordEmail: vi.fn(async () => ({ data: null })),
-  sendPasswordResetEmail: (input: unknown) => mockSendMail(input),
-  sendOrganizationInvitationEmail: vi.fn(async () => undefined),
-}));
+import { captureMail } from "@/shared/lib/mail/testing";
+
+let mailCapture = captureMail();
+
+afterAll(() => {
+  mailCapture.restore();
+});
 
 import { prisma } from "@/shared/lib/prisma";
 import {
@@ -128,8 +129,8 @@ async function resetRowsFor(userId: string) {
 beforeEach(async () => {
   vi.restoreAllMocks();
   domainEvents.length = 0;
-  mockSendMail.mockReset();
-  mockSendMail.mockResolvedValue({ data: null });
+  mailCapture.restore();
+  mailCapture = captureMail();
   translationState.locale = "pl";
   translationState.reject = false;
   await resetDatabase();
@@ -326,17 +327,15 @@ describe("users.send-password-reset on real Postgres", () => {
     expect(rows).toHaveLength(1);
     const token = rows[0]?.identifier.slice("reset-password:".length) ?? "";
     expect(token).toHaveLength(24);
-    expect(mockSendMail).toHaveBeenCalledTimes(1);
-    const mail = mockSendMail.mock.calls[0]?.[0] as {
-      to: string;
-      resetUrl: string;
-    };
-    expect(mail.to).toBe("target@b.example");
-    expect(
-      mail.resetUrl.endsWith(
-        `/reset-password/${token}?callbackURL=%2Freset-password`,
-      ),
-    ).toBe(true);
+    expect(mailCapture.sent).toHaveLength(1);
+    const mail = mailCapture.sent[0];
+    expect(mail?.to).toBe("target@b.example");
+    expect(mail?.templateId).toBe("auth.password-reset");
+    expect(mail?.delivery).toBe("direct");
+    expect(mail?.sensitive).toBe(true);
+    expect(mail?.text).toContain(
+      `/reset-password/${token}?callbackURL=%2Freset-password`,
+    );
     expect(domainEvents).toEqual([
       {
         name: "users.password-reset-sent",
@@ -353,10 +352,11 @@ describe("users.send-password-reset on real Postgres", () => {
     await as(world.adminHeaders, () =>
       sendPasswordResetCommand({ userId: world.target.id }),
     );
-    const mail = mockSendMail.mock.calls[0]?.[0] as { resetUrl: string };
-    const token = new URL(mail.resetUrl).pathname.split("/").at(-1);
+    const resetUrl = (mailCapture.sent[0]?.props as { resetUrl: string })
+      .resetUrl;
+    const token = new URL(resetUrl).pathname.split("/").at(-1);
 
-    const response = await auth.handler(new Request(mail.resetUrl));
+    const response = await auth.handler(new Request(resetUrl));
 
     expect(response.status).toBe(302);
     const location = new URL(
@@ -391,7 +391,8 @@ describe("users.send-password-reset on real Postgres", () => {
   });
 
   it("a failing mail is a success with the warning and no event", async () => {
-    mockSendMail.mockResolvedValue({ error: "x" });
+    mailCapture.restore();
+    mailCapture = captureMail({ fail: "mail.provider-failed" });
 
     const result = await as(world.adminHeaders, () =>
       sendPasswordResetCommand({ userId: world.target.id }),
@@ -412,7 +413,7 @@ describe("users.send-password-reset on real Postgres", () => {
 
     expect(result).toEqual(FAILURES.denied.pl);
     expect(await resetRowsFor(world.target.id)).toEqual([]);
-    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(mailCapture.sent).toEqual([]);
     expect(domainEvents).toEqual([]);
   });
 
@@ -423,7 +424,7 @@ describe("users.send-password-reset on real Postgres", () => {
 
     expect(result).toEqual(FAILURES.superadminTarget.pl);
     expect(await resetRowsFor(world.superadmin.id)).toEqual([]);
-    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(mailCapture.sent).toEqual([]);
     expect(domainEvents).toEqual([]);
   });
 
@@ -434,7 +435,7 @@ describe("users.send-password-reset on real Postgres", () => {
 
     expect(refused).toEqual(SERVICE_MODE_RESULT);
     expect(await resetRowsFor(world.target.id)).toEqual([]);
-    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(mailCapture.sent).toEqual([]);
 
     const accepted = await as(world.superadminHeaders, () =>
       sendPasswordResetCommand(
@@ -447,7 +448,7 @@ describe("users.send-password-reset on real Postgres", () => {
       success: true,
       data: { userId: world.target.id },
     });
-    expect(mockSendMail).toHaveBeenCalledTimes(1);
+    expect(mailCapture.sent).toHaveLength(1);
   });
 
   it("two sends create two different tokens", async () => {

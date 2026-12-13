@@ -102,8 +102,8 @@ describe("checkWorkerMetafile on mail templates", () => {
   it("passes React and React Email reached through src/app/emails/", () => {
     const graph = metafile({
       [ENTRY]: [REGISTRY],
-      [REGISTRY]: ["src/shared/lib/mailer.ts"],
-      "src/shared/lib/mailer.ts": [
+      [REGISTRY]: ["src/shared/lib/mail/send-email.ts"],
+      "src/shared/lib/mail/send-email.ts": [
         "src/app/emails/welcome.tsx",
         pkg(
           "@react-email/render",
@@ -239,8 +239,8 @@ describe("checkWorkerMetafile rejects", () => {
   it("react-dom/client even when an email template imports it", () => {
     const graph = metafile({
       [ENTRY]: [REGISTRY],
-      [REGISTRY]: ["src/shared/lib/mailer.ts"],
-      "src/shared/lib/mailer.ts": ["src/app/emails/welcome.tsx"],
+      [REGISTRY]: ["src/shared/lib/mail/send-email.ts"],
+      "src/shared/lib/mail/send-email.ts": ["src/app/emails/welcome.tsx"],
       "src/app/emails/welcome.tsx": [
         pkg("react-dom/client", "node_modules/react-dom/client.js"),
       ],

@@ -130,7 +130,7 @@ describe("findWorkerGraphViolations and the mail directories", () => {
   it.each([
     ["src/features/y/emails-extra/t.tsx", "./emails-extra/t"],
     ["src/features/y/sub/emails/t.tsx", "./sub/emails/t"],
-    ["src/shared/lib/mailer/t.tsx", "@/shared/lib/mailer/t"],
+    ["src/shared/lib/mail-sender/t.tsx", "@/shared/lib/mail-sender/t"],
   ])("flags the look-alike path %s", (file, specifier) => {
     write(
       "src/features/y/subscribers.ts",
