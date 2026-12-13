@@ -32,6 +32,12 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
 }));
 vi.mock("@/env", () => ({ env: envMock }));
+vi.mock("@/server-registry.generated", () => ({
+  moduleJobs: [],
+  moduleSchedules: [],
+  jobRuntimes: [],
+  gatoConfig: {},
+}));
 vi.mock("@/i18n/config", () => ({
   locales: ["pl", "en"],
   get defaultLocale() {
