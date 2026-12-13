@@ -1,29 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { UserCog } from "lucide-react";
 import { useRouter } from "@/i18n/routing";
 import { authClient } from "@/shared/lib/auth/client";
 import { Button } from "@/components/ui/button";
+import {
+  ENDING_SOON_MINUTES,
+  remainingMinutes,
+} from "@/features/users/contracts/impersonation-countdown";
+
+const TICK_INTERVAL_MS = 10_000;
 
 interface ImpersonationBannerProps {
   active: boolean;
   userName: string;
+  reason: string | null;
+  expiresAt: string;
 }
 
 export function ImpersonationBanner({
   active,
   userName,
+  reason,
+  expiresAt,
 }: ImpersonationBannerProps) {
   const t = useTranslations("users");
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), TICK_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   if (!active) {
     return null;
   }
+
+  const minutes = remainingMinutes(new Date(expiresAt), now);
 
   async function handleStop() {
     setPending(true);
@@ -51,6 +69,9 @@ export function ImpersonationBanner({
     >
       <UserCog className="h-4 w-4 shrink-0" />
       <span>{t("banner-active", { name: userName })}</span>
+      {reason !== null && <span>{t("banner-reason", { reason })}</span>}
+      <span>{t("banner-remaining", { minutes })}</span>
+      {minutes < ENDING_SOON_MINUTES && <span>{t("banner-ending-soon")}</span>}
       <Button
         size="sm"
         variant="outline"

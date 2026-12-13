@@ -224,6 +224,7 @@ export const auth = betterAuth({
       bannedUserMessage:
         "Konto jest zawieszone. Skontaktuj się z administratorem.",
       adminRoles: [USER_ROLES.ADMIN, USER_ROLES.SUPERADMIN],
+      impersonationSessionDuration: env.IMPERSONATION_SESSION_SECONDS,
       ...createAdminRoles({ adminImpersonation: env.ADMIN_IMPERSONATION }),
     }),
     organization({

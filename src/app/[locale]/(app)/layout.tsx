@@ -38,7 +38,8 @@ async function resolveOrgContext(locale: string): Promise<OrgContext> {
 export default async function AppLayout({ children, params }: AppLayoutProps) {
   const { locale } = await params;
   const orgContext = await resolveOrgContext(locale);
-  const { user, impersonatedBy } = await getCurrentUserWithImpersonation();
+  const { user, impersonatedBy, expiresAt, impersonationReason } =
+    await getCurrentUserWithImpersonation();
   if (!user) {
     return redirect({ href: "/sign-in", locale });
   }
@@ -66,6 +67,8 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
           <ImpersonationBanner
             active={impersonatedBy !== null}
             userName={user.name || user.email}
+            reason={impersonationReason}
+            expiresAt={expiresAt?.toISOString() ?? ""}
           />
           <div className="flex min-h-screen">
             <AppSidebar
