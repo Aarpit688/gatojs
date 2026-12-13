@@ -60,11 +60,14 @@ function resolveJob(
 ): RegisteredJob {
   const job = registry.job(name);
   if (job === undefined) {
-    throw new JobPayloadError(`unknown job ${name}`);
+    throw new JobPayloadError(`unknown job ${name}`, "unknown-job");
   }
   const { scope } = job.definition;
   if (!matchesScope(scope, origin.organizationId)) {
-    throw new JobPayloadError(scopeMismatchMessage(name, scope));
+    throw new JobPayloadError(
+      scopeMismatchMessage(name, scope),
+      "scope-mismatch",
+    );
   }
   return job;
 }

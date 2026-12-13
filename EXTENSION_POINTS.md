@@ -147,7 +147,7 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | `jobs.organization-schedules-tick` | jobs | stable | Every minute, enqueues the organization schedules that are due; runs one at a time |
 | `jobs.outbox-prune` | jobs | stable | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
 | `jobs.purge-organization` | jobs | stable | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |
-| `jobs.send-mail` | jobs | stable | Delivers an organization's mail queued by sendEmail; 5 attempts with exponential backoff, completed jobs kept 1 hour, failed ones 7 days |
+| `jobs.send-mail` | jobs | stable | Queued organization mail, 5 attempts; Redis keeps done jobs 1 h, failed 7 days; Postgres outbox (body, recipient) pruned 7 days after dispatch |
 | `jobs.send-system-mail` | jobs | stable | Delivers app-wide mail queued by sendEmail without an organization; same retries and retention as jobs.send-mail |
 | `uploads.orphans` | uploads | stable | Deletes an organization's orphaned files older than the grace period, up to a per-run limit |
 | `uploads.orphans-dispatch` | uploads | stable | Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files |

@@ -34,8 +34,17 @@ export class JobsUnavailableError extends Error {
   }
 }
 
+export type JobPayloadErrorCode =
+  "unknown-job" | "too-large" | "scope-mismatch" | "invalid-payload";
+
 export class JobPayloadError extends Error {
   name = "JobPayloadError";
+  code: JobPayloadErrorCode;
+
+  constructor(message: string, code: JobPayloadErrorCode = "invalid-payload") {
+    super(message);
+    this.code = code;
+  }
 }
 
 export class JobOptionsError extends Error {

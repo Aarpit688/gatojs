@@ -8,9 +8,6 @@ import {
 const ORGANIZATION_MAIL_JOB = "jobs.send-mail";
 const SYSTEM_MAIL_JOB = "jobs.send-system-mail";
 
-const UNKNOWN_JOB = /^unknown job /;
-const OVER_SIZE_LIMIT = / byte limit$/;
-
 export type QueuedMail = {
   to: string;
   subject: string;
@@ -29,8 +26,7 @@ export type QueueRefusal =
   "unavailable" | "unknown-job" | "too-large" | "refused";
 
 export type EnqueueMailOutcome =
-  | { queued: true }
-  | { queued: false; reason: QueueRefusal; detail: string | null };
+  { queued: true } | { queued: false; reason: QueueRefusal };
 
 function mailPayload(message: QueuedMail): Record<string, string> {
   const payload = {
@@ -49,10 +45,9 @@ function refusalOf(error: unknown): QueueRefusal | null {
     return "unavailable";
   }
   if (error instanceof JobPayloadError) {
-    if (UNKNOWN_JOB.test(error.message)) {
-      return "unknown-job";
-    }
-    return OVER_SIZE_LIMIT.test(error.message) ? "too-large" : "refused";
+    return error.code === "unknown-job" || error.code === "too-large"
+      ? error.code
+      : "refused";
   }
   return error instanceof JobOptionsError ? "refused" : null;
 }
@@ -68,7 +63,7 @@ export async function enqueueMail(
   options: EnqueueMailOptions,
 ): Promise<EnqueueMailOutcome> {
   if (!(await hasJobRuntime())) {
-    return { queued: false, reason: "unavailable", detail: null };
+    return { queued: false, reason: "unavailable" };
   }
   const { enqueueJob } = await import("@/shared/lib/jobs/enqueue-job");
   const origin: JobOrigin = {
@@ -90,6 +85,6 @@ export async function enqueueMail(
     if (reason === null) {
       throw error;
     }
-    return { queued: false, reason, detail: (error as Error).message };
+    return { queued: false, reason };
   }
 }

@@ -41,3 +41,11 @@ A module that needs to send mail (invoices, impersonation notices) had no docume
 
 - `docs/specs/2026-12-13-mail-api.md`, `docs/plans/2026-12-13-mail-api.md`
 - ADR-18, ADR-64, ADR-73
+
+## Addendum: queued delivery rules
+
+- `organizationId` must come from `getOrgContext()` or the triggering event's origin, never from user input; inside an organization scope a different `organizationId` throws `MailOptionsError`.
+- Mail carrying a credential or a one-time link must be `sensitive: true`; it is delivered directly and never stored in the outbox.
+- With `tx`, `mail.queue-failed` means the transaction is aborted and must be treated as fatal.
+- In `auto` without `tx`, a transient queue failure is not retried directly.
+- Retention: Redis keeps completed mail jobs 1 hour and failed ones 7 days; the Postgres outbox envelope (full body and recipient) is pruned 7 days after dispatch.

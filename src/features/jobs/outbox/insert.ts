@@ -100,6 +100,7 @@ function assertEnvelopeSize(entry: JobOutboxEntry, maxBytes: number): void {
   if (bytes > maxBytes) {
     throw new JobPayloadError(
       `job ${entry.job} envelope is ${bytes} bytes, over the ${maxBytes} byte limit`,
+      "too-large",
     );
   }
 }

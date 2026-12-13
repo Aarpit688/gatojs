@@ -108,7 +108,7 @@ export const extensionPoints = {
     { key: "jobs.organization-schedules-tick", module: "jobs", stability: "stable", description: "Every minute, enqueues the organization schedules that are due; runs one at a time" },
     { key: "jobs.outbox-prune", module: "jobs", stability: "stable", description: "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept" },
     { key: "jobs.purge-organization", module: "jobs", stability: "stable", description: "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish" },
-    { key: "jobs.send-mail", module: "jobs", stability: "stable", description: "Delivers an organization's mail queued by sendEmail; 5 attempts with exponential backoff, completed jobs kept 1 hour, failed ones 7 days" },
+    { key: "jobs.send-mail", module: "jobs", stability: "stable", description: "Queued organization mail, 5 attempts; Redis keeps done jobs 1 h, failed 7 days; Postgres outbox (body, recipient) pruned 7 days after dispatch" },
     { key: "jobs.send-system-mail", module: "jobs", stability: "stable", description: "Delivers app-wide mail queued by sendEmail without an organization; same retries and retention as jobs.send-mail" },
     { key: "uploads.orphans", module: "uploads", stability: "stable", description: "Deletes an organization's orphaned files older than the grace period, up to a per-run limit" },
     { key: "uploads.orphans-dispatch", module: "uploads", stability: "stable", description: "Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files" },

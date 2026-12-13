@@ -9,6 +9,7 @@ import { firstLink } from "./first-link";
 import { maskEmail } from "./mask-email";
 import { observeMail } from "./observe";
 import { enqueueMail, type EnqueueMailOutcome } from "./queue";
+import { currentOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
 import { redactAddress } from "./redact";
 import { htmlToText, renderEmail } from "./render";
 import { getMailTap, type CapturedMail } from "./tap";
@@ -156,6 +157,16 @@ function assertDeliveryOptions(
     (typeof input.organizationId !== "string" || input.organizationId === "")
   ) {
     throw new MailOptionsError("organizationId must be a non-empty string");
+  }
+  const scopedOrganization = currentOrganizationScope();
+  if (
+    scopedOrganization !== undefined &&
+    input.organizationId !== undefined &&
+    input.organizationId !== scopedOrganization
+  ) {
+    throw new MailOptionsError(
+      "organizationId differs from the active organization scope",
+    );
   }
   if (sensitive && input.delivery === "queued") {
     throw new MailOptionsError("Sensitive mail is never queued");
@@ -307,7 +318,6 @@ export async function sendEmail<S extends z.ZodType>(
     logger.warn(QUEUE_FALLBACK_LINE, {
       ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
       reason: outcome.reason,
-      detail: outcome.detail,
     });
   }
   return deliverDirectly(mail);

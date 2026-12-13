@@ -16,7 +16,7 @@
     },
     "jobs.send-mail": {
       "stability": "stable",
-      "description": "Delivers an organization's mail queued by sendEmail; 5 attempts with exponential backoff, completed jobs kept 1 hour, failed ones 7 days"
+      "description": "Queued organization mail, 5 attempts; Redis keeps done jobs 1 h, failed 7 days; Postgres outbox (body, recipient) pruned 7 days after dispatch"
     },
     "jobs.send-system-mail": {
       "stability": "stable",
