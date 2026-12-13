@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -258,6 +259,19 @@ test.describe("impersonation v2: MULTI_ORG=true", () => {
     await page.context().clearCookies();
 
     const names = await withDb(async (db) => {
+      const miaId = await db.query<{ id: string }>(
+        `select id from users where email = $1`,
+        [MIA.email],
+      );
+      const secondOrganizationId = randomUUID();
+      await db.query(
+        `insert into organizations (id, name, slug, created_at) values ($1, 'Mia Second Org', 'mia-second-org', now())`,
+        [secondOrganizationId],
+      );
+      await db.query(
+        `insert into members (id, organization_id, user_id, role, created_at) values ($1, $2, $3, 'owner', now())`,
+        [randomUUID(), secondOrganizationId, miaId.rows[0].id],
+      );
       const own = await db.query<{ name: string }>(
         `select o.name from organizations o join members m on m.organization_id = o.id join users u on u.id = m.user_id where u.email = $1`,
         [MIA.email],
@@ -279,7 +293,7 @@ test.describe("impersonation v2: MULTI_ORG=true", () => {
 
     const switcher = page.getByRole("group", { name: LABELS.orgSwitcher });
     await expect(switcher).toBeVisible();
-    await switcher.getByRole("combobox").click();
+    await switcher.getByRole("combobox", { name: LABELS.orgSwitcher }).click();
     const options = page.getByRole("option");
     await expect(options).toHaveCount(names.own.length);
     for (const name of names.own) {
