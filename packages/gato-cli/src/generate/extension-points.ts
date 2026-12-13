@@ -17,6 +17,7 @@ export type CatalogKind =
   | "jobs"
   | "schedules"
   | "mail"
+  | "emails"
   | "devtoolsTabs";
 export type CatalogRow = {
   key: string;
@@ -38,6 +39,7 @@ export const CATALOG_KINDS: readonly CatalogKind[] = [
   "jobs",
   "schedules",
   "mail",
+  "emails",
   "devtoolsTabs",
 ];
 export const APP_EXTENSION_POINTS_FILE =
@@ -59,6 +61,7 @@ const FILE_KEY_TO_KIND = {
   jobs: "jobs",
   schedules: "schedules",
   mail: "mail",
+  emails: "emails",
   devtoolsTabs: "devtoolsTabs",
 } as const satisfies Record<string, Exclude<CatalogKind, "modules">>;
 
@@ -94,6 +97,7 @@ const pointFields = {
   jobs: pointsSchema,
   schedules: pointsSchema,
   mail: pointsSchema,
+  emails: pointsSchema,
   devtoolsTabs: pointsSchema,
 };
 
@@ -176,6 +180,7 @@ function emptyCatalog(): ExtensionPointCatalog {
     jobs: [],
     schedules: [],
     mail: [],
+    emails: [],
     devtoolsTabs: [],
   };
 }
@@ -239,6 +244,7 @@ const UNION_TYPES: readonly [string, CatalogKind][] = [
   ["JobName", "jobs"],
   ["ScheduleId", "schedules"],
   ["MailPoint", "mail"],
+  ["EmailTemplateId", "emails"],
 ];
 
 function renderTsRow(row: CatalogRow): string {
@@ -341,6 +347,11 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
     "mail",
     "Mail",
     "Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory.",
+  ],
+  [
+    "emails",
+    "Email templates",
+    "Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEmail`.",
   ],
   [
     "devtoolsTabs",

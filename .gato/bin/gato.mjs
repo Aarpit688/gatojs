@@ -21484,6 +21484,7 @@ var CATALOG_KINDS = [
   "jobs",
   "schedules",
   "mail",
+  "emails",
   "devtoolsTabs"
 ];
 var APP_EXTENSION_POINTS_FILE = "src/shared/lib/modules/extension-points.json";
@@ -21502,6 +21503,7 @@ var FILE_KEY_TO_KIND = {
   jobs: "jobs",
   schedules: "schedules",
   mail: "mail",
+  emails: "emails",
   devtoolsTabs: "devtoolsTabs"
 };
 var stabilitySchema = external_exports.enum(["stable", "experimental"], {
@@ -21527,6 +21529,7 @@ var pointFields = {
   jobs: pointsSchema,
   schedules: pointsSchema,
   mail: pointsSchema,
+  emails: pointsSchema,
   devtoolsTabs: pointsSchema
 };
 var featureFileSchema = external_exports.strictObject({
@@ -21595,6 +21598,7 @@ function emptyCatalog() {
     jobs: [],
     schedules: [],
     mail: [],
+    emails: [],
     devtoolsTabs: []
   };
 }
@@ -21650,7 +21654,8 @@ var UNION_TYPES = [
   ["PermissionKey", "permissions"],
   ["JobName", "jobs"],
   ["ScheduleId", "schedules"],
-  ["MailPoint", "mail"]
+  ["MailPoint", "mail"],
+  ["EmailTemplateId", "emails"]
 ];
 function renderTsRow(row) {
   const fields = [
@@ -21746,6 +21751,11 @@ var MARKDOWN_SECTIONS = [
     "mail",
     "Mail",
     "Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory."
+  ],
+  [
+    "emails",
+    "Email templates",
+    "Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEmail`."
   ],
   [
     "devtoolsTabs",
