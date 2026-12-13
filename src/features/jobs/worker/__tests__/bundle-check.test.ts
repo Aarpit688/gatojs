@@ -12,8 +12,13 @@ type Edge = string | { path: string; original: string };
 const ENTRY = "src/features/jobs/worker/main.ts";
 const REGISTRY = "src/server-registry.generated.ts";
 const SUBSCRIBERS = "src/features/fixture/subscribers.ts";
-const RULE =
-  "subscribers, audit sinks, command hooks, setup.ts, auth.ts and jobs run in the worker and must not import React or Next (docs/19b)";
+const RULE_PREFIX =
+  "subscribers, audit sinks, command hooks, setup.ts, auth.ts and jobs run in the worker and must not import React or Next";
+const isRule = (line: string | undefined) =>
+  line?.startsWith(RULE_PREFIX) === true &&
+  line.includes("src/app/emails/") &&
+  line.includes("src/features/<module>/emails/") &&
+  line.includes("src/shared/lib/mail/");
 
 const pkg = (original: string, path: string) => ({ original, path });
 
@@ -89,7 +94,7 @@ describe("checkWorkerMetafile on a component reached from a subscriber", () => {
     expect(lines.map((line) => line.trim())).toContain(
       "via src/features/fixture/components/badge.tsx → react",
     );
-    expect(lines.at(-1)).toBe(RULE);
+    expect(isRule(lines.at(-1))).toBe(true);
   });
 });
 
@@ -282,13 +287,14 @@ describe("formatBundleViolations", () => {
       chain: ["src/features/invoices/components/invoice-badge.tsx", "react"],
     };
 
-    expect(formatBundleViolations([violation])).toBe(
-      [
-        "worker bundle: src/features/invoices/subscribers.ts imports React",
-        "  via src/features/invoices/components/invoice-badge.tsx → react",
-        RULE,
-      ].join("\n"),
-    );
+    const lines = formatBundleViolations([violation]).split("\n");
+
+    expect(lines).toHaveLength(3);
+    expect(lines.slice(0, 2)).toEqual([
+      "worker bundle: src/features/invoices/subscribers.ts imports React",
+      "  via src/features/invoices/components/invoice-badge.tsx → react",
+    ]);
+    expect(isRule(lines[2])).toBe(true);
   });
 
   it("lists every violation and ends with the rule once", () => {
@@ -313,8 +319,8 @@ describe("formatBundleViolations", () => {
       "worker bundle: src/features/b/subscribers.ts imports next-intl",
     );
     expect(lines).toContain("  via src/features/b/lib/t.ts → next-intl");
-    expect(lines.filter((line) => line === RULE)).toHaveLength(1);
-    expect(lines.at(-1)).toBe(RULE);
+    expect(lines.filter((line) => isRule(line))).toHaveLength(1);
+    expect(isRule(lines.at(-1))).toBe(true);
   });
 });
 
@@ -400,7 +406,7 @@ describe("checkWorkerMetafile reports exact violations", () => {
     expect(checkWorkerMetafile(metafile(throughFixture([tsx])))).toStrictEqual([
       {
         moduleFile: SUBSCRIBERS,
-        what: "a .tsx file outside src/app/emails/",
+        what: "a .tsx file outside src/app/emails/, src/features/<module>/emails/ or src/shared/lib/mail/",
         chain: [tsx],
       },
     ]);
@@ -412,7 +418,7 @@ describe("checkWorkerMetafile reports exact violations", () => {
     expect(checkWorkerMetafile(metafile(throughFixture([jsx])))).toStrictEqual([
       {
         moduleFile: SUBSCRIBERS,
-        what: "a .jsx file outside src/app/emails/",
+        what: "a .jsx file outside src/app/emails/, src/features/<module>/emails/ or src/shared/lib/mail/",
         chain: [jsx],
       },
     ]);
@@ -424,7 +430,7 @@ describe("checkWorkerMetafile reports exact violations", () => {
     expect(checkWorkerMetafile(metafile(throughFixture([tsx])))).toStrictEqual([
       {
         moduleFile: SUBSCRIBERS,
-        what: "a .tsx file outside src/app/emails/",
+        what: "a .tsx file outside src/app/emails/, src/features/<module>/emails/ or src/shared/lib/mail/",
         chain: [tsx],
       },
     ]);
