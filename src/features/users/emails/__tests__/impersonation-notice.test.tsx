@@ -18,6 +18,12 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/env", () => ({ env: envMock }));
+vi.mock("@/server-registry.generated", () => ({
+  moduleJobs: [],
+  moduleSchedules: [],
+  jobRuntimes: [],
+  gatoConfig: {},
+}));
 
 type Mail = typeof import("@/shared/lib/mail");
 type Testing = typeof import("@/shared/lib/mail/testing");

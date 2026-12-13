@@ -221,6 +221,8 @@ describe("jobs and schedules of the repo", () => {
         "jobs.organization-schedules-tick",
         "jobs.outbox-prune",
         "jobs.purge-organization",
+        "jobs.send-mail",
+        "jobs.send-system-mail",
       ],
       schedules: [
         "jobs.organization-schedules-tick-minutely",
