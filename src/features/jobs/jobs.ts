@@ -1,10 +1,23 @@
 import { z } from "zod";
 import { defineJobs, defineSchedules } from "@/shared/lib/jobs";
+import { sendMailPayloadSchema } from "./contracts/send-mail.schemas";
 import { readJobsEnv } from "./env";
 import { pruneDispatchedOutbox } from "./outbox/prune";
 import { consumerConnection } from "./runtime/connection";
 import { tickOrganizationSchedules } from "./runtime/organization-schedules-job";
 import { purgeOrganizationJobs } from "./runtime/purge-organization";
+import { runSendMail } from "./services/send-mail-job";
+
+const MAIL_JOB_SETTINGS = {
+  payload: sendMailPayloadSchema,
+  attempts: 5,
+  backoff: { type: "exponential", delayMs: 30_000 },
+  retain: {
+    completed: { ageSeconds: 3600 },
+    failed: { ageSeconds: 604_800 },
+  },
+  run: runSendMail,
+} as const;
 
 export const jobs = defineJobs({
   "jobs.outbox-prune": {
@@ -34,6 +47,8 @@ export const jobs = defineJobs({
     globalConcurrency: 1,
     run: () => tickOrganizationSchedules(new Date()),
   },
+  "jobs.send-mail": { scope: "organization", ...MAIL_JOB_SETTINGS },
+  "jobs.send-system-mail": { scope: "system", ...MAIL_JOB_SETTINGS },
 });
 
 export const schedules = defineSchedules({

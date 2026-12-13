@@ -62,7 +62,9 @@
       "provider-failed": "Nie udało się wysłać wiadomości",
       "invalid-recipient": "Nieprawidłowy adres e-mail",
       "invalid-header": "Nieprawidłowy temat lub nazwa nadawcy",
-      "attachments-unsupported": "Załączniki nie są obsługiwane"
+      "attachments-unsupported": "Załączniki nie są obsługiwane",
+      "queue-failed": "Nie udało się zakolejkować wiadomości",
+      "too-large": "Wiadomość jest za duża"
     }
   }
 }

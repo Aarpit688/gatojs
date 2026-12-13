@@ -108,6 +108,8 @@ export const extensionPoints = {
     { key: "jobs.organization-schedules-tick", module: "jobs", stability: "stable", description: "Every minute, enqueues the organization schedules that are due; runs one at a time" },
     { key: "jobs.outbox-prune", module: "jobs", stability: "stable", description: "Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept" },
     { key: "jobs.purge-organization", module: "jobs", stability: "stable", description: "Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish" },
+    { key: "jobs.send-mail", module: "jobs", stability: "stable", description: "Delivers an organization's mail queued by sendEmail; 5 attempts with exponential backoff, completed jobs kept 1 hour, failed ones 7 days" },
+    { key: "jobs.send-system-mail", module: "jobs", stability: "stable", description: "Delivers app-wide mail queued by sendEmail without an organization; same retries and retention as jobs.send-mail" },
     { key: "uploads.orphans", module: "uploads", stability: "stable", description: "Deletes an organization's orphaned files older than the grace period, up to a per-run limit" },
     { key: "uploads.orphans-dispatch", module: "uploads", stability: "stable", description: "Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files" },
   ],
@@ -132,6 +134,6 @@ export type ComponentHandle = "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.sessions-revoked" | "users.unbanned";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-role" | "users.start-impersonation" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
-export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "uploads.orphans" | "uploads.orphans-dispatch";
+export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
 export type MailPoint = "mail.send";
