@@ -155,3 +155,16 @@ export interface OverrideEntryData {
   source: string | null;
   outcome: "applied" | "core" | "fallback";
 }
+
+export interface MailEntryData {
+  templateId: string | null;
+  to: string;
+  subject: string;
+  locale: string;
+  delivery: "direct" | "queued" | "console";
+  organizationId: string | null;
+  sensitive: boolean;
+  html: string | null;
+  attachments: { filename: string; contentType: string }[];
+  error: string | null;
+}

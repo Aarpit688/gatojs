@@ -1,5 +1,13 @@
 {
   "errors": {
     "guard-state-failed": "Could not read the guard state"
+  },
+  "mail": {
+    "title": "Mail",
+    "empty": "No mail sent in this request",
+    "content-hidden": "Content hidden: the message carries a secret link",
+    "no-template": "No template",
+    "attachments": "Attachments",
+    "preview": "Message preview"
   }
 }

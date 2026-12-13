@@ -1,5 +1,13 @@
 {
   "errors": {
     "guard-state-failed": "Nie udało się odczytać stanu zabezpieczeń"
+  },
+  "mail": {
+    "title": "Poczta",
+    "empty": "Brak wiadomości w tym żądaniu",
+    "content-hidden": "Treść ukryta: wiadomość zawiera tajny link",
+    "no-template": "Brak szablonu",
+    "attachments": "Załączniki",
+    "preview": "Podgląd wiadomości"
   }
 }

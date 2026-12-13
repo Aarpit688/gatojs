@@ -28,6 +28,13 @@ describe("devtools extension points file", () => {
       stability: "experimental",
       description:
         "Development-only console showing commands, events, queries and requests of the running app",
+      devtoolsTabs: {
+        "devtools.mail": {
+          stability: "experimental",
+          description:
+            "Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden",
+        },
+      },
     });
   });
 });
