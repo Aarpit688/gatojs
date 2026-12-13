@@ -8,7 +8,6 @@ import {
   clearMailbox,
   extractLink,
   getLastMail,
-  LABELS,
   setNewPassword,
   signInThroughApi,
   signUp,
@@ -30,6 +29,14 @@ const MIA = {
 };
 
 const REASON = "TICKET-42";
+
+const EN = {
+  inviteUser: "Invite user",
+  inviteSubmit: "Send invitation",
+  invited:
+    "Invitation sent. The user received an email with a link to set a password.",
+  orgSwitcher: "Organization",
+};
 
 test.describe.configure({ mode: "serial" });
 
@@ -56,6 +63,18 @@ async function setAdminRole(role: "admin" | "superadmin"): Promise<void> {
   );
 }
 
+async function deleteUserAndOwnedOrganizations(email: string): Promise<void> {
+  await withDb(async (db) => {
+    await db.query(
+      `delete from organizations where id in (
+         select m.organization_id from members m join users u on u.id = m.user_id
+         where u.email = $1 and m.role = 'owner')`,
+      [email],
+    );
+    await db.query(`delete from users where email = $1`, [email]);
+  });
+}
+
 async function superadminOpens(page: Page, baseURL: string, url: string) {
   await signInThroughApi(page, baseURL, E2E_ADMIN.email, E2E_ADMIN.password);
   await page.goto(url);
@@ -63,16 +82,16 @@ async function superadminOpens(page: Page, baseURL: string, url: string) {
 
 async function startImpersonation(page: Page, email: string) {
   const row = page.getByRole("row").filter({ hasText: email });
-  await row.getByRole("button", { name: "Zaloguj jako" }).click();
+  await row.getByRole("button", { name: "Sign in as" }).click();
   const dialog = page.getByRole("dialog");
-  const submit = dialog.getByRole("button", { name: "Zaloguj", exact: true });
+  const submit = dialog.getByRole("button", { name: "Sign in", exact: true });
   await expect(submit).toBeDisabled();
-  await dialog.getByLabel("Powód (np. numer zgłoszenia)").fill(REASON);
+  await dialog.getByLabel("Reason (for example a ticket number)").fill(REASON);
   await expect(submit).toBeEnabled();
   await submit.click();
   const confirm = page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Potwierdź" });
+    .getByRole("button", { name: "Confirm" });
   if (await confirm.isVisible({ timeout: 1_000 }).catch(() => false)) {
     await confirm.click();
   }
@@ -93,6 +112,7 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
   test.afterAll(async () => {
     if (isProject("core-auth")) {
       await setAdminRole("admin");
+      await deleteUserAndOwnedOrganizations(IVY.email);
     }
   });
 
@@ -101,13 +121,13 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     baseURL,
   }) => {
     await clearMailbox();
-    await superadminOpens(page, baseURL!, "/users");
-    await page.getByRole("button", { name: LABELS.inviteUser }).click();
+    await superadminOpens(page, baseURL!, "/en/users");
+    await page.getByRole("button", { name: EN.inviteUser }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Imię i nazwisko").fill(IVY.name);
+    await dialog.getByLabel("Name", { exact: true }).fill(IVY.name);
     await dialog.getByLabel("Email").fill(IVY.email);
-    await dialog.getByRole("button", { name: LABELS.inviteSubmit }).click();
-    await expect(page.getByText(LABELS.invited)).toBeVisible();
+    await dialog.getByRole("button", { name: EN.inviteSubmit }).click();
+    await expect(page.getByText(EN.invited)).toBeVisible();
 
     const mail = await getLastMail(IVY.email);
     const link = extractLink(mail, "/api/auth/reset-password/");
@@ -121,14 +141,14 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     page,
     baseURL,
   }) => {
-    await superadminOpens(page, baseURL!, "/users");
+    await superadminOpens(page, baseURL!, "/en/users");
     await startImpersonation(page, IVY.email);
 
-    const banner = page.getByRole("status").filter({ hasText: "Powód" });
-    await expect(banner).toContainText(`Zalogowano jako ${IVY.name}`);
-    await expect(banner).toContainText(`Powód: ${REASON}`);
+    const banner = page.getByRole("status").filter({ hasText: "Reason" });
+    await expect(banner).toContainText(`Signed in as ${IVY.name}`);
+    await expect(banner).toContainText(`Reason: ${REASON}`);
     const text = (await banner.textContent()) ?? "";
-    const minutes = Number(/Pozostało (\d+) min/.exec(text)?.[1]);
+    const minutes = Number(/(\d+) min left/.exec(text)?.[1]);
     expect(minutes).toBeGreaterThan(0);
     expect(minutes).toBeLessThanOrEqual(30);
   });
@@ -144,7 +164,7 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     page,
     baseURL,
   }) => {
-    await superadminOpens(page, baseURL!, "/users");
+    await superadminOpens(page, baseURL!, "/en/users");
     await startImpersonation(page, IVY.email);
     await expect(page.getByRole("status")).toContainText(REASON);
 
@@ -167,25 +187,23 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     page,
     baseURL,
   }) => {
-    await superadminOpens(page, baseURL!, "/users");
+    await superadminOpens(page, baseURL!, "/en/users");
     await startImpersonation(page, IVY.email);
-    await page.getByRole("button", { name: "Wróć do własnego konta" }).click();
+    await page.getByRole("button", { name: "Back to my account" }).click();
     await expect(page.getByRole("status")).toHaveCount(0);
-    await page.goto("/users");
+    await page.goto("/en/users");
     await expect(
       page.getByRole("row").filter({ hasText: IVY.email }),
     ).toBeVisible();
 
     test.skip(!auditLogsInstalled, "the audit-logs module is not installed");
-    await page.goto("/audit-log");
+    await page.goto("/en/audit-log");
     const rows = page.getByRole("table").getByRole("row");
-    const started = rows
-      .filter({ hasText: "Rozpoczęto podszywanie się" })
-      .first();
+    const started = rows.filter({ hasText: "Impersonation started" }).first();
     await started.click();
     await expect(page.locator("pre").filter({ hasText: REASON })).toBeVisible();
     await expect(
-      rows.filter({ hasText: "Zakończono podszywanie się" }).first(),
+      rows.filter({ hasText: "Impersonation ended" }).first(),
     ).toBeVisible();
   });
 
@@ -193,7 +211,7 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     page,
     baseURL,
   }) => {
-    await superadminOpens(page, baseURL!, "/users");
+    await superadminOpens(page, baseURL!, "/en/users");
     const userId = await withDb(async (db) => {
       const result = await db.query<{ id: string }>(
         `select id from users where email = $1`,
@@ -219,7 +237,7 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     page,
     baseURL,
   }) => {
-    await superadminOpens(page, baseURL!, "/users");
+    await superadminOpens(page, baseURL!, "/en/users");
     await startImpersonation(page, IVY.email);
     await expect(page.getByRole("status")).toContainText(REASON);
 
@@ -228,7 +246,7 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
         `update sessions set expires_at = now() - interval '1 minute' where impersonated_by is not null`,
       ),
     );
-    await page.goto("/dashboard");
+    await page.goto("/en/dashboard");
     await expect(page).toHaveURL(/\/sign-in/);
   });
 });
@@ -248,6 +266,7 @@ test.describe("impersonation v2: MULTI_ORG=true", () => {
   test.afterAll(async () => {
     if (isProject("multi-org")) {
       await setAdminRole("admin");
+      await deleteUserAndOwnedOrganizations(MIA.email);
     }
   });
 
@@ -286,14 +305,14 @@ test.describe("impersonation v2: MULTI_ORG=true", () => {
       };
     });
 
-    await superadminOpens(page, baseURL!, "/users");
+    await superadminOpens(page, baseURL!, "/en/users");
     await startImpersonation(page, MIA.email);
     await expect(page.getByRole("status")).toContainText(REASON);
-    await page.goto("/dashboard");
+    await page.goto("/en/dashboard");
 
-    const switcher = page.getByRole("group", { name: LABELS.orgSwitcher });
+    const switcher = page.getByRole("group", { name: EN.orgSwitcher });
     await expect(switcher).toBeVisible();
-    await switcher.getByRole("combobox", { name: LABELS.orgSwitcher }).click();
+    await switcher.getByRole("combobox", { name: EN.orgSwitcher }).click();
     const options = page.getByRole("option");
     await expect(options).toHaveCount(names.own.length);
     for (const name of names.own) {
