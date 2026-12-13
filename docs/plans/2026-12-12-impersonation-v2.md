@@ -352,7 +352,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run verify --prefix pa
 
 **Branch:** `docs/impersonation-v2` (final pull request is `feat/impersonation-v2` into `main`) · Depends on: T3, T4, T5, T6 · Status: todo.
 
-Versions (the one bump, in the final pull request): `gato/modules/core.json` minor (0.63.3 -> 0.64.0: new env variables, behavior changes, new columns, `defineCommand` option); `gato/modules/audit-logs.json` minor (0.7.0 -> 0.8.0: new column, actions, view) and add `"requiresCore": ">=0.64.0"`; `gato/modules/api-keys.json` patch (0.8.0 -> 0.8.1) with `requiresCore` raised to `>=0.64.0`; `packages/env/package.json` minor (0.3.0 -> 0.4.0); `jobs` unchanged (finding 10); GatoJS package version by release automation. Check `npm run gato -- doctor --files` and `npm run verify --prefix packages/gato-cli`.
+Versions (the one bump, in the final pull request): `gato/modules/core.json` minor (0.63.3 -> 0.65.0 (0.64.0 went to the mail API): new env variables, behavior changes, new columns, `defineCommand` option); `gato/modules/audit-logs.json` minor (0.7.0 -> 0.8.0: new column, actions, view) and add `"requiresCore": ">=0.65.0"`; `gato/modules/api-keys.json` patch (0.8.0 -> 0.8.1) with `requiresCore` raised to `>=0.64.0`; `packages/env/package.json` minor (0.3.0 -> 0.4.0); `jobs` unchanged (finding 10); GatoJS package version by release automation. Check `npm run gato -- doctor --files` and `npm run verify --prefix packages/gato-cli`.
 
 Seams:
 
