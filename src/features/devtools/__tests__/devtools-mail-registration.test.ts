@@ -56,7 +56,7 @@ describe("devtools module Mail tab definition", () => {
   it("keeps the tab component a client component", () => {
     expect(
       readRepoFile("src/features/devtools/components/mail-tab.tsx"),
-    ).toMatch(/^\s*["']use client["']/);
+    ).toMatch(/^(?:\/\/[^\n]*\n)*\s*["']use client["']/);
   });
 });
 
