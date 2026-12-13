@@ -1,6 +1,6 @@
 # Impersonation v2: spec
 
-Date: 2026-12-12, against `main` at `92773173` · Status: accepted; D1–D8 and all open questions decided by the owner on 2026-12-12
+Date: 2026-12-12, against `main` at `92773173` · Status: implemented (core 0.64.0, audit-logs 0.8.0, api-keys 0.8.1, @gatojs/env 0.4.0; ADR-92); D1–D8 and all open questions decided by the owner on 2026-12-12; `IMPERSONATION_NOTIFY` defaults to false (owner, 2026-12-13, overrides D5)
 
 Drafted by an agent. Predecessors: [ADR-19](../adrs/19-superadmin-is-a-service-role-and-its-accounts-are-untouchable-for-admin.md) (superadmin), [ADR-20](../adrs/20-impersonation-depends-on-the-role-and-admin-impersonation.md) (who may impersonate whom), [ADR-82](../adrs/82-account-suspension-uses-the-native-better-auth-ban-and-admin-account-actions-are-audited-commands.md) (audited admin commands, closed direct endpoints, translated messages).
 
@@ -187,7 +187,7 @@ Security logic (auth, roles, guards) can't have surviving mutants without a just
 ## Migration notes
 
 - Two nullable columns, no backfill: `Session.impersonationReason` and `AuditLog.impersonatedBy` (the latter indexed). One migration `impersonation-v2`. Old audit rows have `null`.
-- Behaviour changes for existing projects (upgrade notes, minor-version entry): direct calls to `/admin/impersonate-user` are refused (use `users.start-impersonation`); the default impersonation session length drops from 3600 to 1800 seconds (set `IMPERSONATION_SESSION_SECONDS=3600` to keep it); a reason is required; the impersonated user gets an email (set `IMPERSONATION_NOTIFY=true` to turn it on); the listed self-service endpoints and flagged commands are refused during impersonation.
+- Behaviour changes for existing projects (upgrade notes, minor-version entry): direct calls to `/admin/impersonate-user` are refused (use `users.start-impersonation`); the default impersonation session length drops from 3600 to 1800 seconds (set `IMPERSONATION_SESSION_SECONDS=3600` to keep it); a reason is required; the impersonated user gets an email (set `IMPERSONATION_NOTIFY=true` to turn it on; default false by owner decision of 2026-12-13); the listed self-service endpoints and flagged commands are refused during impersonation.
 - Projects with their own `defineCommand` commands that must not run while impersonating set `blockedWhenImpersonating: true`; the default is unchanged for them. Projects that add `twoFactor` or `passkey` plugins are covered by the prefix rule.
 - `.env.example` and the env docs list the two new optional variables; `packages/env` parses them; both are optional, so no existing `.env` breaks.
 - The removed `logImpersonationStartCommand` / `logImpersonationStopCommand` exports: a project importing them (unlikely, they were internal to `users`) must switch to the events.

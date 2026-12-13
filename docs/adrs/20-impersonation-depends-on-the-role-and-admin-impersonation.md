@@ -29,6 +29,7 @@ The rule runs in two places on the server: the `admin` role gets the `impersonat
 ## Consequences
 
 - During impersonation a bar at the top has a "Back to your own account" button.
+- Amended by [ADR-92](92-impersonation-needs-a-reason-is-audited-on-the-server-and-blocks-credential-and-access-changes.md): the server now records the start and the end (with a reason), and the browser log commands are removed. The next line describes the earlier behavior.
 - The start and end of impersonation are recorded by `logger` through `logImpersonationStartCommand` and `logImpersonationStopCommand`, called by the browser. In production the records are visible only with an OTLP export set ([ADR-15](15-logging-goes-through-opentelemetry-instead-of-pino.md)).
 
 ## Enforcement
