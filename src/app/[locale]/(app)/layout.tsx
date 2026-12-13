@@ -16,7 +16,6 @@ import { ServiceModeBanner } from "@/shared/components/service-mode/service-mode
 import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
 import { Slot } from "@/shared/components/slot";
 import { ImpersonationBanner } from "@/features/users/components/impersonation-banner";
-import { logImpersonationStopCommand } from "@/features/users/services/commands/impersonation-commands";
 import { OrgSwitcher } from "@/features/organizations/components/org-switcher";
 import { getSwitchableOrganizationsQuery } from "@/features/organizations/services/queries/switchable-organizations-query";
 
@@ -67,7 +66,6 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
           <ImpersonationBanner
             active={impersonatedBy !== null}
             userName={user.name || user.email}
-            onStopLogged={logImpersonationStopCommand}
           />
           <div className="flex min-h-screen">
             <AppSidebar

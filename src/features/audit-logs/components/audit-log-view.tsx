@@ -292,9 +292,19 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
         meta: { label: t("col-user") },
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="text-sm">
-            {row.original.actor?.name ?? t("source-system")}
-          </span>
+          <div>
+            <span className="text-sm">
+              {row.original.actor?.name ?? t("source-system")}
+            </span>
+            {row.original.impersonatedBy && (
+              <div className="text-xs text-muted-foreground">
+                {t("impersonated-by", {
+                  target: row.original.actor?.name ?? t("source-system"),
+                  actor: row.original.impersonatedBy.name,
+                })}
+              </div>
+            )}
+          </div>
         ),
       },
     ],

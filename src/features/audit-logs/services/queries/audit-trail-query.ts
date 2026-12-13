@@ -5,7 +5,11 @@ import { getOrgContext } from "@/shared/lib/auth/org-context";
 import { canAccessModule, moduleByKey } from "@/shared/lib/auth/permissions";
 import { prisma } from "@/shared/lib/prisma";
 import type { AuditLogRow } from "../../contracts/audit-log.types";
-import { AUDIT_LOG_ACTOR_SELECT, toAuditLogRow } from "../audit-log-mapper";
+import {
+  AUDIT_LOG_ACTOR_SELECT,
+  loadImpersonators,
+  toAuditLogRow,
+} from "../audit-log-mapper";
 
 const MODULE_KEY = "audit-logs";
 const TRAIL_LIMIT = 50;
@@ -34,5 +38,6 @@ export async function getEntityAuditTrailQuery(
     include: { user: { select: AUDIT_LOG_ACTOR_SELECT } },
   });
 
-  return rows.map(toAuditLogRow);
+  const impersonators = await loadImpersonators(rows);
+  return rows.map((row) => toAuditLogRow(row, impersonators, context.userId));
 }

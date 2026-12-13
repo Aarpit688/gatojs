@@ -85,6 +85,7 @@ function makeRow(overrides: Partial<AuditLogRow> = {}): AuditLogRow {
     newData: null,
     channel: "WEB",
     serviceMode: false,
+    impersonatedBy: null,
     ...overrides,
   };
 }

@@ -7,18 +7,15 @@ import { UserCog } from "lucide-react";
 import { useRouter } from "@/i18n/routing";
 import { authClient } from "@/shared/lib/auth/client";
 import { Button } from "@/components/ui/button";
-import type { OperationResult } from "@/shared/types/common";
 
 interface ImpersonationBannerProps {
   active: boolean;
   userName: string;
-  onStopLogged: () => Promise<OperationResult>;
 }
 
 export function ImpersonationBanner({
   active,
   userName,
-  onStopLogged,
 }: ImpersonationBannerProps) {
   const t = useTranslations("users");
   const router = useRouter();
@@ -31,12 +28,6 @@ export function ImpersonationBanner({
   async function handleStop() {
     setPending(true);
     try {
-      // WHY: the stop is recorded first because ending impersonation clears the session's impersonatedBy marker.
-      const auditResult = await onStopLogged();
-      if (!auditResult.success) {
-        // eslint-disable-next-line no-console -- client components have no server logger
-        console.error("Impersonation-stop logging failed:", auditResult.error);
-      }
       const { error } = await authClient.admin.stopImpersonating();
       if (error) {
         toast.error(t("banner-stop-error"));

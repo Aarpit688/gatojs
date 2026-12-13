@@ -9,7 +9,6 @@ import { usersMessages } from "./messages";
 
 const {
   mockImpersonateUser,
-  mockLogStart,
   mockStart,
   mockOverridableProps,
   mockPush,
@@ -20,7 +19,6 @@ const {
   const refresh = vi.fn();
   return {
     mockImpersonateUser: vi.fn(),
-    mockLogStart: vi.fn(),
     mockStart: vi.fn(),
     mockOverridableProps: vi.fn(),
     mockPush: push,
@@ -50,9 +48,6 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: { admin: { impersonateUser: mockImpersonateUser } },
-}));
-vi.mock("../../services/commands/impersonation-commands", () => ({
-  logImpersonationStartCommand: mockLogStart,
 }));
 vi.mock("../../services/commands/start-impersonation-command", () => ({
   startImpersonationCommand: mockStart,
@@ -164,7 +159,6 @@ const TARGETS = [
 describe("UsersManager", () => {
   beforeEach(() => {
     mockImpersonateUser.mockResolvedValue({ error: null });
-    mockLogStart.mockResolvedValue({ success: true });
   });
 
   function pageHeaderOf(container: HTMLElement): HTMLElement {
@@ -240,7 +234,6 @@ describe("UsersManager", () => {
     ).toBeInTheDocument();
     expect(mockStart).not.toHaveBeenCalled();
     expect(mockImpersonateUser).not.toHaveBeenCalled();
-    expect(mockLogStart).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -262,7 +255,6 @@ describe("UsersManager", () => {
       reason: "TICKET-42",
     });
     expect(mockImpersonateUser).not.toHaveBeenCalled();
-    expect(mockLogStart).not.toHaveBeenCalled();
   });
 
   it("błąd komendy startu → bez nawigacji", async () => {
@@ -292,7 +284,6 @@ describe("UsersManager", () => {
 describe("UsersManager: kto widzi „Zaloguj jako”", () => {
   beforeEach(() => {
     mockImpersonateUser.mockResolvedValue({ error: null });
-    mockLogStart.mockResolvedValue({ success: true });
   });
 
   it.each([

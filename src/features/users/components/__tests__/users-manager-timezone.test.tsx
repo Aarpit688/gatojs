@@ -33,9 +33,6 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("../../services/commands/start-impersonation-command", () => ({
   startImpersonationCommand: vi.fn(),
 }));
-vi.mock("../../services/commands/impersonation-commands", () => ({
-  logImpersonationStartCommand: vi.fn(),
-}));
 vi.mock("../../services/commands/invite-user-command", () => ({
   inviteUserCommand: vi.fn(),
 }));

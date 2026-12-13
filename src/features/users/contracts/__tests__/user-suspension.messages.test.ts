@@ -28,11 +28,6 @@ const table: [string, string, string][] = [
     "A user with this address already exists",
   ],
   [
-    "impersonation-log-failed",
-    "Nie udało się zapisać zdarzenia impersonacji",
-    "Could not record the impersonation event",
-  ],
-  [
     "ban-failed",
     "Nie udało się zawiesić konta",
     "Could not suspend the account",
@@ -134,12 +129,11 @@ const REMOVED_FLAT_KEYS = [
 ];
 
 describe("USERS_ERROR_CODES", () => {
-  it("has exactly the twenty-one users codes of the message table", () => {
+  it("has exactly the twenty users codes of the message table", () => {
     expect([...USERS_ERROR_CODES].sort()).toEqual([
       "users.already-suspended",
       "users.ban-failed",
       "users.impersonating",
-      "users.impersonation-log-failed",
       "users.impersonation-no-organization",
       "users.impersonation-start-failed",
       "users.invite-email-exists",
@@ -173,11 +167,11 @@ describe("users i18n files", () => {
     },
   );
 
-  it("has the same error names in both locale files, exactly the twenty-one", () => {
+  it("has the same error names in both locale files, exactly the twenty", () => {
     const names = (locale: Record<string, unknown>) =>
       Object.keys(locale.errors as Record<string, string>).sort();
     expect(names(pl)).toEqual(names(en));
-    expect(names(pl)).toHaveLength(21);
+    expect(names(pl)).toHaveLength(20);
   });
 
   it.each(REMOVED_FLAT_KEYS)("no longer has the flat key %s", (key) => {

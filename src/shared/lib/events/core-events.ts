@@ -62,6 +62,18 @@ export const coreEvents = defineEvents({
   "users.removed": z.object({
     userId: z.string(),
   }),
+  "users.impersonation-started": z.object({
+    targetUserId: z.string(),
+    reason: z.string(),
+    sessionId: z.string(),
+    expiresAt: z.string(),
+  }),
+  "users.impersonation-stopped": z.object({
+    targetUserId: z.string(),
+    sessionId: z.string(),
+    durationSeconds: z.number().int().nonnegative(),
+    endedBy: z.literal("actor"),
+  }),
   "auth.signed-up": z.object({
     userId: z.string(),
     email: z.string(),

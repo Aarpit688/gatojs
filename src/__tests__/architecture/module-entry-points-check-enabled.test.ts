@@ -13,9 +13,6 @@ import {
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
-const IMPERSONATION_LOG_REASON =
-  "logs with logger.info an impersonation performed by the better-auth admin plugin under /api/auth/*; disabling the users module does not disable those endpoints (only global admins can call them), so dropping the log when users is disabled would hide an impersonation";
-
 const ALLOWED: ReadonlyMap<string, string> = new Map([
   [
     "src/app/api/healthcheck/route.ts#GET",
@@ -28,14 +25,6 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
   [
     "src/app/api/auth/[...all]/route.ts#POST",
     "better-auth handler of the core auth module, which cannot be disabled",
-  ],
-  [
-    "src/features/users/services/commands/impersonation-commands.ts#logImpersonationStartCommand",
-    IMPERSONATION_LOG_REASON,
-  ],
-  [
-    "src/features/users/services/commands/impersonation-commands.ts#logImpersonationStopCommand",
-    IMPERSONATION_LOG_REASON,
   ],
 ]);
 

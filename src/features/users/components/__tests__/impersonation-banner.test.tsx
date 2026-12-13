@@ -22,16 +22,10 @@ vi.mock("sonner", () => ({ toast: { error: mockToastError } }));
 
 import { ImpersonationBanner } from "../impersonation-banner";
 
-const onStopLogged = vi.fn();
-
 function renderBanner(active: boolean) {
   return render(
     <TestIntlProvider locale="pl" messages={usersMessages}>
-      <ImpersonationBanner
-        active={active}
-        userName="Jan Kowalski"
-        onStopLogged={onStopLogged}
-      />
+      <ImpersonationBanner active={active} userName="Jan Kowalski" />
     </TestIntlProvider>,
   );
 }
@@ -40,7 +34,6 @@ const STOP_BUTTON = { name: "Wróć do własnego konta" };
 
 describe("ImpersonationBanner", () => {
   beforeEach(() => {
-    onStopLogged.mockResolvedValue({ success: true });
     mockStopImpersonating.mockResolvedValue({ error: null });
   });
 
@@ -62,28 +55,9 @@ describe("ImpersonationBanner", () => {
 
     await user.click(screen.getByRole("button", STOP_BUTTON));
 
-    expect(onStopLogged).toHaveBeenCalled();
     expect(mockStopImpersonating).toHaveBeenCalled();
     expect(mockPush).toHaveBeenCalledWith("/users");
     expect(mockRefresh).toHaveBeenCalled();
-  });
-
-  it("zapis zdarzenia poprzedza zakończenie impersonacji", async () => {
-    const order: string[] = [];
-    onStopLogged.mockImplementation(async () => {
-      order.push("log");
-      return { success: true };
-    });
-    mockStopImpersonating.mockImplementation(async () => {
-      order.push("stop");
-      return { error: null };
-    });
-    const user = userEvent.setup();
-    renderBanner(true);
-
-    await user.click(screen.getByRole("button", STOP_BUTTON));
-
-    expect(order).toEqual(["log", "stop"]);
   });
 
   it("błąd zakończenia → toast i brak nawigacji", async () => {
@@ -97,21 +71,6 @@ describe("ImpersonationBanner", () => {
       "Nie udało się zakończyć impersonacji",
     );
     expect(mockPush).not.toHaveBeenCalled();
-  });
-
-  it("błąd zapisu zdarzenia nie blokuje zakończenia impersonacji", async () => {
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => {});
-    onStopLogged.mockResolvedValue({ success: false, error: "db down" });
-    const user = userEvent.setup();
-    renderBanner(true);
-
-    await user.click(screen.getByRole("button", STOP_BUTTON));
-
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/users"));
-    expect(mockStopImpersonating).toHaveBeenCalled();
-    consoleError.mockRestore();
   });
 
   it("nieoczekiwany wyjątek → toast i odblokowany przycisk", async () => {
@@ -132,5 +91,15 @@ describe("ImpersonationBanner", () => {
     );
     expect(button).not.toBeDisabled();
     consoleError.mockRestore();
+  });
+
+  it("kończy impersonację samym authClient.admin.stopImpersonating, bez żadnej komendy serwerowej", async () => {
+    const user = userEvent.setup();
+    renderBanner(true);
+
+    await user.click(screen.getByRole("button", STOP_BUTTON));
+
+    expect(mockStopImpersonating).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith("/users");
   });
 });
