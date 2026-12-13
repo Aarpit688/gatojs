@@ -48,7 +48,7 @@ function renderIn(timezone: string) {
         organizationName="Acme"
       >
         <TimezoneProvider timezone={timezone}>
-          <ApiKeysManager keys={[key()]} />
+          <ApiKeysManager keys={[key()]} impersonating={false} />
         </TimezoneProvider>
       </ServiceModeProvider>
     </TestIntlProvider>,

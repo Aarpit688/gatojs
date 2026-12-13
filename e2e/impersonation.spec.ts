@@ -36,6 +36,12 @@ const EN = {
   invited:
     "Invitation sent. The user received an email with a link to set a password.",
   orgSwitcher: "Organization",
+  changePassword: "Change password",
+  blockedHint: "Not available while you act as another user",
+  timezoneSave: "Save",
+  timezoneSaved: "Timezone saved",
+  timezoneAudit: "Organization timezone changed",
+  attribution: "as Ivy Impersonated, by Admin",
 };
 
 test.describe.configure({ mode: "serial" });
@@ -169,6 +175,12 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     await startImpersonation(page, IVY.email);
     await expect(page.getByRole("status")).toContainText(REASON);
 
+    await page.goto("/en/account");
+    await expect(
+      page.getByRole("button", { name: EN.changePassword }),
+    ).toBeDisabled();
+    await expect(page.getByText(EN.blockedHint)).toBeVisible();
+
     const result = await page.evaluate(async () => {
       const response = await fetch("/api/auth/change-password", {
         method: "POST",
@@ -188,8 +200,20 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     page,
     baseURL,
   }) => {
+    await withDb((db) =>
+      db.query(
+        `update members set role = 'admin' where user_id = (select id from users where email = $1)`,
+        [IVY.email],
+      ),
+    );
     await superadminOpens(page, baseURL!, "/en/users");
     await startImpersonation(page, IVY.email);
+    await expect(page.getByRole("status")).toContainText(REASON);
+    await page.goto("/en/organization");
+    await page.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: /Asia\/Tokyo$/ }).click();
+    await page.getByRole("button", { name: EN.timezoneSave }).click();
+    await expect(page.getByText(EN.timezoneSaved)).toBeVisible();
     await page.getByRole("button", { name: "Back to my account" }).click();
     await expect(page.getByRole("status")).toHaveCount(0);
     await page.goto("/en/users");
@@ -203,9 +227,17 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     const started = rows.filter({ hasText: "Impersonation started" }).first();
     await started.click();
     await expect(page.locator("pre").filter({ hasText: REASON })).toBeVisible();
+    const ended = rows.filter({ hasText: "Impersonation ended" }).first();
+    await expect(ended).toBeVisible();
+    await ended.click();
     await expect(
-      rows.filter({ hasText: "Impersonation ended" }).first(),
+      page.locator("pre").filter({ hasText: /"durationSeconds":\s*\d+/ }),
     ).toBeVisible();
+    await expect(
+      rows
+        .filter({ hasText: EN.timezoneAudit })
+        .filter({ hasText: EN.attribution }),
+    ).toHaveCount(1);
   });
 
   test("5: the direct impersonate endpoint answers 403 with the panel-only message", async ({

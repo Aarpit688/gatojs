@@ -142,6 +142,7 @@ function renderManager(
         currentUserId="admin-1"
         currentUserRole={viewer.currentUserRole}
         adminImpersonation={false}
+        impersonating={false}
         organizationId="org-1"
         currentOrgRole={viewer.currentOrgRole}
         multiOrg={false}

@@ -10,9 +10,14 @@ interface ApiKeysPageProps {
 export default async function ApiKeysPage({ params }: ApiKeysPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
-  await requireModuleAccess("api-keys");
+  const context = await requireModuleAccess("api-keys");
 
   const keys = await listApiKeysQuery();
 
-  return <ApiKeysManager keys={keys} />;
+  return (
+    <ApiKeysManager
+      keys={keys}
+      impersonating={context.impersonatedBy !== null}
+    />
+  );
 }

@@ -110,6 +110,7 @@ export function UserAccountActions({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t("action-menu")}
+          disabled={viewer.impersonating === true}
           className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
         >
           <MoreHorizontal className="h-4 w-4" />

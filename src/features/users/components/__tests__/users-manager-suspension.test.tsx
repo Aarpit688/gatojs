@@ -108,6 +108,7 @@ function renderManager(
         currentUserId="me"
         currentUserRole="superadmin"
         adminImpersonation={false}
+        impersonating={false}
         organizationId="org-1"
         currentOrgRole={null}
         multiOrg={false}

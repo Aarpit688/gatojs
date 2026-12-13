@@ -21,7 +21,7 @@ export default async function AccountPage({ params }: AccountPageProps) {
     <div className="space-y-6">
       <PageHeader title={t("title")} description={t("description")} />
       <AccountDetails name={user.name} email={user.email} />
-      <ChangePasswordForm />
+      <ChangePasswordForm impersonating={context.impersonatedBy !== null} />
       <Slot
         id="account.sections"
         context={{ userId: user.id }}

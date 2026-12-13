@@ -62,6 +62,7 @@ function renderIn(timezone: string) {
           currentUserId="admin-1"
           currentUserRole="superadmin"
           adminImpersonation={false}
+          impersonating={false}
           organizationId="org-1"
           currentOrgRole="member"
           multiOrg={false}

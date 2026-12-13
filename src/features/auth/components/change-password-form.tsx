@@ -14,7 +14,12 @@ import {
   type ChangePasswordValues,
 } from "../contracts/auth.schemas";
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({
+  impersonating = false,
+}: {
+  impersonating?: boolean;
+}) {
+  const tu = useTranslations("users");
   const t = useTranslations("auth");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
@@ -59,6 +64,7 @@ export function ChangePasswordForm() {
               id="currentPassword"
               showPasswordLabel={t("show-password")}
               hidePasswordLabel={t("hide-password")}
+              disabled={impersonating}
               aria-invalid={!!errors.currentPassword}
               {...register("currentPassword")}
             />
@@ -73,6 +79,7 @@ export function ChangePasswordForm() {
             <PasswordInput
               id="newPassword"
               placeholder={t("new-password-placeholder")}
+              disabled={impersonating}
               showPasswordLabel={t("show-password")}
               hidePasswordLabel={t("hide-password")}
               {...register("newPassword")}
@@ -89,6 +96,7 @@ export function ChangePasswordForm() {
             </Label>
             <PasswordInput
               id="confirmNewPassword"
+              disabled={impersonating}
               showPasswordLabel={t("show-password")}
               hidePasswordLabel={t("hide-password")}
               {...register("confirmPassword")}
@@ -99,9 +107,14 @@ export function ChangePasswordForm() {
               </p>
             )}
           </div>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting || impersonating}>
             {isSubmitting ? tc("saving") : t("change-password-submit")}
           </Button>
+          {impersonating && (
+            <p className="text-sm text-muted-foreground">
+              {tu("blocked-hint")}
+            </p>
+          )}
         </form>
       </CardContent>
     </Card>

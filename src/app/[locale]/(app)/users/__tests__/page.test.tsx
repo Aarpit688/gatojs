@@ -164,6 +164,7 @@ describe("/users", () => {
       "currentOrgRole",
       "currentUserId",
       "currentUserRole",
+      "impersonating",
       "multiOrg",
       "organizationId",
       "users",
