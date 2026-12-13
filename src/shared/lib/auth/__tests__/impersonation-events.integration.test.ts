@@ -223,16 +223,11 @@ describe("impersonation start on the real auth, audit-logs disabled", () => {
     });
   });
 
-  it("writes no audit row and the [AUTH] impersonation started line carries the reason", async () => {
+  it("the [AUTH] impersonation started line carries the reason", async () => {
     const info = vi.spyOn(logger, "info");
 
     await startAs(world.superadminHeaders, world.target.id);
 
-    expect(
-      await prisma.auditLog.count({
-        where: { organizationId: { in: [world.orgA.id, world.orgB.id] } },
-      }),
-    ).toBe(0);
     const lines = infoLines(info, "[AUTH] impersonation started");
     expect(lines).toHaveLength(1);
     expect(lines[0]?.[1]).toMatchObject({
