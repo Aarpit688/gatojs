@@ -122,6 +122,12 @@ export const extensionPoints = {
   mail: [
     { key: "mail.send", module: "app", stability: "stable", description: "Send a transactional email with sendEmail; define templates with defineEmail" },
   ],
+  emails: [
+    { key: "auth.password-reset", module: "auth", stability: "stable", description: "Password reset email with the reset link" },
+    { key: "organizations.invitation", module: "organizations", stability: "stable", description: "Invitation email with the link that accepts the invitation" },
+    { key: "users.impersonation-notice", module: "users", stability: "stable", description: "Notice sent to a user when an admin or superadmin starts impersonating them" },
+    { key: "users.welcome", module: "users", stability: "stable", description: "Welcome email sent to a user created by an admin, with the set-password link" },
+  ],
   devtoolsTabs: [
     { key: "jobs.queues", module: "jobs", stability: "experimental", description: "Enqueues of the request and queue counts in the dev console" },
   ],
@@ -137,3 +143,4 @@ export type PermissionKey = "organizations.manage-settings" | "uploads.delete-ot
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
 export type MailPoint = "mail.send";
+export type EmailTemplateId = "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome";

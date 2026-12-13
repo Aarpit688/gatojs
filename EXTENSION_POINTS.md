@@ -171,6 +171,17 @@ Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's 
 | --- | --- | --- | --- |
 | `mail.send` | app | stable | Send a transactional email with sendEmail; define templates with defineEmail |
 
+## Email templates
+
+Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEmail`.
+
+| Key | Module | Label | Description |
+| --- | --- | --- | --- |
+| `auth.password-reset` | auth | stable | Password reset email with the reset link |
+| `organizations.invitation` | organizations | stable | Invitation email with the link that accepts the invitation |
+| `users.impersonation-notice` | users | stable | Notice sent to a user when an admin or superadmin starts impersonating them |
+| `users.welcome` | users | stable | Welcome email sent to a user created by an admin, with the set-password link |
+
 ## Dev console tabs
 
 Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.

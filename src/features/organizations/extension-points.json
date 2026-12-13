@@ -84,5 +84,11 @@
       "stability": "stable",
       "description": "better-auth deletes an organization; emits organizations.deleted"
     }
+  },
+  "emails": {
+    "organizations.invitation": {
+      "stability": "stable",
+      "description": "Invitation email with the link that accepts the invitation"
+    }
   }
 }
