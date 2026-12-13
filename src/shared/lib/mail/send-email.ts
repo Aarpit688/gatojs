@@ -24,7 +24,7 @@ type CommonInput = {
 
 export type SendEmailInput<S extends z.ZodType = z.ZodType> = (
   | { template: EmailDefinition<S>; props: z.input<S> }
-  | { subject: string; html: string; text?: string }
+  | { subject: string; trustedHtml: string; html?: never; text?: string }
 ) &
   CommonInput;
 
@@ -57,6 +57,16 @@ function assertKnownLocale(locale: Locale): void {
   }
 }
 
+function describeIssues(issues: readonly z.core.$ZodIssue[]): string {
+  return issues
+    .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.code}`)
+    .join("; ");
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 async function composeFromTemplate<S extends z.ZodType>(
   template: EmailDefinition<S>,
   rawProps: z.input<S>,
@@ -65,7 +75,7 @@ async function composeFromTemplate<S extends z.ZodType>(
   const parsed = template.props.safeParse(rawProps);
   if (!parsed.success) {
     throw new MailPropsError(
-      `Invalid props for email ${template.id}: ${parsed.error.message}`,
+      `Invalid props for email ${template.id}: ${describeIssues(parsed.error.issues)}`,
     );
   }
   const context = { locale, props: parsed.data as z.output<S> };
@@ -80,13 +90,13 @@ async function composeFromTemplate<S extends z.ZodType>(
 
 async function composeRaw(input: {
   subject: string;
-  html: string;
+  trustedHtml: string;
   text?: string;
 }): Promise<ComposedMessage> {
   return {
     subject: input.subject,
-    html: input.html,
-    text: input.text ?? (await htmlToText(input.html)),
+    html: input.trustedHtml,
+    text: input.text ?? (await htmlToText(input.trustedHtml)),
     templateId: null,
   };
 }
@@ -103,7 +113,14 @@ function compose(
 
 function redactAddress(error: unknown, to: string): string {
   const message = error instanceof Error ? error.message : String(error);
-  return message.replaceAll(to, maskEmail(to));
+  const localPart = to.slice(0, to.indexOf("@"));
+  const pattern = new RegExp(
+    `${escapeRegExp(to)}|${escapeRegExp(localPart)}`,
+    "gi",
+  );
+  return message.replace(pattern, (match) =>
+    match.toLowerCase() === to.toLowerCase() ? maskEmail(to) : "***",
+  );
 }
 
 function logConsole(to: string, message: ComposedMessage): void {
@@ -125,6 +142,11 @@ export async function sendEmail<S extends z.ZodType>(
 ): Promise<SendEmailResult> {
   const locale = input.locale ?? defaultLocale;
   assertKnownLocale(locale);
+  if ("html" in input) {
+    throw new MailOptionsError(
+      'Raw mail takes "trustedHtml"; the "html" field was renamed',
+    );
+  }
   if (!isSingleAddress(input.to)) {
     return failed("mail.invalid-recipient");
   }
