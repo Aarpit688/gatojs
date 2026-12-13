@@ -1,6 +1,6 @@
 # Public mail API, stage 2: plan
 
-Spec: [`2026-12-13-mail-api.md`](../specs/2026-12-13-mail-api.md) (D1 to D13, decided) and the addendum [`2026-12-14-mail-api-stage-2.md`](../specs/2026-12-14-mail-api-stage-2.md) (D14 to D25; this plan follows its recommendations and is adjusted if the owner answers otherwise). Base: `main` at `574497d0` (core 0.65.0, jobs 0.10.0, storage 0.2.0, `packages/env` 0.4.0, `packages/gato-cli` 0.28.0, `gatoFormat` 16). Task mode: strict (`gato/gato.json`).
+Spec: [`2026-12-13-mail-api.md`](../specs/2026-12-13-mail-api.md) (D1 to D13, decided) and the addendum [`2026-12-14-mail-api-stage-2.md`](../specs/2026-12-14-mail-api-stage-2.md) (D14 to D25, accepted by the owner on 2026-12-13 as recommended; this plan follows them). Base: `main` at `574497d0` (core 0.65.0, jobs 0.10.0, storage 0.2.0, `packages/env` 0.4.0, `packages/gato-cli` 0.28.0, `gatoFormat` 16). Task mode: strict (`gato/gato.json`).
 
 Integration branch: `feat/mail-stage-2` (created from `origin/main` before the first task). Tasks merge into it without bumping versions; the final pull request `feat/mail-stage-2` into `main` bumps once (see Versions) and carries the release note.
 
