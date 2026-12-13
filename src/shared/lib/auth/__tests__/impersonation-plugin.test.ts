@@ -207,6 +207,29 @@ describe("the stop hook on /admin/stop-impersonating", () => {
     expect(mockLogger.error).toHaveBeenCalled();
   });
 
+  it("lets the stop proceed, emits nothing and logs one error when the session lookup rejects", async () => {
+    const failure = new Error("session lookup down");
+    getAuthoritativeSessionFromCtx.mockRejectedValue(failure);
+
+    await expect(runStop()).resolves.toBeDefined();
+
+    expect(emitEvent).not.toHaveBeenCalled();
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[AUTH] impersonation stop hook failed",
+      { error: failure },
+    );
+  });
+
+  it("emits nothing and logs no error when there is no session", async () => {
+    getAuthoritativeSessionFromCtx.mockResolvedValue(null);
+
+    await runStop();
+
+    expect(emitEvent).not.toHaveBeenCalled();
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
   it("does nothing on other paths", async () => {
     await runStop("/admin/impersonate-user");
     await runStop("/sign-out");

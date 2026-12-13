@@ -76,6 +76,7 @@ import {
 import { auditSink } from "../audit-sink";
 import { subscribers } from "../subscribers";
 import { listAuditLogsQuery } from "../services/queries/audit-log-queries";
+import { getEntityAuditTrailQuery } from "../services/queries/audit-trail-query";
 
 type Ids = { id: string };
 
@@ -431,3 +432,102 @@ describe("impersonation rows in the audit log view", () => {
     findMany.mockRestore();
   });
 });
+
+describe.each([["owner"], ["admin"]] as const)(
+  "the impersonation reason when the target is an organization %s",
+  (role) => {
+    let privileged: Ids;
+    let privilegedHeaders: Headers;
+    let expiresAt: string;
+
+    beforeEach(async () => {
+      privileged = await createUser({ email: `${role}-target@a.example` });
+      await prisma.member.create({
+        data: {
+          organizationId: world.orgA.id,
+          userId: privileged.id,
+          role,
+        },
+      });
+      privilegedHeaders = await headersFor(privileged.id, world.orgA.id);
+      await startAs(world.superadminHeaders, privileged.id, "SECRET-REASON");
+      const session = await prisma.session.findFirstOrThrow({
+        where: { userId: privileged.id, impersonatedBy: { not: null } },
+        select: { expiresAt: true },
+      });
+      expiresAt = session.expiresAt.toISOString();
+    });
+
+    it("hides the reason from the target in the audit log list and keeps the other fields", async () => {
+      const view = await as(privilegedHeaders, () => listAuditLogsQuery({}));
+
+      expect(view.items).toHaveLength(1);
+      expect(view.items[0]?.action).toBe("impersonation.started");
+      expect(view.items[0]?.newData).toEqual({
+        targetUserId: privileged.id,
+        expiresAt,
+      });
+      expect(JSON.stringify(view)).not.toContain("SECRET-REASON");
+    });
+
+    it("hides the reason from the target in the entity audit trail and keeps the other fields", async () => {
+      const trail = await as(privilegedHeaders, () =>
+        getEntityAuditTrailQuery("user", privileged.id),
+      );
+
+      expect(trail).toHaveLength(1);
+      expect(trail?.[0]?.newData).toEqual({
+        targetUserId: privileged.id,
+        expiresAt,
+      });
+      expect(JSON.stringify(trail)).not.toContain("SECRET-REASON");
+    });
+
+    it("shows the reason to another owner of the organization in the list and in the trail", async () => {
+      const view = await as(world.adminHeaders, () => listAuditLogsQuery({}));
+      const trail = await as(world.adminHeaders, () =>
+        getEntityAuditTrailQuery("user", privileged.id),
+      );
+
+      expect(view.items[0]?.newData).toEqual({
+        targetUserId: privileged.id,
+        reason: "SECRET-REASON",
+        expiresAt,
+      });
+      expect(trail?.[0]?.newData).toEqual({
+        targetUserId: privileged.id,
+        reason: "SECRET-REASON",
+        expiresAt,
+      });
+    });
+
+    it("keeps the reason on rows about other users when the target views the list", async () => {
+      await startAs(world.superadminHeaders, world.target.id, "OTHER-REASON");
+
+      const view = await as(privilegedHeaders, () => listAuditLogsQuery({}));
+
+      const byEntity = Object.fromEntries(
+        view.items.map((item) => [item.entityId, item.newData]),
+      );
+      expect(byEntity[world.target.id]).toEqual({
+        targetUserId: world.target.id,
+        reason: "OTHER-REASON",
+        expiresAt: expect.any(String),
+      });
+      expect(byEntity[privileged.id]).toEqual({
+        targetUserId: privileged.id,
+        expiresAt,
+      });
+    });
+
+    it("leaves organization B's owner with nothing in the list and in the trail", async () => {
+      const view = await as(world.ownerBHeaders, () => listAuditLogsQuery({}));
+      const trail = await as(world.ownerBHeaders, () =>
+        getEntityAuditTrailQuery("user", privileged.id),
+      );
+
+      expect(view.items).toEqual([]);
+      expect(trail).toEqual([]);
+    });
+  },
+);

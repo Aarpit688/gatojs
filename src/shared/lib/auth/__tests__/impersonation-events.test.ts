@@ -80,6 +80,18 @@ describe("buildImpersonationStarted", () => {
     ).toBeNull();
   });
 
+  it.each([
+    ["null", { impersonationReason: null }],
+    ["omitted", { impersonationReason: undefined }],
+  ])(
+    "uses an empty reason when the session's reason is %s",
+    (_label, overrides) => {
+      const emit = buildImpersonationStarted(session(overrides), false);
+
+      expect(emit?.payload).toMatchObject({ reason: "" });
+    },
+  );
+
   it("serializes expiresAt as the ISO string of the session's expiry", () => {
     const emit = buildImpersonationStarted(
       session({ expiresAt: new Date("2027-01-02T03:04:05.678Z") }),
