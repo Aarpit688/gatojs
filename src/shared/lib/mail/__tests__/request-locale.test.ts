@@ -77,6 +77,16 @@ describe("localeFromRequest", () => {
       { referer: "https://en.example.com/page" },
       "pl",
     ],
+    [
+      "a cookie whose name only ends with NEXT_LOCALE before the real one",
+      { cookie: "NEXT_LOCALEx; NEXT_LOCALE=en" },
+      "en",
+    ],
+    [
+      "a cookie value with a leading space",
+      { cookie: "NEXT_LOCALE= en" },
+      "en",
+    ],
     ["an uppercase cookie value", { cookie: "NEXT_LOCALE=EN" }, "pl"],
     ["an empty cookie value", { cookie: "NEXT_LOCALE=" }, "pl"],
     ["a malformed referer", { referer: "::::" }, "pl"],
@@ -90,6 +100,27 @@ describe("localeFromRequest", () => {
   it("resolves pl without a request", () => {
     expect(localeFromRequest(undefined)).toBe("pl");
   });
+
+  test.prop(
+    [
+      fc.stringMatching(/^[\t -~]{0,120}$/),
+      fc.stringMatching(/^[\t -~]{0,120}$/),
+      fc.boolean(),
+    ],
+    { numRuns: 200 },
+  )(
+    "any cookie and referer text resolve to null or a supported locale",
+    (cookie, referer, withLocaleCookie) => {
+      const resolved = localeFromRequest(
+        requestWith({
+          cookie: withLocaleCookie ? `NEXT_LOCALE=${cookie}` : cookie,
+          referer,
+        }),
+      );
+
+      expect([null, "pl", "en"]).toContain(resolved);
+    },
+  );
 
   test.prop(
     [fc.stringMatching(/^[ -~]{0,80}$/), fc.stringMatching(/^[ -~]{0,80}$/)],

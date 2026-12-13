@@ -103,6 +103,7 @@ beforeEach(() => {
   emitted.length = 0;
   translationState.locale = "en";
   translationState.reject = false;
+  translationState.rejectLocale = false;
   mockGetSession.mockResolvedValue({
     user: SESSION_OF.admin.user,
     session: {},
@@ -159,6 +160,39 @@ describe("users.send-password-reset mail", () => {
       data: { userId: "u1" },
       warning: "mail-failed",
     });
+    expect(emitted).toEqual([]);
+    const logged = JSON.stringify([
+      ...mockLogger.warn.mock.calls,
+      ...mockLogger.error.mock.calls,
+      ...mockLogger.info.mock.calls,
+    ]);
+    expect(logged).not.toContain("tokSecret");
+    expect(logged).not.toContain("ann@example.com");
+  });
+
+  it("a locale lookup that throws returns the users.send-reset-failed failure, sends nothing and emits no event", async () => {
+    translationState.rejectLocale = true;
+
+    const result = await sendPasswordResetCommand({ userId: "u1" });
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "users.send-reset-failed",
+    });
+    expect(outbox.sent).toEqual([]);
+    expect(emitted).toEqual([]);
+  });
+
+  it("a mail props error returns the users.send-reset-failed failure and logs without the link", async () => {
+    mockCreateUrl.mockResolvedValue("tokSecret is not a url");
+
+    const result = await sendPasswordResetCommand({ userId: "u1" });
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "users.send-reset-failed",
+    });
+    expect(outbox.sent).toEqual([]);
     expect(emitted).toEqual([]);
     const logged = JSON.stringify([
       ...mockLogger.warn.mock.calls,

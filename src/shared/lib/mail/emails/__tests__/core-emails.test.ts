@@ -159,6 +159,9 @@ describe("core emails", () => {
       expect(entry?.locale).toBe("pl");
       expect(entry?.html).toContain('lang="pl"');
       expect(entry?.html).toContain(`href="${RESET_URL}"`);
+      expect(entry?.html).toContain(
+        "Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.",
+      );
       const text = flat(entry?.text ?? "");
       expect(text).toContain(
         "Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.",
@@ -378,22 +381,29 @@ describe("core emails", () => {
       expect(entry?.html).toContain("Acme &amp; &lt;Sons&gt;");
     });
 
-    it("an organization name with a line break is refused as a header injection", async () => {
-      const outbox = startCapture();
+    it.each([
+      ["a CRLF", "Acme\r\nBcc: x@y.z", "Invitation to Acme Bcc: x@y.z"],
+      ["a bare LF", "Acme\nBcc: x@y.z", "Invitation to Acme Bcc: x@y.z"],
+      ["a bare CR", "Acme\rBcc: x@y.z", "Invitation to Acme Bcc: x@y.z"],
+    ])(
+      "an organization name with %s is sent with the line break collapsed to one space in the subject",
+      async (_label, organizationName, expectedSubject) => {
+        const outbox = startCapture();
 
-      const result = await mail.sendEmail({
-        template: emails.organizationInvitationEmail,
-        to: "bob@example.com",
-        props: {
-          organizationName: "Acme\r\nBcc: evil@example.com",
-          acceptUrl: ACCEPT_URL,
-        },
-        locale: "en",
-      });
+        const result = await mail.sendEmail({
+          template: emails.organizationInvitationEmail,
+          to: "bob@example.com",
+          props: { organizationName, acceptUrl: ACCEPT_URL },
+          locale: "en",
+        });
 
-      expect(result).toEqual({ ok: false, code: "mail.invalid-header" });
-      expect(outbox.sent).toEqual([]);
-    });
+        expect(result).toMatchObject({ ok: true });
+        expect(outbox.sent).toHaveLength(1);
+        expect(outbox.sent[0]?.subject).toBe(expectedSubject);
+        expect(outbox.sent[0]?.subject).not.toMatch(/[\r\n]/);
+        expect(outbox.sent[0]?.to).toBe("bob@example.com");
+      },
+    );
 
     it("props acceptUrl that is not a url reject with MailPropsError", async () => {
       startCapture();

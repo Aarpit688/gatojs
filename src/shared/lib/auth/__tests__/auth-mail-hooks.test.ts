@@ -282,6 +282,20 @@ describe("sendInvitationEmail hook", () => {
     );
   });
 
+  it("an organization name with a line break still sends the invitation with a single-line subject", async () => {
+    await sendInvitationEmail(
+      {
+        ...invitationData("Ann"),
+        organization: { name: "Acme\r\nBcc: x@y.z" },
+      },
+      requestWithCookie("NEXT_LOCALE=en"),
+    );
+
+    expect(outbox.sent).toHaveLength(1);
+    expect(outbox.sent[0]?.subject).toBe("Invitation to Acme Bcc: x@y.z");
+    expect(mockLogger.error).not.toHaveBeenCalled();
+  });
+
   it("an invalid APP_URL produces a props error that is logged and not thrown", async () => {
     mockEnv.APP_URL = "not a url";
 
