@@ -103,7 +103,7 @@ function renderManager(keys: ApiKeyRow[] = [], serviceMode = false) {
         organizationId="org-7"
         organizationName="Acme Sp. z o.o."
       >
-        <ApiKeysManager keys={keys} />
+        <ApiKeysManager keys={keys} impersonating={false} />
       </ServiceModeProvider>
     </TestIntlProvider>,
   );
@@ -726,7 +726,10 @@ describe("ApiKeysManager", () => {
             organizationName="Acme Sp. z o.o."
           >
             <TimezoneProvider timezone="Europe/Warsaw">
-              <ApiKeysManager keys={[makeKey({ lastUsedAt: USED_AT })]} />
+              <ApiKeysManager
+                keys={[makeKey({ lastUsedAt: USED_AT })]}
+                impersonating={false}
+              />
             </TimezoneProvider>
           </ServiceModeProvider>
         </TestIntlProvider>,
