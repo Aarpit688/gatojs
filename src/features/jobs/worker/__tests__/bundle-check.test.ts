@@ -406,7 +406,7 @@ describe("checkWorkerMetafile reports exact violations", () => {
     expect(checkWorkerMetafile(metafile(throughFixture([tsx])))).toStrictEqual([
       {
         moduleFile: SUBSCRIBERS,
-        what: "a .tsx file outside src/app/emails/",
+        what: "a .tsx file outside src/app/emails/, src/features/<module>/emails/ or src/shared/lib/mail/",
         chain: [tsx],
       },
     ]);
@@ -418,7 +418,7 @@ describe("checkWorkerMetafile reports exact violations", () => {
     expect(checkWorkerMetafile(metafile(throughFixture([jsx])))).toStrictEqual([
       {
         moduleFile: SUBSCRIBERS,
-        what: "a .jsx file outside src/app/emails/",
+        what: "a .jsx file outside src/app/emails/, src/features/<module>/emails/ or src/shared/lib/mail/",
         chain: [jsx],
       },
     ]);
@@ -430,7 +430,7 @@ describe("checkWorkerMetafile reports exact violations", () => {
     expect(checkWorkerMetafile(metafile(throughFixture([tsx])))).toStrictEqual([
       {
         moduleFile: SUBSCRIBERS,
-        what: "a .tsx file outside src/app/emails/",
+        what: "a .tsx file outside src/app/emails/, src/features/<module>/emails/ or src/shared/lib/mail/",
         chain: [tsx],
       },
     ]);
