@@ -67,6 +67,7 @@ function row(): AuditLogRow {
     newData: null,
     channel: "WEB",
     serviceMode: false,
+    impersonatedBy: null,
   };
 }
 

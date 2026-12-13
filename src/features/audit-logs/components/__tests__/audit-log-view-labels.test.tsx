@@ -65,6 +65,7 @@ function makeRow(action: string): AuditLogRow {
     newData: null,
     channel: "WEB",
     serviceMode: false,
+    impersonatedBy: null,
   };
 }
 

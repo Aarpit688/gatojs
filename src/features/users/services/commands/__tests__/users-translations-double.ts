@@ -17,8 +17,6 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
     users: {
       "errors.invite-failed": "Nie udało się zaprosić użytkownika",
       "errors.invite-email-exists": "Użytkownik z tym adresem już istnieje",
-      "errors.impersonation-log-failed":
-        "Nie udało się zapisać zdarzenia impersonacji",
       "errors.ban-failed": "Nie udało się zawiesić konta",
       "errors.unban-failed": "Nie udało się odwiesić konta",
       "errors.send-reset-failed": "Nie udało się wysłać linku do resetu hasła",
@@ -55,8 +53,6 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
     users: {
       "errors.invite-failed": "Could not invite the user",
       "errors.invite-email-exists": "A user with this address already exists",
-      "errors.impersonation-log-failed":
-        "Could not record the impersonation event",
       "errors.ban-failed": "Could not suspend the account",
       "errors.unban-failed": "Could not restore the account",
       "errors.send-reset-failed": "Could not send the password reset link",
