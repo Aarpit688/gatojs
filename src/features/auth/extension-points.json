@@ -12,5 +12,11 @@
       "stability": "experimental",
       "description": "Footer of the sign-in, sign-up and password pages. Contributions render for anonymous visitors: a component must not read the session to show user data here."
     }
+  },
+  "emails": {
+    "auth.password-reset": {
+      "stability": "stable",
+      "description": "Password reset email with the reset link"
+    }
   }
 }

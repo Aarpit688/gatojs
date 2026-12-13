@@ -1,12 +1,15 @@
 import type { ComponentType } from "react";
 import type {
   ComponentHandle,
+  EmailTemplateId,
   ModuleKey,
   NavItemId,
   PermissionKey,
   ScheduleId,
   SlotId,
 } from "@/extension-points.generated";
+import { extensionPoints } from "@/extension-points.generated";
+import { locales, type Locale } from "@/i18n/config";
 import type { OrgRole } from "@/shared/lib/auth/roles";
 import { isIanaTimeZone } from "@/shared/lib/timezone";
 import type {
@@ -46,6 +49,12 @@ export interface GatoScheduleOverride {
   settings?: Record<string, unknown>;
 }
 
+export type GatoEmailLoader = () => Promise<{ default: unknown }>;
+
+export interface GatoEmailOverride {
+  replace: GatoEmailLoader;
+}
+
 export interface GatoModuleConfig {
   enabled?: boolean;
   nav?: Record<string, GatoNavOverride>;
@@ -54,6 +63,7 @@ export interface GatoModuleConfig {
   slots?: Record<string, Record<string, GatoSlotOverride | null>>;
   components?: Record<string, GatoComponentOverride | null>;
   schedules?: Record<string, GatoScheduleOverride | null>;
+  emails?: Record<string, GatoEmailOverride | null>;
 }
 
 export interface GatoLogo {
@@ -63,8 +73,20 @@ export interface GatoLogo {
   height: number;
 }
 
+export type EmailColor =
+  "background" | "surface" | "text" | "muted" | "accent" | "border";
+
+export type GatoEmailLogo = GatoLogo;
+
+export interface GatoEmailBranding {
+  logo?: GatoEmailLogo;
+  colors?: Partial<Record<EmailColor, string>>;
+  footer?: Partial<Record<Locale, string>>;
+}
+
 export interface GatoBranding {
   logo?: GatoLogo;
+  email?: GatoEmailBranding;
 }
 
 export interface GatoConfig {
@@ -79,13 +101,14 @@ type CatalogKeyedMap<K extends string, V> = [K] extends [never]
 
 export interface ProjectGatoModuleConfig extends Omit<
   GatoModuleConfig,
-  "nav" | "permissions" | "slots" | "components" | "schedules"
+  "nav" | "permissions" | "slots" | "components" | "schedules" | "emails"
 > {
   nav?: CatalogKeyedMap<NavItemId, GatoNavOverride>;
   permissions?: CatalogKeyedMap<PermissionKey, OrgRole[]>;
   slots?: CatalogKeyedMap<SlotId, Record<string, GatoSlotOverride | null>>;
   components?: CatalogKeyedMap<ComponentHandle, GatoComponentOverride | null>;
   schedules?: CatalogKeyedMap<ScheduleId, GatoScheduleOverride | null>;
+  emails?: CatalogKeyedMap<EmailTemplateId, GatoEmailOverride | null>;
 }
 
 export interface ProjectGatoConfig extends Omit<GatoConfig, "modules"> {
@@ -159,7 +182,30 @@ function moduleProblems(
       `modules.${key}.access: access override sets none of roles, adminOnly, multiOrgRoles`,
     );
   }
-  return problems;
+  return [...problems, ...emailOverrideProblems(moduleDef, moduleConfig)];
+}
+
+function emailOverrideProblems(
+  moduleDef: ModuleDef,
+  moduleConfig: GatoModuleConfig,
+): string[] {
+  const key = moduleDef.key;
+  return Object.keys(moduleConfig.emails ?? {}).flatMap((templateId) => {
+    const row = extensionPoints.emails.find(
+      (candidate) => candidate.key === templateId,
+    );
+    if (row === undefined) {
+      return [
+        `modules.${key}.emails.${templateId}: unknown email template: ${templateId}`,
+      ];
+    }
+    if (row.module !== key) {
+      return [
+        `modules.${key}.emails.${templateId}: email template ${templateId} belongs to module ${row.module}`,
+      ];
+    }
+    return [];
+  });
 }
 
 function isPositiveInteger(value: number): boolean {
@@ -186,9 +232,79 @@ function logoProblems(logo: GatoLogo): string[] {
   return problems;
 }
 
+const EMAIL_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+const EMAIL_FOOTER_MAX_LENGTH = 300;
+
+function emailLogoProblems(logo: GatoEmailLogo): string[] {
+  const problems: string[] = [];
+  const isHttps = logo.src.startsWith("https://");
+  const isPath = logo.src.startsWith("/") && !logo.src.startsWith("//");
+  if (!isHttps && !isPath) {
+    problems.push(
+      `branding.email.logo.src: must be an https:// URL or start with a single "/": ${logo.src}`,
+    );
+  }
+  if (logo.alt.trim() === "") {
+    problems.push("branding.email.logo.alt: must not be blank");
+  }
+  for (const dimension of ["width", "height"] as const) {
+    if (!isPositiveInteger(logo[dimension])) {
+      problems.push(
+        `branding.email.logo.${dimension}: must be a positive integer: ${logo[dimension]}`,
+      );
+    }
+  }
+  return problems;
+}
+
+function emailColorProblems(
+  colors: Partial<Record<EmailColor, string>>,
+): string[] {
+  return Object.entries(colors)
+    .filter(([, value]) => !EMAIL_COLOR_PATTERN.test(value))
+    .map(
+      ([name, value]) =>
+        `branding.email.colors.${name}: must be a #rrggbb color: ${value}`,
+    );
+}
+
+function emailFooterProblems(
+  footer: Partial<Record<Locale, string>>,
+): string[] {
+  return Object.entries(footer).flatMap(([locale, text]) => {
+    if (!(locales as readonly string[]).includes(locale)) {
+      return [`branding.email.footer.${locale}: unknown locale: ${locale}`];
+    }
+    const problems: string[] = [];
+    if (text.length > EMAIL_FOOTER_MAX_LENGTH) {
+      problems.push(
+        `branding.email.footer.${locale}: must be at most ${EMAIL_FOOTER_MAX_LENGTH} characters`,
+      );
+    }
+    if (/[<>]/.test(text)) {
+      problems.push(
+        `branding.email.footer.${locale}: must be plain text without < or >`,
+      );
+    }
+    return problems;
+  });
+}
+
+function emailBrandingProblems(email: GatoEmailBranding): string[] {
+  return [
+    ...(email.logo === undefined ? [] : emailLogoProblems(email.logo)),
+    ...emailColorProblems(email.colors ?? {}),
+    ...emailFooterProblems(email.footer ?? {}),
+  ];
+}
+
 export function brandingProblems(config: GatoConfig): string[] {
   const logo = config.branding?.logo;
-  return logo === undefined ? [] : logoProblems(logo);
+  const email = config.branding?.email;
+  return [
+    ...(logo === undefined ? [] : logoProblems(logo)),
+    ...(email === undefined ? [] : emailBrandingProblems(email)),
+  ];
 }
 
 export function gatoBrandingOf(config: GatoConfig): GatoBranding {

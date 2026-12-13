@@ -98,5 +98,15 @@
       "stability": "stable",
       "description": "Sign in as another user with a required reason; refused while already impersonating, for oneself and for targets the actor may not impersonate"
     }
+  },
+  "emails": {
+    "users.welcome": {
+      "stability": "stable",
+      "description": "Welcome email sent to a user created by an admin, with the set-password link"
+    },
+    "users.impersonation-notice": {
+      "stability": "stable",
+      "description": "Notice sent to a user when an admin or superadmin starts impersonating them"
+    }
   }
 }

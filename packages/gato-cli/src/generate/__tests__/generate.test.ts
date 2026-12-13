@@ -858,6 +858,7 @@ describe("generate: extension points catalog", () => {
         "  jobs: [],",
         "  schedules: [],",
         "  mail: [],",
+        "  emails: [],",
         "  devtoolsTabs: [],",
         "} as const satisfies Record<string, readonly ExtensionPoint[]>;",
         "",
@@ -871,6 +872,7 @@ describe("generate: extension points catalog", () => {
         "export type JobName = never;",
         "export type ScheduleId = never;",
         "export type MailPoint = never;",
+        "export type EmailTemplateId = never;",
         "",
       ].join("\n"),
     );
