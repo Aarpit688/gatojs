@@ -140,3 +140,59 @@ describe("buildMailRows", () => {
     },
   );
 });
+
+describe("buildMailRows validation", () => {
+  it.each(["direct", "queued", "console"] as const)(
+    "keeps a row with delivery %s",
+    (delivery) => {
+      const rows = buildMailRows([mailEntry(1, mailData({ delivery }))]);
+
+      expect(rows.map((row) => row.delivery)).toEqual([delivery]);
+    },
+  );
+
+  it.each([
+    ["templateId", 5],
+    ["to", 1],
+    ["subject", 1],
+    ["locale", 1],
+    ["delivery", "smtp"],
+    ["organizationId", 5],
+    ["sensitive", "no"],
+    ["html", 5],
+    ["error", 5],
+    ["attachments", "x"],
+  ])("drops a row whose %s has the wrong type", (field, value) => {
+    const rows = buildMailRows([
+      mailEntry(1, { ...mailData(), [field]: value }),
+    ]);
+
+    expect(rows).toEqual([]);
+  });
+
+  it.each([
+    ["null", [null]],
+    ["a string", ["x"]],
+    ["a file without a content type", [{ filename: "a" }]],
+    ["a file without a filename", [{ contentType: "t" }]],
+  ])("drops the whole entry when an attachment is %s", (_name, attachments) => {
+    const rows = buildMailRows([mailEntry(1, { ...mailData(), attachments })]);
+
+    expect(rows).toEqual([]);
+  });
+
+  it("keeps a valid attachment", () => {
+    const rows = buildMailRows([
+      mailEntry(
+        1,
+        mailData({
+          attachments: [{ filename: "a.pdf", contentType: "application/pdf" }],
+        }),
+      ),
+    ]);
+
+    expect(rows[0]?.attachments).toEqual([
+      { filename: "a.pdf", contentType: "application/pdf" },
+    ]);
+  });
+});

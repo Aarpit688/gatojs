@@ -235,3 +235,85 @@ describe("Mail tab empty state", () => {
     expect(container.textContent).toContain("No mail sent in this request");
   });
 });
+
+describe("Mail tab details", () => {
+  function lineOf(container: HTMLElement, marker: string): string {
+    const line = Array.from(container.querySelectorAll("p")).find((node) =>
+      node.textContent?.includes(marker),
+    );
+    return line?.textContent ?? "";
+  }
+
+  it("appends the organization id after a separator", () => {
+    const { container } = mount([
+      mailEntry(1, mailData({ organizationId: "org_1" })),
+    ]);
+
+    expect(lineOf(container, "test.greeting")).toBe(
+      "an*@example.com · test.greeting · console · org_1",
+    );
+  });
+
+  it("has no trailing separator without an organization", () => {
+    const { container } = mount([mailEntry(1, mailData())]);
+
+    expect(lineOf(container, "test.greeting")).toBe(
+      "an*@example.com · test.greeting · console",
+    );
+  });
+
+  it("shows no alert for a mail without an error", () => {
+    const { container } = mount([mailEntry(1, mailData())]);
+
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("shows the error code in an alert", () => {
+    const { container } = mount([
+      mailEntry(1, mailData({ error: "smtp_failed" })),
+    ]);
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "smtp_failed",
+    );
+  });
+
+  it("lists attachment filenames under the Attachments label", () => {
+    const { container } = mount([
+      mailEntry(
+        1,
+        mailData({
+          attachments: [
+            { filename: "a.pdf", contentType: "application/pdf" },
+            { filename: "b.png", contentType: "image/png" },
+          ],
+        }),
+      ),
+    ]);
+
+    expect(container.textContent).toContain("Attachments: a.pdf, b.png");
+  });
+
+  it("shows no attachments label without attachments", () => {
+    const { container } = mount([mailEntry(1, mailData())]);
+
+    expect(container.textContent).not.toContain("Attachments");
+  });
+
+  it("replaces the rows when rerendered with different entries", () => {
+    const messages = { ...clientEn, devtools: devtoolsEn };
+    const view = (entries: DevtoolsEntry[]) => (
+      <TestIntlProvider locale="en" messages={messages}>
+        <MailTab entries={entries} snapshot={null} />
+      </TestIntlProvider>
+    );
+    const { container, rerender } = render(
+      view([mailEntry(1, mailData({ subject: "Old mail" }))]),
+    );
+
+    rerender(view([mailEntry(2, mailData({ subject: "New mail" }))]));
+
+    expect(container.textContent).toContain("New mail");
+    expect(container.textContent).not.toContain("Old mail");
+  });
+});
