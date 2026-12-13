@@ -86,7 +86,7 @@ async function startImpersonation(page: Page, email: string) {
   const dialog = page.getByRole("dialog");
   const submit = dialog.getByRole("button", { name: "Sign in", exact: true });
   await expect(submit).toBeDisabled();
-  await dialog.getByLabel("Reason (for example a ticket number)").fill(REASON);
+  await dialog.locator("#impersonate-reason").fill(REASON);
   await expect(submit).toBeEnabled();
   await submit.click();
   const confirm = page
@@ -124,8 +124,8 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     await superadminOpens(page, baseURL!, "/en/users");
     await page.getByRole("button", { name: EN.inviteUser }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Name", { exact: true }).fill(IVY.name);
-    await dialog.getByLabel("Email").fill(IVY.email);
+    await dialog.locator("#invite-user-name").fill(IVY.name);
+    await dialog.locator("#invite-user-email").fill(IVY.email);
     await dialog.getByRole("button", { name: EN.inviteSubmit }).click();
     await expect(page.getByText(EN.invited)).toBeVisible();
 
