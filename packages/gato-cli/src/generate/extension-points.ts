@@ -16,6 +16,7 @@ export type CatalogKind =
   | "permissions"
   | "jobs"
   | "schedules"
+  | "mail"
   | "devtoolsTabs";
 export type CatalogRow = {
   key: string;
@@ -36,6 +37,7 @@ export const CATALOG_KINDS: readonly CatalogKind[] = [
   "permissions",
   "jobs",
   "schedules",
+  "mail",
   "devtoolsTabs",
 ];
 export const APP_EXTENSION_POINTS_FILE =
@@ -56,6 +58,7 @@ const FILE_KEY_TO_KIND = {
   permissions: "permissions",
   jobs: "jobs",
   schedules: "schedules",
+  mail: "mail",
   devtoolsTabs: "devtoolsTabs",
 } as const satisfies Record<string, Exclude<CatalogKind, "modules">>;
 
@@ -90,6 +93,7 @@ const pointFields = {
   permissions: pointsSchema,
   jobs: pointsSchema,
   schedules: pointsSchema,
+  mail: pointsSchema,
   devtoolsTabs: pointsSchema,
 };
 
@@ -171,6 +175,7 @@ function emptyCatalog(): ExtensionPointCatalog {
     permissions: [],
     jobs: [],
     schedules: [],
+    mail: [],
     devtoolsTabs: [],
   };
 }
@@ -233,6 +238,7 @@ const UNION_TYPES: readonly [string, CatalogKind][] = [
   ["PermissionKey", "permissions"],
   ["JobName", "jobs"],
   ["ScheduleId", "schedules"],
+  ["MailPoint", "mail"],
 ];
 
 function renderTsRow(row: CatalogRow): string {
@@ -330,6 +336,11 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
     "schedules",
     "Schedules",
     "Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.",
+  ],
+  [
+    "mail",
+    "Mail",
+    "Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory.",
   ],
   [
     "devtoolsTabs",

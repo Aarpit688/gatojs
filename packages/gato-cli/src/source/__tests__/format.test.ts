@@ -14,13 +14,13 @@ const unsupported = (format: number) =>
   `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`;
 
 describe("supported formats", () => {
-  it("a project state and a target source may be format 13 or 14", () => {
-    expect(SUPPORTED_GATO_FORMATS).toEqual([13, 14, 15]);
+  it("a project state and a target source may be format 13, 14, 15 or 16", () => {
+    expect(SUPPORTED_GATO_FORMATS).toEqual([13, 14, 15, 16]);
   });
 
-  it("a base source of update may be any format from 1 to 15", () => {
+  it("a base source of update may be any format from 1 to 16", () => {
     expect(SUPPORTED_BASE_FORMATS).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
     ]);
   });
 
@@ -47,16 +47,16 @@ const repositoryRoot = findRepositoryRoot(import.meta.dirname);
 const gatoJson = join(repositoryRoot ?? "", "gato/gato.json");
 
 describe.skipIf(!existsSync(gatoJson))("gato/gato.json", () => {
-  it("declares gatoFormat 15", () => {
-    expect(JSON.parse(readFileSync(gatoJson, "utf8")).gatoFormat).toBe(15);
+  it("declares gatoFormat 16", () => {
+    expect(JSON.parse(readFileSync(gatoJson, "utf8")).gatoFormat).toBe(16);
   });
 });
 
 const stateJson = join(repositoryRoot ?? "", ".gato/state.json");
 
 describe.skipIf(!existsSync(stateJson))(".gato/state.json", () => {
-  it("declares gatoFormat 15", () => {
-    expect(JSON.parse(readFileSync(stateJson, "utf8")).gatoFormat).toBe(15);
+  it("declares gatoFormat 16", () => {
+    expect(JSON.parse(readFileSync(stateJson, "utf8")).gatoFormat).toBe(16);
   });
 });
 
@@ -79,9 +79,13 @@ describe("assertSupportedGatoFormat", () => {
     expect(() => assertSupportedGatoFormat(15)).not.toThrow();
   });
 
-  it("rejects format 16, the first one after the supported range", () => {
-    expect(() => assertSupportedGatoFormat(16)).toThrow(
-      new Error(unsupported(16)),
+  it("accepts format 16, the one that adds the Mail catalog kind", () => {
+    expect(() => assertSupportedGatoFormat(16)).not.toThrow();
+  });
+
+  it("rejects format 17, the first one after the supported range", () => {
+    expect(() => assertSupportedGatoFormat(17)).toThrow(
+      new Error(unsupported(17)),
     );
   });
 
@@ -94,10 +98,13 @@ describe("assertSupportedGatoFormat", () => {
   test.prop([
     fc
       .integer({ min: -1000, max: 1000 })
-      .filter((n) => n !== 13 && n !== 14 && n !== 15),
-  ])("rejects every format other than 13, 14 and 15 and names it", (format) => {
-    expect(() => assertSupportedGatoFormat(format)).toThrow(
-      new Error(unsupported(format)),
-    );
-  });
+      .filter((n) => n !== 13 && n !== 14 && n !== 15 && n !== 16),
+  ])(
+    "rejects every format other than 13, 14, 15 and 16 and names it",
+    (format) => {
+      expect(() => assertSupportedGatoFormat(format)).toThrow(
+        new Error(unsupported(format)),
+      );
+    },
+  );
 });

@@ -117,6 +117,9 @@ export const extensionPoints = {
     { key: "jobs.outbox-prune-daily", module: "jobs", stability: "stable", description: "Runs jobs.outbox-prune every day at 04:15, enabled by default" },
     { key: "uploads.orphans-daily", module: "uploads", stability: "stable", description: "Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default" },
   ],
+  mail: [
+    { key: "mail.send", module: "app", stability: "stable", description: "Send a transactional email with sendEmail; define templates with defineEmail" },
+  ],
   devtoolsTabs: [
     { key: "jobs.queues", module: "jobs", stability: "experimental", description: "Enqueues of the request and queue counts in the dev console" },
   ],
@@ -131,3 +134,4 @@ export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revok
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
+export type MailPoint = "mail.send";
