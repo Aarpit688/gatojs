@@ -180,9 +180,7 @@ export async function sendEmail<S extends z.ZodType>(
     if (tap.failWith !== null) {
       return failed(tap.failWith);
     }
-    if (tap.suppressDelivery) {
-      return { ok: true, queued: false, id: null };
-    }
+    return { ok: true, queued: false, id: null };
   }
   const config = resolveMailConfig(env);
   if (config.provider === "console") {

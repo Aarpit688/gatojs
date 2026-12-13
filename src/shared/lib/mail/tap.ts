@@ -18,7 +18,6 @@ export type CapturedMail = {
 
 export type MailTap = {
   record(entry: CapturedMail): void;
-  suppressDelivery: boolean;
   failWith: MailErrorCode | null;
 };
 

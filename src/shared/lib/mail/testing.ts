@@ -20,7 +20,6 @@ export function captureMail(
     record: (entry: CapturedMail) => {
       entries.push(entry);
     },
-    suppressDelivery: true,
     failWith: options.fail ?? null,
   };
   setMailTap(tap);

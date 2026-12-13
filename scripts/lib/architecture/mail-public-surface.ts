@@ -3,7 +3,6 @@ import ts from "typescript";
 import { listFiles, readRepoFile } from "./repo-files";
 
 const MAIL_DIRECTORY = "src/shared/lib/mail";
-const MAIL_ALIAS = "@/shared/lib/mail";
 const ALIAS_ROOT = "@/";
 const SOURCE_ROOT = "src/";
 const RELATIVE_SPECIFIER = /^\.\.?\//;
@@ -57,7 +56,7 @@ function resolvedPath(file: string, specifier: string): string | null {
 }
 
 function insideMailDirectory(target: string): boolean {
-  return target === MAIL_DIRECTORY || target.startsWith(`${MAIL_DIRECTORY}/`);
+  return target.startsWith(`${MAIL_DIRECTORY}/`);
 }
 
 function violationFor(file: string, specifier: string): string | null {
