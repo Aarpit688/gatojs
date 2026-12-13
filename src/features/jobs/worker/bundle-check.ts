@@ -1,4 +1,5 @@
 import type { Metafile } from "esbuild";
+import { isReactEmailPath } from "@/shared/lib/mail/react-email-paths";
 
 export interface BundleViolation {
   moduleFile: string;
@@ -14,7 +15,8 @@ type MetafileImport = Metafile["inputs"][string]["imports"][number];
 
 const STUBS_DIRECTORY = "src/features/jobs/worker/stubs/";
 const WORKER_DIRECTORY = "src/features/jobs/worker/";
-const EMAIL_DIRECTORY = "src/app/emails/";
+const REACT_EMAIL_DIRECTORIES =
+  "src/app/emails/, src/features/<module>/emails/ or src/shared/lib/mail/";
 const FEATURE_FILE = /^src\/features\/[^/]+\//;
 const REACT_FAMILY =
   /^(react|react-dom|@react-email\/[^/]+)(\/|$)|^node_modules\/(react|react-dom|scheduler|@react-email\/[^/]+)\//;
@@ -29,7 +31,7 @@ const CLIENT_REGISTRIES = new Set([
   "src/modules.client.generated.ts",
 ]);
 const RULE =
-  "subscribers, audit sinks, command hooks, setup.ts, auth.ts and jobs run in the worker and must not import React or Next (docs/19b)";
+  "subscribers, audit sinks, command hooks, setup.ts, auth.ts and jobs run in the worker and must not import React or Next, except in src/app/emails/, src/features/<module>/emails/ and src/shared/lib/mail/ (docs/19b)";
 
 function specifierOf(edge: MetafileImport): string {
   return edge.original ?? edge.path;
@@ -43,15 +45,11 @@ function matches(pattern: RegExp, edge: MetafileImport): boolean {
   return pattern.test(specifierOf(edge)) || pattern.test(edge.path);
 }
 
-function isTemplateFile(path: string): boolean {
-  return path.startsWith(EMAIL_DIRECTORY);
-}
-
 const MAIL_RENDERER =
   /^@react-email\/render$|^node_modules\/@react-email\/render\//;
 
 function mayImportReact(importer: string): boolean {
-  return isTemplateFile(importer) || REACT_IMPORTERS.test(importer);
+  return isReactEmailPath(importer) || REACT_IMPORTERS.test(importer);
 }
 
 function edgeProblem(
@@ -90,8 +88,8 @@ function nodeProblem(
   if (options.useClientFiles?.has(path) === true) {
     return 'a "use client" file';
   }
-  if (/\.(tsx|jsx)$/.test(path) && !isTemplateFile(path)) {
-    return `a ${path.slice(path.lastIndexOf("."))} file outside ${EMAIL_DIRECTORY}`;
+  if (/\.(tsx|jsx)$/.test(path) && !isReactEmailPath(path)) {
+    return `a ${path.slice(path.lastIndexOf("."))} file outside ${REACT_EMAIL_DIRECTORIES}`;
   }
   return undefined;
 }

@@ -55,5 +55,13 @@
       "denied": "You do not have permission",
       "invalid-input": "Invalid data"
     }
+  },
+  "mail": {
+    "errors": {
+      "provider-failed": "The email could not be sent",
+      "invalid-recipient": "Invalid email address",
+      "invalid-header": "Invalid subject or sender name",
+      "attachments-unsupported": "Attachments are not supported"
+    }
   }
 }
