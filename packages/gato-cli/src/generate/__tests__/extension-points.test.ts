@@ -581,6 +581,7 @@ describe("renderExtensionPointsTs", () => {
         "export type PermissionKey = never;",
         "export type JobName = never;",
         "export type ScheduleId = never;",
+        "export type MailPoint = never;",
         "",
       ].join("\n"),
     );
@@ -634,6 +635,7 @@ describe("renderExtensionPointsTs", () => {
         "export type PermissionKey = never;",
         "export type JobName = never;",
         "export type ScheduleId = never;",
+        "export type MailPoint = never;",
         "",
       ].join("\n"),
     );
@@ -711,6 +713,7 @@ describe("renderExtensionPointsTs", () => {
         'export type PermissionKey = "m.permission";',
         'export type JobName = "m.job";',
         'export type ScheduleId = "m.schedule";',
+        'export type MailPoint = "m.mail";',
         "",
       ].join("\n"),
     );
@@ -870,6 +873,12 @@ describe("renderExtensionPointsMarkdown", () => {
       "## Schedules",
       "",
       expect.stringMatching(/\S/),
+      "",
+      "_None._",
+      "",
+      "## Mail",
+      "",
+      "Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory.",
       "",
       "_None._",
       "",
