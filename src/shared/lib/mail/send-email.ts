@@ -9,6 +9,7 @@ import { MailOptionsError, MailPropsError, type MailErrorCode } from "./errors";
 import { firstLink } from "./first-link";
 import { maskEmail } from "./mask-email";
 import { htmlToText, renderEmail } from "./render";
+import { getMailTap } from "./tap";
 import { hasHeaderBreak, isSingleAddress } from "./validate";
 
 const CONSOLE_LINE = "[MAIL] mail provider is console, email not sent";
@@ -156,6 +157,30 @@ export async function sendEmail<S extends z.ZodType>(
   const message = await compose(input as SendEmailInput, locale);
   if (message.subject === "" || hasHeaderBreak(message.subject)) {
     return failed("mail.invalid-header");
+  }
+  const tap = getMailTap();
+  if (tap !== null) {
+    tap.record({
+      templateId: message.templateId,
+      props: "template" in input ? input.props : null,
+      locale,
+      to: input.to,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      delivery: "direct",
+      sensitive: isSensitive(
+        "template" in input ? input.template : undefined,
+        input,
+      ),
+      organizationId: null,
+      replyTo: null,
+      error: tap.failWith,
+    });
+    if (tap.failWith !== null) {
+      return failed(tap.failWith);
+    }
+    return { ok: true, queued: false, id: null };
   }
   const config = resolveMailConfig(env);
   if (config.provider === "console") {
