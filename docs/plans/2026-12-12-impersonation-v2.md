@@ -79,7 +79,7 @@ Removed: `users.errors.impersonation-log-failed` (code and both texts). Better-a
 
 ## T1. Core attribution: `OrgContext.impersonatedBy`, `AuditLog.impersonatedBy`
 
-**Branch:** `feat/impersonation-attribution` (into `feat/impersonation-v2`) · Depends on: none · Status: todo · Security review: via the `gato-ship` diff trigger (touches `org-context.ts`).
+**Branch:** `feat/impersonation-attribution` (into `feat/impersonation-v2`) · Depends on: none · Status: done · Security review: via the `gato-ship` diff trigger (touches `org-context.ts`).
 
 Versions: none (integration branch). Final bump: `core`, `audit-logs`.
 
@@ -118,7 +118,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-code-review`.
 
 ## T2. Reason, start command, closed direct endpoint
 
-**Branch:** `feat/impersonation-start` · Depends on: none · Status: todo · **Security review: required** (auth hook, new command, endpoint closure).
+**Branch:** `feat/impersonation-start` · Depends on: none · Status: done · **Security review: required** (auth hook, new command, endpoint closure).
 
 Versions: none (integration branch).
 
@@ -169,7 +169,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-security-review`; `ga
 
 ## T3. Server-side start and stop events, audit subscriber, removal of the browser log commands
 
-**Branch:** `feat/impersonation-events` · Depends on: T1, T2 · Status: todo · **Security review: required** (auth hooks).
+**Branch:** `feat/impersonation-events` · Depends on: T1, T2 · Status: done · **Security review: required** (auth hooks).
 
 Versions: none (integration branch). Final bump: `core`, `audit-logs`.
 
@@ -217,7 +217,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-security-review`; `ga
 
 ## T4. Session duration and banner countdown
 
-**Branch:** `feat/impersonation-duration` · Depends on: T3 · Status: todo.
+**Branch:** `feat/impersonation-duration` · Depends on: T3 · Status: done.
 
 Versions: none (integration branch). Final bump: `core`, `packages/env`.
 
@@ -251,7 +251,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run verify --prefix pa
 
 ## T5. Blocked actions: paths, commands, architecture test
 
-**Branch:** `feat/impersonation-block` · Depends on: T1 · Status: todo · **Security review: required**.
+**Branch:** `feat/impersonation-block` · Depends on: T1 · Status: done · **Security review: required**.
 
 Versions: none (integration branch). Final bump: `core`, `api-keys`.
 
@@ -300,7 +300,7 @@ Gates: `npm run verify`; `npm run test:integration`; `gato-security-review`; `ga
 
 ## T6. Notice email and `IMPERSONATION_NOTIFY`
 
-**Branch:** `feat/impersonation-notice` · Depends on: T3 · Status: todo.
+**Branch:** `feat/impersonation-notice` · Depends on: T3 · Status: done.
 
 Versions: none (integration branch). Final bump: `core`, `packages/env`.
 
@@ -350,9 +350,9 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run verify --prefix pa
 
 ## T7. Docs, ADR, upgrade notes, e2e, versions
 
-**Branch:** `docs/impersonation-v2` (final pull request is `feat/impersonation-v2` into `main`) · Depends on: T3, T4, T5, T6 · Status: todo.
+**Branch:** `docs/impersonation-v2` (final pull request is `feat/impersonation-v2` into `main`) · Depends on: T3, T4, T5, T6 · Status: part 1 done (ADR-92, versions, upgrade notes in the ADR); e2e and blocked-button UI hints deferred.
 
-Versions (the one bump, in the final pull request): `gato/modules/core.json` minor (0.63.3 -> 0.65.0 (0.64.0 went to the mail API): new env variables, behavior changes, new columns, `defineCommand` option); `gato/modules/audit-logs.json` minor (0.7.0 -> 0.8.0: new column, actions, view) and add `"requiresCore": ">=0.65.0"`; `gato/modules/api-keys.json` patch (0.8.0 -> 0.8.1) with `requiresCore` raised to `>=0.64.0`; `packages/env/package.json` minor (0.3.0 -> 0.4.0); `jobs` unchanged (finding 10); GatoJS package version by release automation. Check `npm run gato -- doctor --files` and `npm run verify --prefix packages/gato-cli`.
+Versions (the one bump, in the final pull request): `gato/modules/core.json` minor (0.63.3 -> 0.65.0 (0.64.0 went to the mail API): new env variables, behavior changes, new columns, `defineCommand` option); `gato/modules/audit-logs.json` minor (0.7.0 -> 0.8.0: new column, actions, view) and add `"requiresCore": ">=0.65.0"`; `gato/modules/api-keys.json` patch (0.8.0 -> 0.8.1) with `requiresCore` raised to `>=0.65.0`; `packages/env/package.json` minor (0.3.0 -> 0.4.0); `jobs` unchanged (finding 10); GatoJS package version by release automation. Check `npm run gato -- doctor --files` and `npm run verify --prefix packages/gato-cli`.
 
 Seams:
 
@@ -384,7 +384,7 @@ Not applicable (docs, e2e). The gate steps are `npm run verify`, `npm run test:e
 | `AuditLog.impersonatedBy` (nullable, indexed with `organizationId`) | `prisma/schema/audit-logs.prisma` | T1 |
 | Project migration `impersonation-v2` (not committed in the kit) | upgrade note | T7 |
 | `IMPERSONATION_SESSION_SECONDS` (60 to 28800, default 1800) | `packages/env`, `.env.example` | T4 |
-| `IMPERSONATION_NOTIFY` (default true) | `packages/env`, `.env.example` | T6 |
+| `IMPERSONATION_NOTIFY` (default false, owner decision 2026-12-13) | `packages/env`, `.env.example` | T6 |
 
 ## Open risks
 

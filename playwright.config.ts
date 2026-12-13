@@ -70,12 +70,17 @@ export default defineConfig({
             "**/production-bypass.spec.ts",
             "**/jobs-admin.spec.ts",
             "**/user-suspension.spec.ts",
+            "**/impersonation.spec.ts",
           ],
           use: { baseURL: baseUrlFor(E2E_PORTS.core) },
         },
         {
           name: "multi-org",
-          testMatch: ["**/multi-org.spec.ts", "**/user-suspension.spec.ts"],
+          testMatch: [
+            "**/multi-org.spec.ts",
+            "**/user-suspension.spec.ts",
+            "**/impersonation.spec.ts",
+          ],
           use: { baseURL: baseUrlFor(E2E_PORTS.multiOrg) },
         },
       ],

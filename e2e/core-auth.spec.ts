@@ -12,7 +12,7 @@ import {
 } from "./helpers";
 
 const JAN = {
-  name: "Jan Testowy",
+  name: "John Tester",
   email: "jan@test.pl",
   password: "JanPassword123!",
   newPassword: "JanNewPassword456!",
@@ -20,8 +20,8 @@ const JAN = {
 
 test.describe.configure({ mode: "serial" });
 
-test.describe("rdzeń: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
-  test("admin zaprasza Jana, Jan ustawia hasło i loguje się", async ({
+test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
+  test("the admin invites John, John sets a password and signs in", async ({
     page,
   }) => {
     await signIn(page, E2E_ADMIN.email, E2E_ADMIN.password);
@@ -61,7 +61,7 @@ test.describe("rdzeń: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     ).toBeVisible();
   });
 
-  test("rejestracja bez zaproszenia zwraca 403", async ({
+  test("sign-up without an invitation returns 403", async ({
     request,
     baseURL,
   }) => {
@@ -76,7 +76,7 @@ test.describe("rdzeń: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     expect(response.status()).toBe(403);
   });
 
-  test("reset hasła przez forgot-password", async ({ page }) => {
+  test("password reset through forgot-password", async ({ page }) => {
     await page.goto("/forgot-password");
     await page.getByLabel(LABELS.email).fill(JAN.email);
     await page.getByRole("button", { name: LABELS.sendLink }).click();
