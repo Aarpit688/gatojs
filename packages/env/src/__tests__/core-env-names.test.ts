@@ -53,6 +53,7 @@ describe("CORE_ENV_NAMES", () => {
         "BETTER_AUTH_SECRET",
         "DATABASE_URL",
         "EMAIL_FROM",
+        "IMPERSONATION_NOTIFY",
         "IMPERSONATION_SESSION_SECONDS",
         "LOG_LEVEL",
         "MAIL_PROVIDER",
