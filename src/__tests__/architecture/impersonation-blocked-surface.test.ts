@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import {
@@ -189,7 +189,46 @@ function commandsIn(file: string): FoundCommand[] {
   return found;
 }
 
-const FOUND_COMMANDS = sourceFiles(SRC).flatMap(commandsIn);
+interface GatoState {
+  modules: Record<string, { manifest: { files: string[] } }>;
+  projectModules?: Record<string, { manifest: { files: string[] } }>;
+}
+
+function globToRegExp(glob: string): RegExp {
+  const pattern = glob
+    .split("**")
+    .map((part) =>
+      part
+        .split("*")
+        .map((piece) => piece.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+        .join("[^/]*"),
+    )
+    .join(".*");
+  return new RegExp(`^${pattern}$`);
+}
+
+function matchesAnyGlob(path: string, globs: string[]): boolean {
+  return globs.some((glob) => globToRegExp(glob).test(path));
+}
+
+function manifestGlobs(modules: GatoState["modules"] | undefined): string[] {
+  return Object.values(modules ?? {}).flatMap((entry) => entry.manifest.files);
+}
+
+function isGatoOwned(path: string, state: GatoState): boolean {
+  return (
+    !matchesAnyGlob(path, manifestGlobs(state.projectModules)) &&
+    matchesAnyGlob(path, manifestGlobs(state.modules))
+  );
+}
+
+const GATO_STATE = JSON.parse(
+  readFileSync(join(ROOT, ".gato/state.json"), "utf8"),
+) as GatoState;
+
+const FOUND_COMMANDS = sourceFiles(SRC)
+  .filter((file) => isGatoOwned(relative(ROOT, file), GATO_STATE))
+  .flatMap(commandsIn);
 
 function installedEndpointPaths(): string[] {
   const files = [
@@ -288,6 +327,25 @@ describe("every command is classified for impersonation", () => {
     );
 
     expect(unclassified).toEqual([]);
+  });
+
+  it("ignores commands that live in a project module", () => {
+    const state: GatoState = {
+      modules: {
+        core: { manifest: { files: ["src/features/users/**"] } },
+      },
+      projectModules: {
+        invoices: { manifest: { files: ["src/features/invoices/**"] } },
+      },
+    };
+
+    expect(
+      isGatoOwned("src/features/invoices/services/commands/issue.ts", state),
+    ).toBe(false);
+    expect(
+      isGatoOwned("src/features/users/services/commands/ban.ts", state),
+    ).toBe(true);
+    expect(isGatoOwned("src/features/unknown/x.ts", state)).toBe(false);
   });
 
   it("lists no key as both flagged and unflagged", () => {
