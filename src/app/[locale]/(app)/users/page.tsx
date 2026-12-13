@@ -15,7 +15,7 @@ export default async function UsersPage({ params }: UsersPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const { userId, userRole, organizationId, orgRole } =
+  const { userId, userRole, organizationId, orgRole, impersonatedBy } =
     await requireModuleAccess("users");
 
   if (isGlobalAdmin(userRole)) {
@@ -29,6 +29,7 @@ export default async function UsersPage({ params }: UsersPageProps) {
         organizationId={organizationId}
         currentOrgRole={orgRole}
         multiOrg={env.MULTI_ORG}
+        impersonating={impersonatedBy !== null}
       />
     );
   }

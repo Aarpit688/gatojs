@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { pl, enUS } from "date-fns/locale";
 import type { Locale as DateFnsLocale } from "date-fns";
-import { Users as UsersIcon } from "lucide-react";
+import { Plus, Users as UsersIcon } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
@@ -29,6 +29,7 @@ interface UsersManagerProps {
   organizationId: string;
   currentOrgRole: OrgRole | null;
   multiOrg: boolean;
+  impersonating: boolean;
 }
 
 export function UsersManager({
@@ -39,6 +40,7 @@ export function UsersManager({
   organizationId,
   currentOrgRole,
   multiOrg,
+  impersonating,
 }: UsersManagerProps) {
   const t = useTranslations("users");
   const translateAny = useTranslations();
@@ -86,6 +88,7 @@ export function UsersManager({
         organizationId,
         orgRole: currentOrgRole,
         multiOrg,
+        impersonating,
       },
       null,
       handleImpersonate,
@@ -102,6 +105,7 @@ export function UsersManager({
     currentUserRole,
     currentOrgRole,
     multiOrg,
+    impersonating,
     organizationId,
     adminImpersonation,
     handleImpersonate,
@@ -112,8 +116,20 @@ export function UsersManager({
       <PageHeader
         title={t("title")}
         description={t("description")}
-        actions={<InviteUserDialog viewer={viewer} />}
+        actions={
+          impersonating ? (
+            <Button disabled>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("invite-user")}
+            </Button>
+          ) : (
+            <InviteUserDialog viewer={viewer} />
+          )
+        }
       />
+      {impersonating && (
+        <p className="text-sm text-muted-foreground">{t("blocked-hint")}</p>
+      )}
       <Card>
         <CardContent className="space-y-4">
           {users.length === 0 ? (

@@ -64,9 +64,16 @@ const declaredScopes = registry.flatMap(
   (moduleDef) => moduleDef.apiScopes ?? [],
 );
 
-export function ApiKeysManager({ keys }: { keys: ApiKeyRow[] }) {
+export function ApiKeysManager({
+  keys,
+  impersonating,
+}: {
+  keys: ApiKeyRow[];
+  impersonating: boolean;
+}) {
   const router = useRouter();
   const t = useTranslations("api-keys");
+  const tu = useTranslations("users");
   const root = useTranslations();
   const locale = useLocale();
   const timeZone = useTimezone();
@@ -160,7 +167,7 @@ export function ApiKeysManager({ keys }: { keys: ApiKeyRow[] }) {
     locale,
     timeZone,
     now,
-    pending: busy,
+    pending: busy || impersonating,
     onRevoke: handleRevoke,
     onDelete: handleDelete,
   });
@@ -173,12 +180,16 @@ export function ApiKeysManager({ keys }: { keys: ApiKeyRow[] }) {
         title={t("title")}
         description={t("description")}
         actions={
-          <Button onClick={() => setFormOpen(true)}>
+          <Button onClick={() => setFormOpen(true)} disabled={impersonating}>
             <Plus className="mr-2 h-4 w-4" />
             {t("create")}
           </Button>
         }
       />
+
+      {impersonating && (
+        <p className="text-sm text-muted-foreground">{tu("blocked-hint")}</p>
+      )}
 
       {keys.length === 0 ? (
         <div className="py-12 text-center text-muted-foreground">

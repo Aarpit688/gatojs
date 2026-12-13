@@ -35,6 +35,7 @@ export interface UserAccountViewer {
   organizationId: string;
   orgRole: OrgRole | null;
   multiOrg: boolean;
+  impersonating?: boolean;
 }
 
 export function buildUserAccountColumns(
@@ -119,7 +120,7 @@ export function buildUserAccountColumns(
                 variant="ghost"
                 size="icon"
                 onClick={() => onImpersonate(row.original.id)}
-                disabled={pendingId !== null}
+                disabled={pendingId !== null || viewer.impersonating === true}
                 aria-label={t("action-impersonate")}
                 title={t("action-impersonate")}
               >
