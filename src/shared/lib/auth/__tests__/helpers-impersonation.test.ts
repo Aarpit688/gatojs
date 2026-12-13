@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockGetSession, mockPrisma } = vi.hoisted(() => {
-  const sessionRows = (args: { where?: { id?: string; token?: string } }) =>
+  const sessionRows = (args: {
+    where?: { id?: string; token?: string };
+  }): { impersonationReason: string | null } =>
     args.where?.id === "s-1" || args.where?.token === "tok-1"
       ? { impersonationReason: "TICKET-42" }
       : { impersonationReason: "OTHER-SESSION-REASON" };
@@ -75,18 +77,13 @@ describe("getCurrentUserWithImpersonation", () => {
 
   it("returns a null reason for an impersonating session whose row has none", async () => {
     sessionOf({ impersonatedBy: "u-super", expiresAt: EXPIRES_AT });
-    mockPrisma.session.findUnique.mockResolvedValueOnce({
+    const nullReasonRow = (): { impersonationReason: string | null } => ({
       impersonationReason: null,
     });
-    mockPrisma.session.findUniqueOrThrow.mockResolvedValueOnce({
-      impersonationReason: null,
-    });
-    mockPrisma.session.findFirst.mockResolvedValueOnce({
-      impersonationReason: null,
-    });
-    mockPrisma.session.findFirstOrThrow.mockResolvedValueOnce({
-      impersonationReason: null,
-    });
+    mockPrisma.session.findUnique.mockResolvedValueOnce(nullReasonRow());
+    mockPrisma.session.findUniqueOrThrow.mockResolvedValueOnce(nullReasonRow());
+    mockPrisma.session.findFirst.mockResolvedValueOnce(nullReasonRow());
+    mockPrisma.session.findFirstOrThrow.mockResolvedValueOnce(nullReasonRow());
 
     const result = await getCurrentUserWithImpersonation();
 
