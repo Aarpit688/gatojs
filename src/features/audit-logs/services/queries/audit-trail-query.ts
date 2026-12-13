@@ -39,5 +39,5 @@ export async function getEntityAuditTrailQuery(
   });
 
   const impersonators = await loadImpersonators(rows);
-  return rows.map((row) => toAuditLogRow(row, impersonators));
+  return rows.map((row) => toAuditLogRow(row, impersonators, context.userId));
 }

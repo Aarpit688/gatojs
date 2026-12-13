@@ -35,7 +35,7 @@ function buildWhere(
 export async function listAuditLogsQuery(
   input: unknown,
 ): Promise<PaginatedResult<AuditLogRow>> {
-  const { organizationId } = await requireModuleAccess(MODULE_KEY);
+  const { organizationId, userId } = await requireModuleAccess(MODULE_KEY);
   const filters = auditLogFiltersSchema.parse(input);
   const where = buildWhere(organizationId, filters);
 
@@ -53,7 +53,7 @@ export async function listAuditLogsQuery(
   const impersonators = await loadImpersonators(rows);
 
   return {
-    items: rows.map((row) => toAuditLogRow(row, impersonators)),
+    items: rows.map((row) => toAuditLogRow(row, impersonators, userId)),
     totalItems,
     totalPages: Math.ceil(totalItems / filters.pageSize),
     currentPage: filters.page,

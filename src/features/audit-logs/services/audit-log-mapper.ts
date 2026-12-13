@@ -46,9 +46,28 @@ export async function loadImpersonators(
   return new Map(users.map((user) => [user.id, user]));
 }
 
+const IMPERSONATION_STARTED_ACTION = "impersonation.started";
+
+function newDataFor(record: AuditLogRecord, viewerUserId: string): unknown {
+  const viewerIsImpersonationTarget =
+    record.action === IMPERSONATION_STARTED_ACTION &&
+    record.entityId === viewerUserId;
+  if (
+    !viewerIsImpersonationTarget ||
+    typeof record.newData !== "object" ||
+    record.newData === null
+  ) {
+    return record.newData;
+  }
+  return Object.fromEntries(
+    Object.entries(record.newData).filter(([key]) => key !== "reason"),
+  );
+}
+
 export function toAuditLogRow(
   record: AuditLogRecord,
   impersonators: ImpersonatorsById,
+  viewerUserId: string,
 ): AuditLogRow {
   return {
     id: record.id,
@@ -58,12 +77,9 @@ export function toAuditLogRow(
     entityId: record.entityId,
     actor: record.user,
     oldData: record.oldData,
-    newData: record.newData,
+    newData: newDataFor(record, viewerUserId),
     channel: record.channel,
     serviceMode: record.serviceMode,
-    impersonatedBy:
-      record.impersonatedBy === null
-        ? null
-        : (impersonators.get(record.impersonatedBy) ?? null),
+    impersonatedBy: impersonators.get(record.impersonatedBy ?? "") ?? null,
   };
 }

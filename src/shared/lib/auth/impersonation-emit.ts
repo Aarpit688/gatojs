@@ -14,11 +14,10 @@ async function actorHasMembership(
   organizationId: string,
   actorUserId: string,
 ): Promise<boolean> {
-  const membership = await prisma.member.findFirst({
+  const memberships = await prisma.member.count({
     where: { organizationId, userId: actorUserId },
-    select: { id: true },
   });
-  return membership !== null;
+  return memberships > 0;
 }
 
 function logPhase(phase: ImpersonationPhase, emit: ImpersonationEmit): void {
@@ -46,24 +45,22 @@ export async function recordImpersonation(
   session: ImpersonationSession,
 ): Promise<void> {
   try {
-    const organizationId = session.activeOrganizationId;
-    if (!organizationId) {
-      logger.error("[AUTH] impersonation event skipped", {
-        phase,
-        sessionId: session.id,
-        reason: "no active organization",
-      });
-      return;
-    }
-    const membership = await actorHasMembership(
-      organizationId,
-      session.impersonatedBy,
-    );
+    const membership = session.activeOrganizationId
+      ? await actorHasMembership(
+          session.activeOrganizationId,
+          session.impersonatedBy,
+        )
+      : false;
     const emit =
       phase === "started"
         ? buildImpersonationStarted(session, membership)
         : buildImpersonationStopped(session, new Date(), membership);
     if (emit === null) {
+      logger.error("[AUTH] impersonation event skipped", {
+        phase,
+        sessionId: session.id,
+        reason: "no active organization",
+      });
       return;
     }
     logPhase(phase, emit);
