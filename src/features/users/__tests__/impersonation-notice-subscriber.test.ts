@@ -32,6 +32,12 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
 }));
 vi.mock("@/env", () => ({ env: envMock }));
+vi.mock("@/server-registry.generated", () => ({
+  moduleJobs: [],
+  moduleSchedules: [],
+  jobRuntimes: [],
+  gatoConfig: {},
+}));
 vi.mock("@/i18n/config", () => ({
   locales: ["pl", "en"],
   get defaultLocale() {
@@ -203,7 +209,7 @@ describe("users impersonation notice subscriber: what is sent", () => {
     expect(sent.to).toBe("target@example.com");
     expect(sent.locale).toBe("pl");
     expect(sent.subject).toBe("Ktoś z zespołu wsparcia otworzył Twoje konto");
-    expect(sent.delivery).toBe("direct");
+    expect(sent.delivery).toBe("console");
     expect(sent.html).toContain("Acme");
   });
 

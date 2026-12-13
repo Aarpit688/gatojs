@@ -42,5 +42,6 @@ describe("createMemoryJobRuntime: an entry for a job missing from the registry",
     expect(runs[0].attempts).toBe(0);
     expect(runs[0].error).toBeInstanceOf(JobPayloadError);
     expect((runs[0].error as Error).message).toBe("unknown job ghost.vanish");
+    expect((runs[0].error as JobPayloadError).code).toBe("unknown-job");
   });
 });

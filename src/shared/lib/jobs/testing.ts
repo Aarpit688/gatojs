@@ -63,7 +63,7 @@ function organizationField(
 function parseEntry(registry: JobRegistry, entry: JobOutboxEntry): ParsedJob {
   const job = registry.job(entry.job);
   if (job === undefined) {
-    throw new JobPayloadError(`unknown job ${entry.job}`);
+    throw new JobPayloadError(`unknown job ${entry.job}`, "unknown-job");
   }
   const roundTripped: unknown = JSON.parse(JSON.stringify(entry.envelope));
   return { job, ...parseEnvelope(job, roundTripped) };

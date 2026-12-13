@@ -38,7 +38,8 @@ A module sends mail through `sendEmail` from `@/shared/lib/mail` and never touch
 
 1. **Template:** `src/features/<x>/emails/<name>.tsx` with `defineEmail({ id: "<x>.<name>", props, subject, render })`. Keep `messages` per locale in a typed `LocalizedMessages` object next to the template (`pl` and `en`); `next-intl` is not available in the worker.
 2. **Send:** `await sendEmail({ template, to, props, locale })`. Pass the recipient's `locale` (default is `defaultLocale`). The result is `{ ok: true, ... }` or `{ ok: false, code }`; a provider failure does not throw. Mail is sent directly; there is no `organizationId` option yet (organization context and queued delivery are deferred, ADR-93).
-3. **Secrets:** mark a template or a call `sensitive: true` when the body carries a link with a secret.
+3. **Secrets:** mark a template or a call `sensitive: true` when the body carries a credential or a one-time link; sensitive mail is never queued.
+   **Organization and queue:** `organizationId` must come from `getOrgContext()` or the triggering event's origin, never from user input; inside an organization scope a different `organizationId` throws `MailOptionsError`. With `tx`, `mail.queue-failed` means the transaction is aborted: treat it as fatal. In `auto` without `tx`, a transient queue failure is not retried directly.
 4. **Test:** `captureMail()` from `@/shared/lib/mail/testing` records what was sent without a provider, a network or mailpit.
 5. Never import `nodemailer`, `resend` or the mail config of `@gatojs/env` in a module, and never import other files under `@/shared/lib/mail/`.
 

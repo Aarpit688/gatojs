@@ -74,6 +74,7 @@ async function notifyTarget(event: StartedEvent) {
       actor: actor?.role === "superadmin" ? "service-team" : "administrator",
     },
     locale: defaultLocale,
+    organizationId: event.organizationId,
   });
   if (!result.ok) {
     logger.error("Impersonation notice was not sent", {

@@ -13,6 +13,14 @@
     "jobs.organization-schedules-tick": {
       "stability": "stable",
       "description": "Every minute, enqueues the organization schedules that are due; runs one at a time"
+    },
+    "jobs.send-mail": {
+      "stability": "stable",
+      "description": "Queued organization mail, 5 attempts; Redis keeps done jobs 1 h, failed 7 days; Postgres outbox (body, recipient) pruned 7 days after dispatch"
+    },
+    "jobs.send-system-mail": {
+      "stability": "stable",
+      "description": "Delivers app-wide mail queued by sendEmail without an organization; same retries and retention as jobs.send-mail"
     }
   },
   "schedules": {

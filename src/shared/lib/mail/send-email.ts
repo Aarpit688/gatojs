@@ -7,19 +7,32 @@ import type { EmailDefinition } from "./define-email";
 import { MailOptionsError, MailPropsError, type MailErrorCode } from "./errors";
 import { firstLink } from "./first-link";
 import { maskEmail } from "./mask-email";
+import { observeMail } from "./observe";
+import { enqueueMail, type EnqueueMailOutcome } from "./queue";
+import { currentOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
+import { redactAddress } from "./redact";
 import { htmlToText, renderEmail } from "./render";
-import { getMailTap } from "./tap";
+import { getMailTap, type CapturedMail } from "./tap";
 import { hasHeaderBreak, isSingleAddress } from "./validate";
 
 const CONSOLE_LINE = "[MAIL] mail provider is console, email not sent";
 const FAILURE_LINE = "[MAIL] Failed to send email";
+const QUEUE_FALLBACK_LINE = "[MAIL] queued delivery refused, sending directly";
+const QUEUE_ERROR_LINE = "[MAIL] Failed to queue email";
 const AUTO_SUBMITTED_HEADERS = { "Auto-Submitted": "auto-generated" };
+const DELIVERY_MODES = ["auto", "queued", "direct"] as const;
+
+export type MailDelivery = (typeof DELIVERY_MODES)[number];
 
 type CommonInput = {
   to: string;
   locale?: Locale;
   sensitive?: boolean;
   attachments?: readonly unknown[];
+  delivery?: MailDelivery;
+  idempotencyKey?: string;
+  tx?: unknown;
+  organizationId?: string;
 };
 
 export type SendEmailInput<S extends z.ZodType = z.ZodType> = (
@@ -61,10 +74,6 @@ function describeIssues(issues: readonly z.core.$ZodIssue[]): string {
   return issues
     .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.code}`)
     .join("; ");
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 async function composeFromTemplate<S extends z.ZodType>(
@@ -111,18 +120,6 @@ function compose(
   return composeRaw(input);
 }
 
-function redactAddress(error: unknown, to: string): string {
-  const message = error instanceof Error ? error.message : String(error);
-  const localPart = to.slice(0, to.indexOf("@"));
-  const pattern = new RegExp(
-    `${escapeRegExp(to)}|${escapeRegExp(localPart)}`,
-    "gi",
-  );
-  return message.replace(pattern, (match) =>
-    match.toLowerCase() === to.toLowerCase() ? maskEmail(to) : "***",
-  );
-}
-
 function logConsole(
   to: string,
   message: ComposedMessage,
@@ -141,6 +138,131 @@ function linkField(html: string): { firstLink?: string } {
   return link === null ? {} : { firstLink: link };
 }
 
+type DecidedMail = Omit<CapturedMail, "delivery" | "error">;
+
+function assertDeliveryOptions(
+  input: SendEmailInput,
+  sensitive: boolean,
+): void {
+  if (
+    input.delivery !== undefined &&
+    !DELIVERY_MODES.includes(input.delivery)
+  ) {
+    throw new MailOptionsError(
+      `Unknown mail delivery "${String(input.delivery)}"`,
+    );
+  }
+  if (
+    input.organizationId !== undefined &&
+    (typeof input.organizationId !== "string" || input.organizationId === "")
+  ) {
+    throw new MailOptionsError("organizationId must be a non-empty string");
+  }
+  const scopedOrganization = currentOrganizationScope();
+  if (
+    scopedOrganization !== undefined &&
+    input.organizationId !== undefined &&
+    input.organizationId !== scopedOrganization
+  ) {
+    throw new MailOptionsError(
+      "organizationId differs from the active organization scope",
+    );
+  }
+  if (sensitive && input.delivery === "queued") {
+    throw new MailOptionsError("Sensitive mail is never queued");
+  }
+}
+
+function queueFailureCode(outcome: EnqueueMailOutcome): MailErrorCode {
+  return !outcome.queued && outcome.reason === "too-large"
+    ? "mail.too-large"
+    : "mail.queue-failed";
+}
+
+function warnsOnFallback(outcome: EnqueueMailOutcome): boolean {
+  return (
+    !outcome.queued &&
+    (outcome.reason === "unknown-job" || outcome.reason === "refused")
+  );
+}
+
+async function tryEnqueue(
+  mail: DecidedMail,
+  input: SendEmailInput,
+): Promise<EnqueueMailOutcome | null> {
+  try {
+    return await enqueueMail(
+      {
+        to: mail.to,
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
+        templateId: mail.templateId,
+      },
+      {
+        organizationId: mail.organizationId,
+        idempotencyKey: input.idempotencyKey,
+        tx: input.tx,
+      },
+    );
+  } catch (error) {
+    logger.error(QUEUE_ERROR_LINE, {
+      toMasked: maskEmail(mail.to),
+      ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      err: error instanceof Error ? error.name : "unknown",
+    });
+    return null;
+  }
+}
+
+function queuedResult(
+  mail: DecidedMail,
+  error: MailErrorCode | null,
+): SendEmailResult {
+  observeMail({ ...mail, delivery: "queued", error });
+  return error === null ? { ok: true, queued: true, id: null } : failed(error);
+}
+
+async function deliverDirectly(mail: DecidedMail): Promise<SendEmailResult> {
+  // WHY: @/env re-exports the server registry, which loads subscribers that import this file.
+  const { env } = await import("@/env");
+  const config = resolveMailConfig(env);
+  const delivery =
+    config.provider === "console" && config.explicit ? "console" : "direct";
+  const tap = getMailTap();
+  if (tap !== null) {
+    observeMail({ ...mail, delivery, error: tap.failWith });
+    return tap.failWith === null
+      ? { ok: true, queued: false, id: null }
+      : failed(tap.failWith);
+  }
+  if (config.provider === "console") {
+    logConsole(mail.to, mail, env.TARGET_ENV);
+    observeMail({ ...mail, delivery, error: null });
+    return { ok: true, queued: false, id: null };
+  }
+  try {
+    const delivered = await deliverMessage(config, {
+      from: env.EMAIL_FROM,
+      to: mail.to,
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+      headers: AUTO_SUBMITTED_HEADERS,
+    });
+    observeMail({ ...mail, delivery, error: null });
+    return { ok: true, queued: false, id: delivered.id };
+  } catch (error) {
+    logger.error(FAILURE_LINE, {
+      toMasked: maskEmail(mail.to),
+      ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      err: redactAddress(error, mail.to),
+    });
+    observeMail({ ...mail, delivery, error: "mail.provider-failed" });
+    return failed("mail.provider-failed");
+  }
+}
+
 export async function sendEmail<S extends z.ZodType>(
   input: SendEmailInput<S>,
 ): Promise<SendEmailResult> {
@@ -151,6 +273,11 @@ export async function sendEmail<S extends z.ZodType>(
       'Raw mail takes "trustedHtml"; the "html" field was renamed',
     );
   }
+  const sensitive = isSensitive(
+    "template" in input ? input.template : undefined,
+    input,
+  );
+  assertDeliveryOptions(input as SendEmailInput, sensitive);
   if (!isSingleAddress(input.to)) {
     return failed("mail.invalid-recipient");
   }
@@ -161,55 +288,37 @@ export async function sendEmail<S extends z.ZodType>(
   if (message.subject === "" || hasHeaderBreak(message.subject)) {
     return failed("mail.invalid-header");
   }
-  const tap = getMailTap();
-  if (tap !== null) {
-    tap.record({
-      templateId: message.templateId,
-      props: "template" in input ? input.props : null,
-      locale,
-      to: input.to,
-      subject: message.subject,
-      html: message.html,
-      text: message.text,
-      delivery: "direct",
-      sensitive: isSensitive(
-        "template" in input ? input.template : undefined,
-        input,
-      ),
-      organizationId: null,
-      replyTo: null,
-      error: tap.failWith,
-    });
-    if (tap.failWith !== null) {
-      return failed(tap.failWith);
-    }
-    return { ok: true, queued: false, id: null };
+  const mail: DecidedMail = {
+    templateId: message.templateId,
+    props: "template" in input ? input.props : null,
+    locale,
+    to: input.to,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
+    sensitive,
+    organizationId: input.organizationId ?? null,
+    replyTo: null,
+  };
+  const delivery = input.delivery ?? "auto";
+  if (sensitive || delivery === "direct") {
+    return deliverDirectly(mail);
   }
-  // WHY: @/env re-exports the server registry, which loads subscribers that import this file.
-  const { env } = await import("@/env");
-  const config = resolveMailConfig(env);
-  if (config.provider === "console") {
-    logConsole(input.to, message, env.TARGET_ENV);
-    return { ok: true, queued: false, id: null };
+  const outcome = await tryEnqueue(mail, input as SendEmailInput);
+  if (outcome === null) {
+    return queuedResult(mail, "mail.queue-failed");
   }
-  try {
-    const delivered = await deliverMessage(config, {
-      from: env.EMAIL_FROM,
-      to: input.to,
-      subject: message.subject,
-      html: message.html,
-      text: message.text,
-      headers: AUTO_SUBMITTED_HEADERS,
-    });
-    return { ok: true, queued: false, id: delivered.id };
-  } catch (error) {
-    logger.error(FAILURE_LINE, {
-      toMasked: maskEmail(input.to),
-      ...(message.templateId === null
-        ? {}
-        : { templateId: message.templateId }),
-      err: redactAddress(error, input.to),
-    });
-    return failed("mail.provider-failed");
+  if (outcome.queued) {
+    return queuedResult(mail, null);
   }
+  if (delivery === "queued") {
+    return queuedResult(mail, queueFailureCode(outcome));
+  }
+  if (warnsOnFallback(outcome)) {
+    logger.warn(QUEUE_FALLBACK_LINE, {
+      ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      reason: outcome.reason,
+    });
+  }
+  return deliverDirectly(mail);
 }

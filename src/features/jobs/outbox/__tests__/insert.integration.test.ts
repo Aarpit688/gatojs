@@ -438,6 +438,7 @@ describe("outbox envelope size cap", () => {
     await expect(attempt).rejects.toBeInstanceOf(JobPayloadError);
     await expect(attempt).rejects.toThrow("invoices.render-pdf");
     await expect(attempt).rejects.toThrow("600");
+    await expect(attempt).rejects.toMatchObject({ code: "too-large" });
     expect(await allRows()).toEqual([]);
   });
 

@@ -52,11 +52,13 @@ describe("jobs module declarations", () => {
     });
   });
 
-  it("declares the prune, purge-organization and organization-schedules-tick jobs and their schedules", () => {
+  it("declares the prune, purge-organization, organization-schedules-tick and mail jobs and their schedules", () => {
     expect(Object.keys(jobs).sort()).toEqual([
       "jobs.organization-schedules-tick",
       "jobs.outbox-prune",
       "jobs.purge-organization",
+      "jobs.send-mail",
+      "jobs.send-system-mail",
     ]);
     expect(Object.keys(schedules).sort()).toEqual([
       "jobs.organization-schedules-tick-minutely",
