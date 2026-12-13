@@ -20,11 +20,8 @@ function localeFromCookie(header: string | null): Locale | null {
 }
 
 function localeFromReferer(header: string | null): Locale | null {
-  if (header === null) {
-    return null;
-  }
   try {
-    return supportedLocale(new URL(header).pathname.split("/")[1]);
+    return supportedLocale(new URL(header ?? "").pathname.split("/")[1]);
   } catch {
     return null;
   }

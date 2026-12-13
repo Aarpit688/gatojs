@@ -45,7 +45,9 @@ export const organizationInvitationEmail = defineEmail({
   }),
   sensitive: true,
   subject: ({ locale, props }) =>
-    pickMessages(messages, locale).subject(props.organizationName),
+    pickMessages(messages, locale).subject(
+      props.organizationName.replace(/[\r\n]+/g, " "),
+    ),
   render: ({ locale, props }) => {
     const text = pickMessages(messages, locale);
     return (
