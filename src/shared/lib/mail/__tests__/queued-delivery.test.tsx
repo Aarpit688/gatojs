@@ -112,6 +112,7 @@ async function installMemoryRuntime(
       if (bytes > ENVELOPE_LIMIT) {
         throw new jobsLib.JobPayloadError(
           `job ${entry.job} envelope is ${bytes} bytes, over the ${ENVELOPE_LIMIT} byte limit`,
+          "too-large",
         );
       }
       if (

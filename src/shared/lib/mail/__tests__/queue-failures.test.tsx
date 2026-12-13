@@ -62,7 +62,7 @@ function sendRaw(extra: Record<string, unknown> = {}) {
 }
 
 function payloadError(code: string, message: string): Error {
-  return Object.assign(new runtime.JobPayloadError(message), { code });
+  return new runtime.JobPayloadError(message, code as never);
 }
 
 beforeEach(async () => {
