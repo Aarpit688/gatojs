@@ -3,7 +3,9 @@ export type SenderAddress = { name?: string; address: string };
 type ParsedSender = { name: string | null; address: string };
 
 const NAMED_SENDER = /^\s*"?([^"<>]*?)"?\s*<([^<>\s]+)>\s*$/;
-const FORBIDDEN_NAME_CHARACTER = /[\r\n\0<>"]/;
+// WHY: control and line-separator characters in a sender name enable header injection.
+// eslint-disable-next-line no-control-regex
+const FORBIDDEN_NAME_CHARACTER = /[\x00-\x1f\x7f\u0085\u2028\u2029<>"]/;
 const QUOTE_REQUIRED = /[,;:@()[\]\\]/;
 const SENDER_NAME_MAX_LENGTH = 100;
 
