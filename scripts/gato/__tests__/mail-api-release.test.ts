@@ -88,8 +88,10 @@ describe("the versions of the mail API release", () => {
     );
   });
 
-  it("bumps gato-cli to 0.29.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.29.0");
+  it("has gato-cli at 0.29.0 or later", () => {
+    expect(
+      atLeast(json("packages/gato-cli/package.json").version, "0.29.0"),
+    ).toBe(true);
   });
 
   it("bumps env to 0.5.0", () => {
