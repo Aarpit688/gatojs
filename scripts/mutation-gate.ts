@@ -1,5 +1,5 @@
 /* eslint-disable no-console -- a command-line script: the console is its output */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import {
   GateConfigError,
   checkMutationGate,
@@ -14,11 +14,23 @@ import { readTaskMode } from "./lib/read-task-mode";
 const GATO_CONFIG = "mutation-gate.json";
 const PROJECT_CONFIG = "mutation-gate.project.json";
 
+const TASK_REPORT_DIR = "reports/mutation-task";
+
 const DEFAULT_REPORTS = [
   "reports/mutation/mutation.json",
   "reports/mutation-integration/mutation.json",
-  "reports/mutation-task/mutation.json",
+  `${TASK_REPORT_DIR}/mutation.json`,
 ];
+
+function splitTaskReports(): string[] {
+  if (!existsSync(TASK_REPORT_DIR)) {
+    return [];
+  }
+  return readdirSync(TASK_REPORT_DIR)
+    .filter((name) => /^\d+$/.test(name))
+    .sort((left, right) => Number(left) - Number(right))
+    .map((name) => `${TASK_REPORT_DIR}/${name}/mutation.json`);
+}
 
 const isRepository = existsSync("gato/gato.json");
 const taskMode = readTaskMode(process.cwd());
@@ -63,7 +75,9 @@ const requested = process.argv.slice(2);
 const reportPaths =
   requested.length > 0
     ? requested
-    : DEFAULT_REPORTS.filter((path) => existsSync(path));
+    : [...DEFAULT_REPORTS, ...splitTaskReports()].filter((path) =>
+        existsSync(path),
+      );
 
 if (reportPaths.length === 0) {
   if (!isRepository && taskMode === "light") {
@@ -72,17 +86,27 @@ if (reportPaths.length === 0) {
     );
     process.exit(0);
   }
-  console.error("No mutation report. Run npm run test:mutation first.");
+  console.error(
+    "No mutation report. Run npm run test:mutation:task -- <files> or npm run test:mutation first.",
+  );
   process.exit(1);
 }
 
-const report = mergeReports(
-  reportPaths.map(
-    (path) => JSON.parse(readFileSync(path, "utf8")) as MutationReport,
-  ),
-);
+const readReport = (path: string) =>
+  JSON.parse(readFileSync(path, "utf8")) as MutationReport;
+const isSplitTaskReport = (path: string) =>
+  /^reports\/mutation-task\/\d+\/mutation\.json$/.test(path);
 
-const { violations, stale } = checkMutationGate(report, config);
+const reportGroups = [
+  reportPaths.filter((path) => !isSplitTaskReport(path)),
+  ...reportPaths.filter(isSplitTaskReport).map((path) => [path]),
+].filter((group) => group.length > 0);
+
+const results = reportGroups.map((group) =>
+  checkMutationGate(mergeReports(group.map(readReport)), config),
+);
+const violations = [...new Set(results.flatMap((result) => result.violations))];
+const stale = [...new Set(results.flatMap((result) => result.stale))];
 
 for (const violation of violations) {
   console.error(`Untested mutant in a critical file: ${violation}`);

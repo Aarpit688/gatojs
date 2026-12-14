@@ -149,7 +149,7 @@ in a project; put your own list in mutation-gate.project.json`.
 - Project, light, `critical: ["src/project/"]`, no report → exit 0, stdout
   `Mutation gate: no mutation report (task mode: light); run npm run test:mutation:task -- <files> to check src/project/.`
 - Project, strict, `critical: ["src/project/"]`, no report → exit 1, stderr
-  `No mutation report. Run npm run test:mutation first.` (today's text).
+  `No mutation report. Run npm run test:mutation:task -- <files> or npm run test:mutation first.`.
 - Project, either mode, `critical: ["src/project/"]`, a report with a surviving mutant in `src/project/x.ts` → exit 1,
   stderr `Untested mutant in a critical file: src/project/x.ts:2 ConditionalExpression „a > 0” → „true” (Survived)`.
 - Project with a leftover `mutation-gate.json` listing `src/shared/lib/auth/` and a report with a survivor in
