@@ -42,10 +42,16 @@ export const mailAttachmentSources = defineMailAttachmentSource({
     if (size === null) {
       return null;
     }
-    if (size > maxBytes) {
+    if (size === undefined || size > maxBytes) {
       throw new MailAttachmentTooLargeError();
     }
     const stored = await provider.get(reference.key);
-    return stored === null ? null : stored.body;
+    if (stored === null) {
+      return null;
+    }
+    if (stored.body.byteLength > maxBytes) {
+      throw new MailAttachmentTooLargeError();
+    }
+    return stored.body;
   },
 });
