@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 import {
-  CORE_SLOTS_CONFIG_KEY,
   enabledModuleEntries,
   GatoConfigError,
   type GatoComponentOverride,
@@ -56,7 +55,21 @@ export interface RegisteredComponentOverride extends ComponentOverride {
   source: string;
 }
 
-export const CONFIG_OVERRIDE_SOURCE = "src/gato.config.ts";
+export const CONFIG_OVERRIDE_SOURCE = "src/gato.components.ts";
+
+type HandleKeyedMap<V> = [ComponentHandle] extends [never]
+  ? Record<string, never>
+  : Partial<Record<ComponentHandle, V>>;
+
+export type GatoComponents = HandleKeyedMap<GatoComponentOverride | null>;
+
+export function defineGatoComponents(
+  components: GatoComponents,
+): GatoComponents {
+  return components;
+}
+
+type ComponentChoices = Record<string, GatoComponentOverride | null>;
 
 export class ComponentOverrideError extends Error {
   name = "ComponentOverrideError";
@@ -209,55 +222,38 @@ function configValueProblems(
 export function componentConfigProblems(
   entries: readonly ModuleEntry<ComponentsModule>[],
   config: GatoConfig,
+  components: GatoComponents = {},
 ): string[] {
-  const declared = declaredHandles(entries);
+  const declaredIds = new Set(declaredHandles(entries).map(({ id }) => id));
   const enabledOverrides = sourcedOverrides(
     enabledModuleEntries(entries, config),
   );
-  return Object.entries(config.modules ?? {})
-    .filter(([key]) => key !== CORE_SLOTS_CONFIG_KEY)
-    .flatMap(([key, moduleConfig]) =>
-      Object.entries(moduleConfig.components ?? {}).flatMap(
-        ([handle, value]) => {
-          const path = `modules.${key}.components.${handle}`;
-          const isDeclared = declared.some(
-            ({ owner, id }) => owner === key && id === handle,
-          );
-          if (!isDeclared) {
-            return [`${path}: unknown component handle: ${handle}`];
-          }
-          return configValueProblems(path, handle, value, enabledOverrides);
-        },
-      ),
-    );
-}
-
-function configuredComponents(
-  config: GatoConfig,
-  owner: string,
-): Record<string, GatoComponentOverride | null> {
-  return config.modules?.[owner]?.components ?? {};
+  return Object.entries(components as ComponentChoices).flatMap(
+    ([handle, value]) => {
+      const path = `components.${handle}`;
+      if (!declaredIds.has(handle)) {
+        return [`${path}: unknown component handle: ${handle}`];
+      }
+      return configValueProblems(path, handle, value, enabledOverrides);
+    },
+  );
 }
 
 function conflictProblems(
   declared: readonly DeclaredHandle[],
   enabledOverrides: readonly SourcedOverride[],
-  config: GatoConfig,
+  components: ComponentChoices,
 ): string[] {
   return declared
-    .filter(
-      ({ owner, id }) =>
-        !Object.hasOwn(configuredComponents(config, owner), id),
-    )
-    .map(({ owner, id }) => ({
-      owner,
+    .filter(({ id }) => !Object.hasOwn(components, id))
+    .map(({ id }) => ({
       id,
       modules: overridesOf(enabledOverrides, id).map(({ module }) => module),
     }))
     .filter(({ modules }) => modules.length > 1)
     .map(
-      ({ owner, id, modules }) =>
-        `${id} is overridden by both ${modules.join(" and ")}; choose one under modules.${owner}.components in ${CONFIG_OVERRIDE_SOURCE}`,
+      ({ id, modules }) =>
+        `${id} is overridden by both ${modules.join(" and ")}; choose one in ${CONFIG_OVERRIDE_SOURCE}`,
     );
 }
 
@@ -303,11 +299,10 @@ function configuredOverride(
 }
 
 function resolvedOverride(
-  { owner, id }: DeclaredHandle,
+  { id }: DeclaredHandle,
   enabledOverrides: readonly SourcedOverride[],
-  config: GatoConfig,
+  components: ComponentChoices,
 ): RegisteredComponentOverride | undefined {
-  const components = configuredComponents(config, owner);
   if (Object.hasOwn(components, id)) {
     const value = components[id];
     return value === null
@@ -323,26 +318,35 @@ function resolvedOverride(
 export function componentOverrideRegistry(
   entries: readonly ModuleEntry<ComponentsModule>[],
   config: GatoConfig,
+  components: GatoComponents = {},
 ): ReadonlyMap<string, RegisteredComponentOverride> {
   const declared = declaredHandles(entries);
   const problems = structuralProblems(declared, sourcedOverrides(entries));
   if (problems.length > 0) {
     throw new ComponentOverrideError(problems.join("\n"));
   }
-  const configProblems = componentConfigProblems(entries, config);
+  const configProblems = componentConfigProblems(entries, config, components);
   if (configProblems.length > 0) {
     throw new GatoConfigError(configProblems);
   }
   const enabledOverrides = sourcedOverrides(
     enabledModuleEntries(entries, config),
   );
-  const conflicts = conflictProblems(declared, enabledOverrides, config);
+  const conflicts = conflictProblems(
+    declared,
+    enabledOverrides,
+    components as ComponentChoices,
+  );
   if (conflicts.length > 0) {
     throw new ComponentOverrideError(conflicts.join("\n"));
   }
   const registry = new Map<string, RegisteredComponentOverride>();
   for (const handle of declared) {
-    const override = resolvedOverride(handle, enabledOverrides, config);
+    const override = resolvedOverride(
+      handle,
+      enabledOverrides,
+      components as ComponentChoices,
+    );
     if (override !== undefined) {
       registry.set(handle.id, override);
     }

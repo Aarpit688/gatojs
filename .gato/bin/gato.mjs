@@ -21191,6 +21191,7 @@ function array2(items) {
 }
 var GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
 var PROJECT_CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
+var PROJECT_COMPONENTS_IMPORT = 'import gatoComponents from "@/gato.components";';
 var EMPTY_CONFIG_IMPORT = `import { emptyGatoConfig as gatoConfig } from "${GATO_CONFIG_MODULE}";`;
 var SLOTS_MODULE = "@/shared/lib/modules/slots";
 var COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
@@ -21440,6 +21441,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     ...clientImports.helpers,
     `import { clientSlotRegistry } from "${SLOTS_MODULE}";`,
     `import { componentOverrideRegistry } from "${COMPONENT_OVERRIDES_MODULE}";`,
+    ...options.hasGatoComponents === true ? [PROJECT_COMPONENTS_IMPORT] : [],
     ...hasModules ? [DATA_MODULES_IMPORT] : [],
     ...withAuthClient.map(
       (m) => `import { authClientPlugin as ${identifier(m.name, "AuthClientPlugin")} } from "@/features/${m.name}/auth-client";`
@@ -21455,7 +21457,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     ),
     hasModules ? "export const clientModules = modules;" : "export const clientModules: never[] = [];",
     `export const clientModuleSlots = clientSlotRegistry(${namespaceEntries(withClientSlots, "ClientSlots")}, gatoConfig);`,
-    `export const clientComponentOverrides = componentOverrideRegistry(${namespaceEntries(withComponents, "Components")}, gatoConfig);`,
+    `export const clientComponentOverrides = componentOverrideRegistry(${namespaceEntries(withComponents, "Components")}, gatoConfig${options.hasGatoComponents === true ? ", gatoComponents" : ""});`,
     "export const gatoBranding = gatoBrandingOf(gatoConfig);",
     ""
   ].join("\n");
@@ -21730,7 +21732,7 @@ var MARKDOWN_SECTIONS = [
   [
     "components",
     "Component handles",
-    "Replace or wrap from `components.ts` or under `modules.<module>.components`."
+    "Replace or wrap from `components.ts` or in `src/gato.components.ts`."
   ],
   [
     "events",
@@ -21814,6 +21816,7 @@ var PACKAGE_JSON = "package.json";
 var DEVTOOLS_FILE = "src/devtools.generated.ts";
 var LOCALES_FILE = "src/i18n/locales.generated.ts";
 var GATO_CONFIG_FILE = "src/gato.config.ts";
+var GATO_COMPONENTS_FILE = "src/gato.components.ts";
 var GENERATED_FILES = [
   DATA_REGISTRY,
   SERVER_ONLY_REGISTRY,
@@ -21901,7 +21904,8 @@ async function generate(projectDir) {
   const manifests = registeredModules(state);
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry2 = renderRegistry(features, state.locales, {
-    hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE))
+    hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE)),
+    hasGatoComponents: await exists(join6(projectDir, GATO_COMPONENTS_FILE))
   });
   const catalog = await readExtensionPoints(projectDir, features);
   const pending = [];
