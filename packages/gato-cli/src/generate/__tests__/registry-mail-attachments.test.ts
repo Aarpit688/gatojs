@@ -25,10 +25,10 @@ const base = {
 const STORAGE_IMPORT =
   'import { mailAttachmentSources as storageMailAttachmentSources } from "@/features/storage/mail-attachments";';
 const STORAGE_ENTRY =
-  'export const moduleMailAttachmentSources = enabledEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);';
+  'export const moduleMailAttachmentSources = enabledModuleEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);';
 
 describe("renderRegistry: moduleMailAttachmentSources", () => {
-  it("a module with mail-attachments.ts imports its source and enters it through enabledEntries", () => {
+  it("a module with mail-attachments.ts imports its source and enters it through enabledModuleEntries", () => {
     const { serverRegistry } = renderRegistry(
       [{ name: "storage", ...base, hasMailAttachments: true }],
       ["pl"],
@@ -39,7 +39,7 @@ describe("renderRegistry: moduleMailAttachmentSources", () => {
     expect(lines).toContain(STORAGE_IMPORT);
     expect(lines).toContain(STORAGE_ENTRY);
     expect(lines).toContain(
-      'import { enabledEntries } from "@/shared/lib/modules/gato-config";',
+      'import { enabledModuleEntries } from "@/shared/lib/modules/gato-config";',
     );
   });
 

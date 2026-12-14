@@ -453,6 +453,7 @@ describe("attachment count and message size", () => {
 
       const result = await sendRaw({
         ...body,
+        delivery: "direct",
         organizationId: "org-a",
         attachments: [REFERENCE],
       });
@@ -465,10 +466,20 @@ describe("attachment count and message size", () => {
       const result = await sendRaw({
         trustedHtml: "ą".repeat(1000),
         text: "t".repeat(1000),
-        attachments: [inMemory(6001)],
+        attachments: [inMemory(7001)],
       });
 
       expect(result).toEqual({ ok: false, code: "mail.too-large" });
+    });
+
+    it("accepts html and text of 3,000 UTF-8 bytes with a 7,000-byte attachment", async () => {
+      const result = await sendRaw({
+        trustedHtml: "ą".repeat(1000),
+        text: "t".repeat(1000),
+        attachments: [inMemory(7000)],
+      });
+
+      expect(result).toMatchObject({ ok: true });
     });
   });
 });
@@ -476,6 +487,7 @@ describe("attachment count and message size", () => {
 describe("attachments by reference", () => {
   it("reads the bytes from the source with the reference and the organization and sends them", async () => {
     const result = await sendRaw({
+      delivery: "direct",
       organizationId: "org-a",
       attachments: [REFERENCE],
     });
@@ -521,6 +533,7 @@ describe("attachments by reference", () => {
 
   it("resolves a global reference on a message without an organization", async () => {
     const result = await sendRaw({
+      delivery: "direct",
       attachments: [{ ...REFERENCE, organizationId: null }],
     });
 
@@ -545,6 +558,7 @@ describe("attachments by reference", () => {
     read.mockRejectedValue(new sources.MailAttachmentForbiddenError());
 
     const result = await sendRaw({
+      delivery: "direct",
       organizationId: "org-a",
       attachments: [{ ...REFERENCE, key: "../org-b/secret.pdf" }],
     });
@@ -557,6 +571,7 @@ describe("attachments by reference", () => {
     read.mockResolvedValue(null);
 
     const result = await sendRaw({
+      delivery: "direct",
       organizationId: "org-a",
       attachments: [REFERENCE],
     });
@@ -709,7 +724,7 @@ describe("observed attachments", () => {
     const record = vi.fn();
     installDevtoolsSink({ record }, vi.fn());
 
-    await sendRaw();
+    await sendRaw({ delivery: "direct" });
 
     expect(record.mock.calls[0]?.[1].attachments).toEqual([]);
   });

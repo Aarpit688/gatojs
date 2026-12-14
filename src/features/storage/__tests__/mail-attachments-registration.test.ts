@@ -25,7 +25,7 @@ describe("storage module registration of the mail attachment source", () => {
       'import { mailAttachmentSources as storageMailAttachmentSources } from "@/features/storage/mail-attachments";',
     );
     expect(registry).toContain(
-      'export const moduleMailAttachmentSources = enabledEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);',
+      'export const moduleMailAttachmentSources = enabledModuleEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);',
     );
   });
 });

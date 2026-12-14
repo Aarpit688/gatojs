@@ -1078,7 +1078,7 @@ describe("renderRegistry: env binding from @gatojs/env", () => {
     expect(lines.slice(1, 3)).toEqual([EMPTY_CONFIG_IMPORT, CREATE_ENV_IMPORT]);
     const modulesLine = lines.indexOf(MODULES_REEXPORT);
 
-    expect(lines.slice(modulesLine, modulesLine + 14)).toEqual([
+    expect(lines.slice(modulesLine, modulesLine + 15)).toEqual([
       MODULES_REEXPORT,
       GATO_CONFIG_REEXPORT,
       'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
@@ -2033,9 +2033,12 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         /^export const moduleSchedules\b/,
       );
       expect(lines[auditSinksAt + 7]).toMatch(/^export const jobRuntimes\b/);
-      expect(lines[auditSinksAt + 8]).toBe(ENV_EXPORT);
-      expect(lines[auditSinksAt + 9]).toBe("");
-      expect(lines).toHaveLength(auditSinksAt + 10);
+      expect(lines[auditSinksAt + 8]).toMatch(
+        /^export const moduleMailAttachmentSources\b/,
+      );
+      expect(lines[auditSinksAt + 9]).toBe(ENV_EXPORT);
+      expect(lines[auditSinksAt + 10]).toBe("");
+      expect(lines).toHaveLength(auditSinksAt + 11);
       for (const name of [
         "moduleSetups",
         "moduleEvents",
@@ -2043,6 +2046,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         "moduleJobs",
         "moduleSchedules",
         "jobRuntimes",
+        "moduleMailAttachmentSources",
       ]) {
         expect(
           lines.filter((line) => line.startsWith(`export const ${name}`)),
@@ -2334,6 +2338,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         "export const moduleJobs: never[] = [];",
         "export const moduleSchedules: never[] = [];",
         JOB_RUNTIMES,
+        "export const moduleMailAttachmentSources: never[] = [];",
         ENV_EXPORT,
         "",
       ].join("\n"),
@@ -2398,6 +2403,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         'export const moduleJobs = [{ module: "jobs", value: jobsJobs }, { module: "invoices", value: invoicesJobs }];',
         'export const moduleSchedules = [{ module: "jobs", value: jobsSchedules }, { module: "invoices", value: invoicesSchedules }];',
         JOB_RUNTIMES,
+        "export const moduleMailAttachmentSources: never[] = [];",
         ENV_EXPORT,
         "",
       ].join("\n"),

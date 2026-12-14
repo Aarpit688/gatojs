@@ -462,17 +462,19 @@ describe("sendEmail", () => {
       expect(sendMail.mock.calls[0]?.[0].subject).toBe("x");
     });
 
-    it("refuses attachments because they are not supported yet", async () => {
-      const result = await mail.sendEmail({
-        template: fixtures.greeting,
-        ...ann,
-        attachments: [{ filename: "a.pdf" }],
-      } as never);
+    it("throws MailOptionsError for a malformed attachment", async () => {
+      const thrown = await mail
+        .sendEmail({
+          template: fixtures.greeting,
+          ...ann,
+          attachments: [{ filename: "a.pdf" }],
+        } as never)
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
 
-      expect(result).toEqual({
-        ok: false,
-        code: "mail.attachments-unsupported",
-      });
+      expect(thrown).toBeInstanceOf(mail.MailOptionsError);
       expect(sendMail).not.toHaveBeenCalled();
     });
 
