@@ -12,9 +12,11 @@ export const CLIENT_SAFE_AUTH_MODULES = [
 ] as const;
 
 const GATO_CONFIG_FILE = "src/gato.config.ts";
+const GATO_COMPONENTS_FILE = "src/gato.components.ts";
 
 export const CLIENT_ENTRY_FILES = [
   GATO_CONFIG_FILE,
+  GATO_COMPONENTS_FILE,
   "src/shared/lib/modules/gato-config.ts",
   "src/shared/lib/modules/component-overrides.ts",
 ] as const;
@@ -209,7 +211,11 @@ function isClientEntryFile(file: string): boolean {
 }
 
 function hasLazyClientTargets(file: string): boolean {
-  return file === GATO_CONFIG_FILE || FEATURE_LAZY_ENTRY_FILE.test(file);
+  return (
+    file === GATO_CONFIG_FILE ||
+    file === GATO_COMPONENTS_FILE ||
+    FEATURE_LAZY_ENTRY_FILE.test(file)
+  );
 }
 
 function serverImportsOf(root: string, file: string): string[] {

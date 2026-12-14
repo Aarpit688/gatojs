@@ -245,7 +245,7 @@ describe("overridable: a failing override falls back to Base", () => {
     register(
       "test.card",
       "wrap",
-      "src/gato.config.ts",
+      "src/gato.components.ts",
       resolved(BrokenWrapper),
     );
     render(<Card label="k" count={11} viewer={OWNER} />);
@@ -254,7 +254,7 @@ describe("overridable: a failing override falls back to Base", () => {
     expect(consoleError).toHaveBeenCalledWith(
       PREFIX,
       "test.card",
-      "src/gato.config.ts",
+      "src/gato.components.ts",
       thrown,
     );
   });
@@ -337,11 +337,11 @@ describe("overridable: an override shows only to a viewer with access to its mod
     expect(overrideLogCalls()).toEqual([]);
   });
 
-  it("an override from src/gato.config.ts renders for a user without a membership", async () => {
+  it("an override from src/gato.components.ts renders for a user without a membership", async () => {
     register(
       "test.card",
       "replace",
-      "src/gato.config.ts",
+      "src/gato.components.ts",
       resolved(() => <p>config card</p>),
     );
     render(

@@ -10,6 +10,7 @@ import {
 import {
   componentConfigProblems,
   type ComponentsModule,
+  type GatoComponents,
 } from "../../../src/shared/lib/modules/component-overrides";
 import {
   slotConfigProblems,
@@ -19,6 +20,7 @@ import {
 } from "../../../src/shared/lib/modules/slots";
 
 const CONFIG_FILE = "src/gato.config.ts";
+const COMPONENTS_FILE = "src/gato.components.ts";
 const FEATURES_DIRECTORY = "src/features";
 
 async function importDefault<T>(file: string): Promise<T> {
@@ -98,16 +100,23 @@ export async function findGatoConfigKeyProblems(
   root: string,
 ): Promise<string[]> {
   const configFile = path.join(root, CONFIG_FILE);
-  if (!fs.existsSync(configFile)) {
+  const componentsFile = path.join(root, COMPONENTS_FILE);
+  const hasConfig = fs.existsSync(configFile);
+  const hasComponents = fs.existsSync(componentsFile);
+  if (!hasConfig && !hasComponents) {
     return [];
   }
-  const config = await importDefault<GatoConfig>(configFile);
+  const config = hasConfig ? await importDefault<GatoConfig>(configFile) : {};
+  const components = hasComponents
+    ? await importDefault<GatoComponents>(componentsFile)
+    : {};
   return [
     ...gatoConfigProblems(await loadFeatureModules(root), config),
     ...slotConfigProblems(await loadSlotInput(root), config),
     ...componentConfigProblems(
       await loadEntries<ComponentsModule>(root, "components.ts"),
       config,
+      components,
     ),
   ];
 }

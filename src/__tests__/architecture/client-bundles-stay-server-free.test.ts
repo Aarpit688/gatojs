@@ -49,8 +49,9 @@ describe("isClientModule", () => {
 });
 
 describe("CLIENT_ENTRY_FILES", () => {
-  it("lists the project config, the config helper and the component overrides library as client entries", () => {
+  it("lists the project config, the project components file, the config helper and the component overrides library as client entries", () => {
     expect([...CLIENT_ENTRY_FILES].sort()).toEqual([
+      "src/gato.components.ts",
       "src/gato.config.ts",
       "src/shared/lib/modules/component-overrides.ts",
       "src/shared/lib/modules/gato-config.ts",
@@ -1327,6 +1328,50 @@ describe("checkClientBundles", () => {
     expect(checkClientBundles(root)).toEqual([
       "src/shared/lib/modules/component-overrides.ts: @/env",
     ]);
+  });
+
+  it("reports src/gato.components.ts importing prisma without a use client directive", () => {
+    write(
+      "src/gato.components.ts",
+      'import { prisma } from "@/shared/lib/prisma";\nexport default {};',
+    );
+    expect(checkClientBundles(root)).toEqual([
+      "src/gato.components.ts: @/shared/lib/prisma",
+    ]);
+  });
+
+  it("reports a lazy target of src/gato.components.ts without use client", () => {
+    write(
+      "src/gato.components.ts",
+      'export default { "users.invite-dialog": { wrap: () => import("@/features/crm/components/invite-dialog") } };',
+    );
+    write(
+      "src/features/crm/components/invite-dialog.tsx",
+      "export default function InviteDialog() {\n  return null;\n}",
+    );
+    expect(checkClientBundles(root)).toEqual([
+      'src/gato.components.ts: @/features/crm/components/invite-dialog (missing "use client")',
+    ]);
+  });
+
+  it("a lazy target of src/gato.components.ts with use client passes", () => {
+    write(
+      "src/gato.components.ts",
+      'export default { "users.invite-dialog": { wrap: () => import("@/features/crm/components/invite-dialog") } };',
+    );
+    write(
+      "src/features/crm/components/invite-dialog.tsx",
+      client("export default function InviteDialog() {\n  return null;\n}"),
+    );
+    expect(checkClientBundles(root)).toEqual([]);
+  });
+
+  it("src/gato.components.ts with only type imports of server modules passes", () => {
+    write(
+      "src/gato.components.ts",
+      'import type { Session } from "@/shared/lib/auth";\nexport default {};',
+    );
+    expect(checkClientBundles(root)).toEqual([]);
   });
 
   it("a missing src/gato.config.ts is not an error", () => {

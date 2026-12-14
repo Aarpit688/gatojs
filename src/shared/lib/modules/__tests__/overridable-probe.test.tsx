@@ -175,10 +175,10 @@ describe("overridable probe", () => {
     ]);
   });
 
-  it("records the config file as the source of a config override", async () => {
+  it("records the components file as the source of a components override", async () => {
     register(
       "replace",
-      "src/gato.config.ts",
+      "src/gato.components.ts",
       Replacement as ComponentType<never>,
     );
     installCapturingSink();
@@ -189,7 +189,7 @@ describe("overridable probe", () => {
     expect(overrideEntries()).toStrictEqual([
       {
         handle: "users.invite-dialog",
-        source: "src/gato.config.ts",
+        source: "src/gato.components.ts",
         outcome: "applied",
       },
     ]);

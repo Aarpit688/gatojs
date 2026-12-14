@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 import type {
-  ComponentHandle,
   EmailTemplateId,
   ModuleKey,
   NavItemId,
@@ -106,7 +105,6 @@ export interface ProjectGatoModuleConfig extends Omit<
   nav?: CatalogKeyedMap<NavItemId, GatoNavOverride>;
   permissions?: CatalogKeyedMap<PermissionKey, OrgRole[]>;
   slots?: CatalogKeyedMap<SlotId, Record<string, GatoSlotOverride | null>>;
-  components?: CatalogKeyedMap<ComponentHandle, GatoComponentOverride | null>;
   schedules?: CatalogKeyedMap<ScheduleId, GatoScheduleOverride | null>;
   emails?: CatalogKeyedMap<EmailTemplateId, GatoEmailOverride | null>;
 }
@@ -180,6 +178,11 @@ function moduleProblems(
   ) {
     problems.push(
       `modules.${key}.access: access override sets none of roles, adminOnly, multiOrgRoles`,
+    );
+  }
+  if (Object.hasOwn(moduleConfig, "components")) {
+    problems.push(
+      `modules.${key}.components: component overrides belong in src/gato.components.ts, not src/gato.config.ts`,
     );
   }
   return [...problems, ...emailOverrideProblems(moduleDef, moduleConfig)];

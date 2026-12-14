@@ -435,7 +435,8 @@ offending import.
 4. `import type` is fine: it is erased.
 5. Do not call `revalidatePath` or `redirect` from shared code that a subscriber or job reaches. A server action does that;
    the service it calls does not.
-6. Config component loaders (`replace: () => import("...")` in `gato.config.ts`) stay in the client registry's use of the
-   file; never reach a `.tsx` from a list the server registry exports.
+6. Component loaders (`replace: () => import("...")`, `wrap`) live in `src/gato.components.ts`, which only the client
+   registry imports; never put one in `gato.config.ts` (the server registry imports it) and never reach a `.tsx` from a
+   list the server registry exports.
 
 If you cannot untangle it, ask for a new extension point rather than importing a component into a subscriber.

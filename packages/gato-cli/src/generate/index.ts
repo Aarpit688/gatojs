@@ -24,6 +24,7 @@ const PACKAGE_JSON = "package.json";
 const DEVTOOLS_FILE = "src/devtools.generated.ts";
 const LOCALES_FILE = "src/i18n/locales.generated.ts";
 const GATO_CONFIG_FILE = "src/gato.config.ts";
+const GATO_COMPONENTS_FILE = "src/gato.components.ts";
 export const GENERATED_FILES: readonly string[] = [
   DATA_REGISTRY,
   SERVER_ONLY_REGISTRY,
@@ -130,6 +131,7 @@ export async function generate(
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry = renderRegistry(features, state.locales, {
     hasGatoConfig: await exists(join(projectDir, GATO_CONFIG_FILE)),
+    hasGatoComponents: await exists(join(projectDir, GATO_COMPONENTS_FILE)),
   });
   const catalog = await readExtensionPoints(projectDir, features);
 

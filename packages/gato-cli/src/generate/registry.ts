@@ -39,10 +39,13 @@ function array(items: string[]): string {
 
 export type RenderRegistryOptions = {
   hasGatoConfig: boolean;
+  hasGatoComponents?: boolean;
 };
 
 const GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
 const PROJECT_CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
+const PROJECT_COMPONENTS_IMPORT =
+  'import gatoComponents from "@/gato.components";';
 const EMPTY_CONFIG_IMPORT = `import { emptyGatoConfig as gatoConfig } from "${GATO_CONFIG_MODULE}";`;
 const SLOTS_MODULE = "@/shared/lib/modules/slots";
 const COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
@@ -365,6 +368,7 @@ export function renderRegistry(
     ...clientImports.helpers,
     `import { clientSlotRegistry } from "${SLOTS_MODULE}";`,
     `import { componentOverrideRegistry } from "${COMPONENT_OVERRIDES_MODULE}";`,
+    ...(options.hasGatoComponents === true ? [PROJECT_COMPONENTS_IMPORT] : []),
     ...(hasModules ? [DATA_MODULES_IMPORT] : []),
     ...withAuthClient.map(
       (m) =>
@@ -383,7 +387,7 @@ export function renderRegistry(
       ? "export const clientModules = modules;"
       : "export const clientModules: never[] = [];",
     `export const clientModuleSlots = clientSlotRegistry(${namespaceEntries(withClientSlots, "ClientSlots")}, gatoConfig);`,
-    `export const clientComponentOverrides = componentOverrideRegistry(${namespaceEntries(withComponents, "Components")}, gatoConfig);`,
+    `export const clientComponentOverrides = componentOverrideRegistry(${namespaceEntries(withComponents, "Components")}, gatoConfig${options.hasGatoComponents === true ? ", gatoComponents" : ""});`,
     "export const gatoBranding = gatoBrandingOf(gatoConfig);",
     "",
   ].join("\n");

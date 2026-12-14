@@ -315,7 +315,7 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
   [
     "components",
     "Component handles",
-    "Replace or wrap from `components.ts` or under `modules.<module>.components`.",
+    "Replace or wrap from `components.ts` or in `src/gato.components.ts`.",
   ],
   [
     "events",

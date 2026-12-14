@@ -55,7 +55,7 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 
 ## Component handles
 
-Replace or wrap from `components.ts` or under `modules.<module>.components`.
+Replace or wrap from `components.ts` or in `src/gato.components.ts`.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
