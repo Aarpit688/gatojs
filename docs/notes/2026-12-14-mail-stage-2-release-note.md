@@ -33,9 +33,13 @@ GatoJS releases are cut by semantic-release from the squash commits (ADR-54), so
 - R2: branding is global; per-organization logos and colors are not supported.
 - R3: a replaced core template does not receive later copy fixes from GatoJS.
 - R6: logos from `APP_URL` do not load for recipients when `APP_URL` is `localhost`; test with mailpit and a public URL.
+- Organization name in the header: with public sign-up and `MULTI_ORG=true`, any user can choose the organization name that appears under the project logo in mail; React escapes it. Projects with open sign-up should review organization names.
+- Templates must set `sensitive: true` explicitly. Module mail is now queued by default, so a template carrying a magic link, token or one-time code without `sensitive: true` stores that token in the outbox and in Redis for up to 7 days.
 
 ## Follow-ups
 
 - A human may add `src/shared/lib/mail/attachments.ts`, `override.ts` and `queue.ts` to the `critical` list of `mutation-gate.json` (R5); an agent does not.
 - Docs site (`gatojs-docs`): queueing, branding, overriding a core email, attachments, `MAIL_MAX_MESSAGE_BYTES`.
 - Copy overrides wait for the project i18n override layer (DX 2).
+- `.strict()` and length caps on the send-mail job payload schema.
+- An architecture test requiring templates with `*Url` or `token` props to set `sensitive`.
