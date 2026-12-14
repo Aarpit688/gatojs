@@ -327,61 +327,86 @@ describe("findGatoConfigKeyProblems: component handles", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it("reports a handle the users module does not declare", async () => {
+  const components = (body: string) => `export default ${body};\n`;
+
+  it("reports a handle the users module does not declare, without a gato.config.ts", async () => {
     write(
-      "src/gato.config.ts",
-      'export default { modules: { users: { components: { "users.nope": null } } } };\n',
+      "src/gato.components.ts",
+      components(`{ "users.nope": { wrap: ${loader} } }`),
     );
     await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([
-      "modules.users.components.users.nope: unknown component handle: users.nope",
+      "components.users.nope: unknown component handle: users.nope",
     ]);
+  });
+
+  it("returns an empty list when neither config file exists", async () => {
+    await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([]);
   });
 
   it("returns an empty list for null on a declared handle", async () => {
     write(
-      "src/gato.config.ts",
-      'export default { modules: { users: { components: { "users.invite-dialog": null } } } };\n',
+      "src/gato.components.ts",
+      components('{ "users.invite-dialog": null }'),
+    );
+    await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([]);
+  });
+
+  it("returns an empty list for a wrap loader on a declared handle", async () => {
+    write(
+      "src/gato.components.ts",
+      components(`{ "users.invite-dialog": { wrap: ${loader} } }`),
     );
     await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([]);
   });
 
   it("returns an empty list for module crm, which overrides the handle", async () => {
     write(
-      "src/gato.config.ts",
-      'export default { modules: { users: { components: { "users.invite-dialog": { module: "crm" } } } } };\n',
+      "src/gato.components.ts",
+      components('{ "users.invite-dialog": { module: "crm" } }'),
     );
     await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([]);
   });
 
   it("reports module users, which has no override of the handle", async () => {
     write(
-      "src/gato.config.ts",
-      'export default { modules: { users: { components: { "users.invite-dialog": { module: "users" } } } } };\n',
+      "src/gato.components.ts",
+      components('{ "users.invite-dialog": { module: "users" } }'),
     );
     await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([
-      "modules.users.components.users.invite-dialog.module: users has no enabled override of users.invite-dialog",
+      "components.users.invite-dialog.module: users has no enabled override of users.invite-dialog",
     ]);
   });
 
   it("a handle is unknown once the components.ts of its owner is gone", async () => {
     fs.rmSync(path.join(root, "src/features/users/components.ts"));
     write(
+      "src/gato.components.ts",
+      components('{ "users.invite-dialog": null }'),
+    );
+    await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([
+      "components.users.invite-dialog: unknown component handle: users.invite-dialog",
+    ]);
+  });
+
+  it("reports a stale modules.users.components in gato.config.ts", async () => {
+    write(
       "src/gato.config.ts",
       'export default { modules: { users: { components: { "users.invite-dialog": null } } } };\n',
     );
     await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([
-      "modules.users.components.users.invite-dialog: unknown component handle: users.invite-dialog",
+      "modules.users.components: component overrides belong in src/gato.components.ts, not src/gato.config.ts",
     ]);
   });
 
   it("appends the component problems after the module problems", async () => {
     write(
       "src/gato.config.ts",
-      'export default { modules: { users: { components: { "users.nope": null } }, billing: {} } };\n',
+      "export default { modules: { billing: {} } };\n",
     );
+    write("src/gato.components.ts", components('{ "users.nope": null }'));
     await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([
       "modules.billing: unknown module: billing",
-      "modules.users.components.users.nope: unknown component handle: users.nope",
+      "components.users.nope: unknown component handle: users.nope",
     ]);
   });
 });

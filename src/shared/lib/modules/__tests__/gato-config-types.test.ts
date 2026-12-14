@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defineGatoComponents } from "../component-overrides";
 import { defineGatoConfig } from "../gato-config";
 
 describe("defineGatoConfig: keys from the extension points catalog", () => {
@@ -9,7 +10,6 @@ describe("defineGatoConfig: keys from the extension points catalog", () => {
           nav: { "dashboard.home": { order: 5 } },
           slots: { "dashboard.sections": {} },
         },
-        users: { components: { "users.invite-dialog": null } },
         app: { slots: { "app.header.actions": {} } },
       },
     };
@@ -47,10 +47,8 @@ describe("defineGatoConfig: keys from the extension points catalog", () => {
       defineGatoConfig({
         modules: {
           users: {
-            components: {
-              // @ts-expect-error users.nope is not a ComponentHandle
-              "users.nope": null,
-            },
+            // @ts-expect-error components moved to src/gato.components.ts
+            components: {},
           },
         },
       }),
@@ -66,6 +64,24 @@ describe("defineGatoConfig: keys from the extension points catalog", () => {
       }),
     ];
     expect(configs).toHaveLength(5);
+  });
+
+  it("rejects an empty components object under a module at compile time", () => {
+    const config = defineGatoConfig({
+      modules: {
+        users: {
+          // @ts-expect-error components moved to src/gato.components.ts
+          components: {},
+        },
+      },
+    });
+    expect(config.modules?.users).toEqual({ components: {} });
+  });
+
+  it("keeps emails under a module valid", () => {
+    expect(defineGatoConfig({ modules: { users: { emails: {} } } })).toEqual({
+      modules: { users: { emails: {} } },
+    });
   });
 
   it("accepts an app time zone", () => {
@@ -86,5 +102,29 @@ describe("defineGatoConfig: keys from the extension points catalog", () => {
       },
     });
     expect(config.modules?.dashboard?.schedules).toEqual({ "x.y": null });
+  });
+});
+
+describe("defineGatoComponents: handles from the extension points catalog", () => {
+  it("accepts null for a known handle", () => {
+    expect(defineGatoComponents({ "users.invite-dialog": null })).toEqual({
+      "users.invite-dialog": null,
+    });
+  });
+
+  it("accepts a wrap loader for a known handle", () => {
+    const loader = () => Promise.resolve({ default: () => null });
+    expect(
+      defineGatoComponents({ "users.invite-dialog": { module: "crm" } }),
+    ).toEqual({ "users.invite-dialog": { module: "crm" } });
+    expect(loader).toBeTypeOf("function");
+  });
+
+  it("rejects an unknown handle at compile time", () => {
+    const components = defineGatoComponents({
+      // @ts-expect-error users.nope is not a ComponentHandle
+      "users.nope": null,
+    });
+    expect(components).toEqual({ "users.nope": null });
   });
 });

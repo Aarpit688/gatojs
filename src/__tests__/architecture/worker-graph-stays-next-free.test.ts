@@ -677,6 +677,75 @@ describe("findWorkerGraphViolations", () => {
     expect(findWorkerGraphViolations(root)).toEqual([]);
   });
 
+  describe("component overrides in src/gato.components.ts", () => {
+    const WRAPPER = "src/components/project/wrapper.tsx";
+    const CLIENT_WRAPPER =
+      '"use client";\nimport { useState } from "react";\nexport default useState;\n';
+    const WRAP_LOADER =
+      '{ "users.invite-dialog": { wrap: () => import("./components/project/wrapper") } }';
+
+    const writeRegistries = () => {
+      write(
+        "src/server-registry.generated.ts",
+        'import gatoConfig from "@/gato.config";\nexport { gatoConfig };\n',
+      );
+      write("src/gato.config.ts", "export default {};\n");
+      write(
+        "src/modules.client.generated.ts",
+        'import gatoComponents from "@/gato.components";\nexport { gatoComponents };\n',
+      );
+      write(WRAPPER, CLIENT_WRAPPER);
+    };
+
+    it("passes when the loader sits in src/gato.components.ts, reached only from the client registry", () => {
+      writeRegistries();
+      write("src/gato.components.ts", `export default ${WRAP_LOADER};\n`);
+      expect(findWorkerGraphViolations(root)).toEqual([]);
+    });
+
+    it("still flags the same loader when it sits in src/gato.config.ts", () => {
+      writeRegistries();
+      write(
+        "src/gato.config.ts",
+        `export default { modules: { users: { components: ${WRAP_LOADER} } } };\n`,
+      );
+      expect(findWorkerGraphViolations(root)).toEqual([
+        "src/server-registry.generated.ts reaches src/components/project/wrapper.tsx via src/server-registry.generated.ts → src/gato.config.ts",
+      ]);
+    });
+
+    it("flags a worker root that imports src/gato.components.ts", () => {
+      writeRegistries();
+      write("src/gato.components.ts", `export default ${WRAP_LOADER};\n`);
+      write(
+        SUBSCRIBERS,
+        'import components from "@/gato.components";\nexport const subscribers = { components };\n',
+      );
+      expect(findWorkerGraphViolations(root)).toEqual([
+        `${SUBSCRIBERS} reaches src/components/project/wrapper.tsx via ${SUBSCRIBERS} → src/gato.components.ts`,
+      ]);
+    });
+
+    it("flags the server registry importing src/gato.components.ts", () => {
+      writeRegistries();
+      write("src/gato.components.ts", `export default ${WRAP_LOADER};\n`);
+      write(
+        "src/server-registry.generated.ts",
+        'import gatoComponents from "@/gato.components";\nexport { gatoComponents };\n',
+      );
+      expect(findWorkerGraphViolations(root)).toEqual([
+        "src/server-registry.generated.ts reaches src/components/project/wrapper.tsx via src/server-registry.generated.ts → src/gato.components.ts",
+      ]);
+    });
+  });
+
+  it("no worker root reaches src/gato.components.ts in the repository", () => {
+    const violations = findWorkerGraphViolations(repoRoot);
+    expect(
+      violations.filter((line) => line.includes("gato.components")),
+    ).toEqual([]);
+  });
+
   it("finds no violation in the repository", () => {
     expect(findWorkerGraphViolations(repoRoot)).toEqual([]);
   });

@@ -708,6 +708,82 @@ describe("generate: components.ts", () => {
   });
 });
 
+describe("generate: src/gato.components.ts", () => {
+  const COMPONENTS_IMPORT = 'import gatoComponents from "@/gato.components";';
+  const REGISTRY_FILES = [
+    "src/devtools.generated.ts",
+    "src/modules.data.generated.ts",
+    "src/modules.generated.ts",
+    "src/server-registry.generated.ts",
+  ];
+
+  async function addGatoComponents(dir: string): Promise<void> {
+    await writeFile(
+      join(dir, "src/gato.components.ts"),
+      "export default {};\n",
+    );
+  }
+
+  it("with src/gato.components.ts the client registry imports it and passes it to the override registry", async () => {
+    const dir = await copyFixture("minimal");
+    await addGatoComponents(dir);
+    await generate(dir);
+    const client = (await read(dir, "src/modules.client.generated.ts")).split(
+      "\n",
+    );
+    expect(client).toContain(COMPONENTS_IMPORT);
+    expect(client).toContain(
+      "export const clientComponentOverrides = componentOverrideRegistry([], gatoConfig, gatoComponents);",
+    );
+  });
+
+  it("with src/gato.components.ts no other generated file mentions it", async () => {
+    const dir = await copyFixture("minimal");
+    await addGatoComponents(dir);
+    await generate(dir);
+    for (const file of REGISTRY_FILES) {
+      expect(await read(dir, file)).not.toContain("gato.components");
+    }
+  });
+
+  it("without src/gato.components.ts nothing imports it and generate does not create it", async () => {
+    const dir = await copyFixture("minimal");
+    await generate(dir);
+    expect(await read(dir, "src/modules.client.generated.ts")).not.toContain(
+      "gato.components",
+    );
+    expect(existsSync(join(dir, "src/gato.components.ts"))).toBe(false);
+  });
+
+  it("a file with another name or outside src does not count as the components file", async () => {
+    const dir = await copyFixture("minimal");
+    await writeFile(
+      join(dir, "src/gato.components.js"),
+      "export default {};\n",
+    );
+    await writeFile(join(dir, "gato.components.ts"), "export default {};\n");
+    await generate(dir);
+    expect(await read(dir, "src/modules.client.generated.ts")).not.toContain(
+      "gato.components",
+    );
+  });
+
+  it("adding src/gato.components.ts and generating again changes only the client registry", async () => {
+    const dir = await copyFixture("minimal");
+    await generate(dir);
+    await addGatoComponents(dir);
+    const { changed } = await generate(dir);
+    expect(changed).toEqual(["src/modules.client.generated.ts"]);
+  });
+
+  it("a second generate with src/gato.components.ts changes nothing", async () => {
+    const dir = await copyFixture("minimal");
+    await addGatoComponents(dir);
+    await generate(dir);
+    expect((await generate(dir)).changed).toEqual([]);
+  });
+});
+
 describe("generate: src/gato.config.ts", () => {
   async function addGatoConfig(dir: string): Promise<void> {
     await writeFile(
