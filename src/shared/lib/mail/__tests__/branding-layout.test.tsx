@@ -43,6 +43,9 @@ vi.mock("@/server-registry.generated", () => ({
     return registry.config;
   },
 }));
+vi.mock("@/shared/config/project", () => ({
+  project: { name: "Northwind Mail Test", slug: "northwind-mail-test" },
+}));
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: { organization: { findFirst: async () => null } },
 }));
@@ -103,7 +106,7 @@ describe("branding in the email layout", () => {
     expect(html).toContain("#1a1a2e");
     expect(html).toContain("#525f7f");
     expect(html).toContain("Zresetuj hasło");
-    expect(html).toContain("Gato Project");
+    expect(html).toContain("Northwind Mail Test");
     expect(html).not.toContain("<img");
   });
 
@@ -273,6 +276,6 @@ describe("branding in the email layout", () => {
     });
 
     expect(capture.sent[0]?.html).toContain("#1a1a2e");
-    expect(capture.sent[0]?.html).toContain("Gato Project");
+    expect(capture.sent[0]?.html).toContain("Northwind Mail Test");
   });
 });

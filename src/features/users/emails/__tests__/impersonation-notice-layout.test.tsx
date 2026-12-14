@@ -28,6 +28,9 @@ vi.mock("@/server-registry.generated", () => ({
     return registry.config;
   },
 }));
+vi.mock("@/shared/config/project", () => ({
+  project: { name: "Northwind Mail Test", slug: "northwind-mail-test" },
+}));
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     organization: {
@@ -83,7 +86,7 @@ describe("impersonation notice on the shared layout", () => {
     const sent = await sendNotice("pl");
 
     expect(sent?.html).toContain("#1a1a2e");
-    expect(sent?.html).toContain("Gato Project");
+    expect(sent?.html).toContain("Northwind Mail Test");
   });
 
   it("keeps the subject and the sentences unchanged", async () => {

@@ -54,6 +54,9 @@ vi.mock("@/server-registry.generated", () => ({
     return registry.config;
   },
 }));
+vi.mock("@/shared/config/project", () => ({
+  project: { name: "Northwind Mail Test", slug: "northwind-mail-test" },
+}));
 vi.mock("@/shared/lib/prisma", () => {
   const find = async (args: { where: { id: string } }) => {
     const row = organizations.find((item) => item.id === args.where.id);
@@ -183,7 +186,7 @@ describe("organization context in mail", () => {
 
     expect(result.ok).toBe(true);
     expect(outbox.sent[0]?.html).toContain("Acme");
-    expect(outbox.sent[0]?.html).toContain("Gato Project");
+    expect(outbox.sent[0]?.html).toContain("Northwind Mail Test");
     expect(outbox.sent[0]?.html).not.toContain("Globex");
     expect(outbox.sent[0]?.organizationId).toBe("org-a");
   });
@@ -215,8 +218,10 @@ describe("organization context in mail", () => {
     });
 
     const html = outbox.sent[0]?.html ?? "";
-    expect(html.indexOf("Gato Project")).toBeGreaterThanOrEqual(0);
-    expect(html.indexOf("Gato Project")).toBeLessThan(html.indexOf("Acme"));
+    expect(html.indexOf("Northwind Mail Test")).toBeGreaterThanOrEqual(0);
+    expect(html.indexOf("Northwind Mail Test")).toBeLessThan(
+      html.indexOf("Acme"),
+    );
   });
 
   it("sends an unknown organization without an organization line and warns once", async () => {
@@ -233,7 +238,7 @@ describe("organization context in mail", () => {
     expect(result).toEqual({ ok: true, queued: false, id: null });
     expect(outbox.sent[0]?.html).not.toContain("Acme");
     expect(outbox.sent[0]?.html).not.toContain("Globex");
-    expect(outbox.sent[0]?.html).toContain("Gato Project");
+    expect(outbox.sent[0]?.html).toContain("Northwind Mail Test");
     expect(outbox.sent[0]?.organizationId).toBe("org-missing");
     expect(warn).toHaveBeenCalledTimes(1);
   });
