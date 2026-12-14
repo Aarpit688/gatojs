@@ -92,21 +92,13 @@ if (reportPaths.length === 0) {
   process.exit(1);
 }
 
-const readReport = (path: string) =>
-  JSON.parse(readFileSync(path, "utf8")) as MutationReport;
-const isSplitTaskReport = (path: string) =>
-  /^reports\/mutation-task\/\d+\/mutation\.json$/.test(path);
-
-const reportGroups = [
-  reportPaths.filter((path) => !isSplitTaskReport(path)),
-  ...reportPaths.filter(isSplitTaskReport).map((path) => [path]),
-].filter((group) => group.length > 0);
-
-const results = reportGroups.map((group) =>
-  checkMutationGate(mergeReports(group.map(readReport)), config),
+const report = mergeReports(
+  reportPaths.map(
+    (path) => JSON.parse(readFileSync(path, "utf8")) as MutationReport,
+  ),
 );
-const violations = [...new Set(results.flatMap((result) => result.violations))];
-const stale = [...new Set(results.flatMap((result) => result.stale))];
+
+const { violations, stale } = checkMutationGate(report, config);
 
 for (const violation of violations) {
   console.error(`Untested mutant in a critical file: ${violation}`);
