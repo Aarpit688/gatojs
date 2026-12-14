@@ -213,6 +213,7 @@ src/app/[locale]/(auth|app)
 ## Tests
 
 - Unit/integration: Vitest + Testing Library, files in `__tests__/` next to the code.
+- Environments: `.test.tsx` runs on jsdom, `.test.ts` on node; a `.ts` test that uses the DOM declares `// @vitest-environment jsdom`.
 - E2E: Playwright in `e2e/`. Two projects with separate servers (`node .next/standalone/server.js`):
   `core-auth` (port 3000, `MULTI_ORG=false`, `AUTH_PUBLIC_SIGNUP=false`) and
   `multi-org` (port 3001, `MULTI_ORG=true`, `AUTH_PUBLIC_SIGNUP=true`).
