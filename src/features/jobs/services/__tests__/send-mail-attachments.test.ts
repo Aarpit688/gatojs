@@ -115,7 +115,9 @@ describe("runSendMail with attachment references", () => {
     await runSendMail(PAYLOAD, ORG_A as never);
 
     expect(read).toHaveBeenCalledTimes(1);
-    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a");
+    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a", {
+      maxBytes: 10485735,
+    });
     const attachments = sendMail.mock.calls[0]?.[0].attachments;
     expect(attachments).toHaveLength(1);
     expect(attachments[0].filename).toBe("invoice-42.pdf");
@@ -216,6 +218,53 @@ describe("runSendMail with attachment references", () => {
     const failure = await rejection(runSendMail(PAYLOAD, ORG_A as never));
 
     expect(failure).not.toBeInstanceOf(JobFailure);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("fails for good with mail.too-large and never reads the third reference", async () => {
+    envMock.MAIL_MAX_MESSAGE_BYTES = 10000;
+    read.mockResolvedValue(new Uint8Array(4000));
+
+    await expectNonRetryable(
+      runSendMail(
+        {
+          ...PAYLOAD,
+          html: "h".repeat(1500),
+          text: "t".repeat(1500),
+          attachments: [
+            { ...REFERENCE, filename: "a.pdf" },
+            { ...REFERENCE, filename: "b.pdf" },
+            { ...REFERENCE, filename: "c.pdf" },
+          ],
+        },
+        ORG_A as never,
+      ),
+      "mail.too-large",
+    );
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("fails for good with mail.too-large when the source refuses an oversized object", async () => {
+    const { MailAttachmentTooLargeError } =
+      await import("@/shared/lib/mail/attachment-sources");
+    read.mockRejectedValue(new MailAttachmentTooLargeError());
+
+    await expectNonRetryable(
+      runSendMail(PAYLOAD, ORG_A as never),
+      "mail.too-large",
+    );
+  });
+
+  it("keeps a read failure retryable and does not put its message in a non-retryable failure", async () => {
+    read.mockRejectedValue(new Error("ENOENT /var/data/secret/path"));
+
+    const failure = await rejection(runSendMail(PAYLOAD, ORG_A as never));
+
+    expect(
+      failure instanceof JobFailure &&
+        (failure as InstanceType<typeof JobFailure>).retryable === false,
+    ).toBe(false);
     expect(sendMail).not.toHaveBeenCalled();
   });
 

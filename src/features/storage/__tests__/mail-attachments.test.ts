@@ -15,11 +15,17 @@ async function load() {
   vi.resetModules();
   const api = await import("../api");
   const { mailAttachmentSources } = await import("../mail-attachments");
-  const { MailAttachmentForbiddenError } =
+  const { MailAttachmentForbiddenError, MailAttachmentTooLargeError } =
     await import("@/shared/lib/mail/attachment-sources");
-  return { api, source: mailAttachmentSources, MailAttachmentForbiddenError };
+  return {
+    api,
+    source: mailAttachmentSources,
+    MailAttachmentForbiddenError,
+    MailAttachmentTooLargeError,
+  };
 }
 
+const ROOMY = { maxBytes: 1_000_000 };
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 function reference(key: string, organizationId: string | null) {
@@ -51,7 +57,7 @@ describe("storage mail attachment source", () => {
     const key = api.storageKey(scope, "invoices", "42.pdf");
     await api.putObject(scope, key, bytes("pdf-a"), "application/pdf");
 
-    const body = await source.read(reference(key, "org-a"), "org-a");
+    const body = await source.read(reference(key, "org-a"), "org-a", ROOMY);
 
     expect(key).toBe("orgs/org-a/invoices/42.pdf");
     expect(Array.from(body!)).toEqual([112, 100, 102, 45, 97]);
@@ -64,6 +70,7 @@ describe("storage mail attachment source", () => {
       await source.read(
         reference("orgs/org-a/invoices/missing.pdf", "org-a"),
         "org-a",
+        ROOMY,
       ),
     ).toBeNull();
   });
@@ -88,6 +95,7 @@ describe("storage mail attachment source", () => {
     const body = await source.read(
       reference("orgs/org-a/invoices/42.pdf", "org-a"),
       "org-a",
+      ROOMY,
     );
 
     expect(Array.from(body!)).toEqual([65]);
@@ -100,7 +108,7 @@ describe("storage mail attachment source", () => {
     await api.putObject(orgB, key, bytes("secret"), "application/pdf");
 
     await expect(
-      source.read(reference(key, "org-a"), "org-a"),
+      source.read(reference(key, "org-a"), "org-a", ROOMY),
     ).rejects.toBeInstanceOf(MailAttachmentForbiddenError);
   });
 
@@ -111,7 +119,7 @@ describe("storage mail attachment source", () => {
     await api.putObject(orgB, key, bytes("secret"), "application/pdf");
 
     await expect(
-      source.read(reference(key, "org-b"), "org-a"),
+      source.read(reference(key, "org-b"), "org-a", ROOMY),
     ).rejects.toBeInstanceOf(MailAttachmentForbiddenError);
   });
 
@@ -126,7 +134,7 @@ describe("storage mail attachment source", () => {
       const { source, MailAttachmentForbiddenError } = await load();
 
       await expect(
-        source.read(reference(key, "org-a"), "org-a"),
+        source.read(reference(key, "org-a"), "org-a", ROOMY),
       ).rejects.toBeInstanceOf(MailAttachmentForbiddenError);
     },
   );
@@ -141,7 +149,7 @@ describe("storage mail attachment source", () => {
       "application/pdf",
     );
 
-    const body = await source.read(reference(key, null), null);
+    const body = await source.read(reference(key, null), null, ROOMY);
 
     expect(key).toBe("global/templates/terms.pdf");
     expect(Array.from(body!)).toEqual([116, 101, 114, 109, 115]);
@@ -154,7 +162,31 @@ describe("storage mail attachment source", () => {
     await api.putObject(orgA, key, bytes("pdf-a"), "application/pdf");
 
     await expect(
-      source.read(reference(key, null), null),
+      source.read(reference(key, null), null, ROOMY),
     ).rejects.toBeInstanceOf(MailAttachmentForbiddenError);
+  });
+
+  it("refuses an object larger than maxBytes with MailAttachmentTooLargeError", async () => {
+    const { api, source, MailAttachmentTooLargeError } = await load();
+    const scope = api.organizationScope({ organizationId: "org-a" });
+    const key = api.storageKey(scope, "invoices", "big.pdf");
+    await api.putObject(scope, key, new Uint8Array(2000), "application/pdf");
+
+    await expect(
+      source.read(reference(key, "org-a"), "org-a", { maxBytes: 1000 }),
+    ).rejects.toBeInstanceOf(MailAttachmentTooLargeError);
+  });
+
+  it("returns an object of exactly maxBytes", async () => {
+    const { api, source } = await load();
+    const scope = api.organizationScope({ organizationId: "org-a" });
+    const key = api.storageKey(scope, "invoices", "exact.pdf");
+    await api.putObject(scope, key, new Uint8Array(2000), "application/pdf");
+
+    const body = await source.read(reference(key, "org-a"), "org-a", {
+      maxBytes: 2000,
+    });
+
+    expect(body!.byteLength).toBe(2000);
   });
 });

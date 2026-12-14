@@ -15,6 +15,7 @@ describe("attachment error messages", () => {
       "attachment-not-found": "Attachment not found",
       "attachment-forbidden": "No access to the attachment",
       "attachment-type": "This attachment type is not allowed",
+      "attachment-read-failed": "The attachment could not be read.",
     });
   });
 
@@ -23,6 +24,7 @@ describe("attachment error messages", () => {
       "attachment-not-found": "Nie znaleziono załącznika",
       "attachment-forbidden": "Brak dostępu do załącznika",
       "attachment-type": "Niedozwolony typ załącznika",
+      "attachment-read-failed": "Nie udało się odczytać załącznika.",
     });
   });
 
@@ -32,6 +34,7 @@ describe("attachment error messages", () => {
         "mail.attachment-not-found",
         "mail.attachment-forbidden",
         "mail.attachment-type",
+        "mail.attachment-read-failed",
       ]),
     );
   });
@@ -41,6 +44,7 @@ describe("attachment error messages", () => {
       "mail.attachment-not-found": "mail.errors.attachment-not-found",
       "mail.attachment-forbidden": "mail.errors.attachment-forbidden",
       "mail.attachment-type": "mail.errors.attachment-type",
+      "mail.attachment-read-failed": "mail.errors.attachment-read-failed",
     });
   });
 });

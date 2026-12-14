@@ -99,6 +99,7 @@ const moduleRecord = fc.record({
   hasJobs: fc.boolean(),
   hasJobRuntime: fc.boolean(),
   hasDevtoolsTabs: fc.boolean(),
+  hasMailAttachments: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.constant<string[]>([]),
 });
@@ -120,6 +121,7 @@ const moduleRecordWithLocales = fc.record({
   hasJobs: fc.boolean(),
   hasJobRuntime: fc.boolean(),
   hasDevtoolsTabs: fc.boolean(),
+  hasMailAttachments: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.subarray(["pl", "en"]),
 });

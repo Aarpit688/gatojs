@@ -8,6 +8,7 @@ import {
 } from "@/shared/lib/mail/attachments";
 import {
   MailAttachmentForbiddenError,
+  MailAttachmentTooLargeError,
   defineMailAttachmentSource,
 } from "@/shared/lib/mail/attachment-sources";
 
@@ -19,6 +20,8 @@ const XLSX =
 function file(filename: string, contentType: string) {
   return { filename, contentType, content: new Uint8Array(4) };
 }
+
+const BUDGET = { maxBytes: 1000 };
 
 const REFERENCE = {
   filename: "invoice-42.pdf",
@@ -100,6 +103,39 @@ describe("validateAttachments", () => {
       expect(validateAttachments([file(filename, "application/pdf")])).toBe(
         "mail.invalid-header",
       );
+    },
+  );
+
+  it.each([
+    ["a right-to-left override", "x\u202Etxt.pdf"],
+    ["a zero-width space", "x\u200Bb.pdf"],
+    ["a C1 control", "x\u0085b.pdf"],
+    ["a line separator", "x\u2028b.pdf"],
+    ["a paragraph separator", "x\u2029b.pdf"],
+  ])(
+    "refuses a filename with %s as mail.invalid-header",
+    (_label, filename) => {
+      expect(validateAttachments([file(filename, "application/pdf")])).toBe(
+        "mail.invalid-header",
+      );
+    },
+  );
+
+  test.prop([
+    fc
+      .integer({ min: 0, max: 0x10ffff })
+      .map((code) => String.fromCodePoint(code))
+      .filter((character) => /[\p{Cc}\p{Cf}]/u.test(character)),
+    fc.stringMatching(/^[a-z]{0,10}$/),
+    fc.stringMatching(/^[a-z]{0,10}$/),
+  ])(
+    "refuses any filename containing a control or format character",
+    (character, left, right) => {
+      expect(
+        validateAttachments([
+          file(`${left}${character}${right}.pdf`, "application/pdf"),
+        ]),
+      ).toBe("mail.invalid-header");
     },
   );
 
@@ -220,6 +256,7 @@ describe("resolveAttachments", () => {
       [{ filename: "a.pdf", contentType: "application/pdf", content }],
       "org-a",
       {},
+      BUDGET,
     );
 
     expect(resolved).toEqual([
@@ -230,11 +267,16 @@ describe("resolveAttachments", () => {
   it("reads a reference from its named source with the reference and the organization", async () => {
     const read = vi.fn(async () => new Uint8Array([9, 9]));
 
-    const resolved = await resolveAttachments([REFERENCE], "org-a", {
-      storage: defineMailAttachmentSource({ read }),
-    });
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      "org-a",
+      {
+        storage: defineMailAttachmentSource({ read }),
+      },
+      BUDGET,
+    );
 
-    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a");
+    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a", BUDGET);
     expect(resolved).toEqual([
       {
         filename: "invoice-42.pdf",
@@ -258,6 +300,7 @@ describe("resolveAttachments", () => {
       ],
       "org-a",
       { storage: { read } },
+      BUDGET,
     );
 
     expect(Array.isArray(resolved)).toBe(true);
@@ -273,6 +316,7 @@ describe("resolveAttachments", () => {
       [{ ...REFERENCE, organizationId: "org-b" }],
       "org-a",
       { storage: { read } },
+      BUDGET,
     );
 
     expect(resolved).toBe("mail.attachment-forbidden");
@@ -282,9 +326,14 @@ describe("resolveAttachments", () => {
   it("returns mail.attachment-forbidden for a reference with an organization when the message has none", async () => {
     const read = vi.fn(async () => new Uint8Array([1]));
 
-    const resolved = await resolveAttachments([REFERENCE], null, {
-      storage: { read },
-    });
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      null,
+      {
+        storage: { read },
+      },
+      BUDGET,
+    );
 
     expect(resolved).toBe("mail.attachment-forbidden");
     expect(read).not.toHaveBeenCalled();
@@ -297,6 +346,7 @@ describe("resolveAttachments", () => {
       [{ ...REFERENCE, organizationId: null }],
       "org-a",
       { storage: { read } },
+      BUDGET,
     );
 
     expect(resolved).toBe("mail.attachment-forbidden");
@@ -308,17 +358,27 @@ describe("resolveAttachments", () => {
       throw new MailAttachmentForbiddenError();
     });
 
-    const resolved = await resolveAttachments([REFERENCE], "org-a", {
-      storage: { read },
-    });
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      "org-a",
+      {
+        storage: { read },
+      },
+      BUDGET,
+    );
 
     expect(resolved).toBe("mail.attachment-forbidden");
   });
 
   it("returns mail.attachment-not-found when the source answers null", async () => {
-    const resolved = await resolveAttachments([REFERENCE], "org-a", {
-      storage: { read: async () => null },
-    });
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      "org-a",
+      {
+        storage: { read: async () => null },
+      },
+      BUDGET,
+    );
 
     expect(resolved).toBe("mail.attachment-not-found");
   });
@@ -330,6 +390,7 @@ describe("resolveAttachments", () => {
       [{ ...REFERENCE, source: "unknown" }],
       "org-a",
       { storage: { read } },
+      BUDGET,
     );
 
     expect(resolved).toBe("mail.attachments-unsupported");
@@ -337,7 +398,7 @@ describe("resolveAttachments", () => {
   });
 
   it("returns mail.attachments-unsupported when no source is registered at all", async () => {
-    expect(await resolveAttachments([REFERENCE], "org-a", {})).toBe(
+    expect(await resolveAttachments([REFERENCE], "org-a", {}, BUDGET)).toBe(
       "mail.attachments-unsupported",
     );
   });
@@ -348,6 +409,7 @@ describe("resolveAttachments", () => {
         [{ ...REFERENCE, source: "constructor" }],
         "org-a",
         {},
+        BUDGET,
       ),
     ).toBe("mail.attachments-unsupported");
   });
@@ -358,7 +420,113 @@ describe("resolveAttachments", () => {
     });
 
     await expect(
-      resolveAttachments([REFERENCE], "org-a", { storage: { read } }),
+      resolveAttachments([REFERENCE], "org-a", { storage: { read } }, BUDGET),
     ).rejects.toThrow("disk on fire");
+  });
+
+  it("stops reading as soon as the running total exceeds the budget", async () => {
+    const read = vi.fn(async () => new Uint8Array(4000));
+
+    const resolved = await resolveAttachments(
+      [
+        { ...REFERENCE, filename: "a.pdf" },
+        { ...REFERENCE, filename: "b.pdf" },
+        { ...REFERENCE, filename: "c.pdf" },
+      ],
+      "org-a",
+      { storage: { read } },
+      { maxBytes: 7000 },
+    );
+
+    expect(resolved).toBe("mail.too-large");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("hands each source the remaining budget", async () => {
+    const read = vi.fn(async () => new Uint8Array(4000));
+
+    await resolveAttachments(
+      [
+        { ...REFERENCE, filename: "a.pdf" },
+        { ...REFERENCE, filename: "b.pdf" },
+      ],
+      "org-a",
+      { storage: { read } },
+      { maxBytes: 7000 },
+    );
+
+    expect(read.mock.calls.map((call) => call[2])).toEqual([
+      { maxBytes: 7000 },
+      { maxBytes: 3000 },
+    ]);
+  });
+
+  it("subtracts in-memory bytes from the budget given to a source", async () => {
+    const read = vi.fn(async () => new Uint8Array(10));
+
+    await resolveAttachments(
+      [
+        {
+          filename: "a.pdf",
+          contentType: "application/pdf",
+          content: new Uint8Array(600),
+        },
+        REFERENCE,
+      ],
+      "org-a",
+      { storage: { read } },
+      { maxBytes: 1000 },
+    );
+
+    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a", { maxBytes: 400 });
+  });
+
+  it("returns mail.too-large when in-memory bytes alone exceed the budget and reads nothing", async () => {
+    const read = vi.fn(async () => new Uint8Array(1));
+
+    const resolved = await resolveAttachments(
+      [
+        {
+          filename: "a.pdf",
+          contentType: "application/pdf",
+          content: new Uint8Array(1001),
+        },
+        REFERENCE,
+      ],
+      "org-a",
+      { storage: { read } },
+      { maxBytes: 1000 },
+    );
+
+    expect(resolved).toBe("mail.too-large");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("returns mail.too-large when the source reports MailAttachmentTooLargeError", async () => {
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      "org-a",
+      {
+        storage: {
+          read: async () => {
+            throw new MailAttachmentTooLargeError();
+          },
+        },
+      },
+      BUDGET,
+    );
+
+    expect(resolved).toBe("mail.too-large");
+  });
+
+  it("accepts a total exactly at the budget", async () => {
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      "org-a",
+      { storage: { read: async () => new Uint8Array(1000) } },
+      BUDGET,
+    );
+
+    expect(Array.isArray(resolved)).toBe(true);
   });
 });

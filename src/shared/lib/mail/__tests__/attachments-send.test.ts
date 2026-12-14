@@ -494,7 +494,9 @@ describe("attachments by reference", () => {
 
     expect(result).toMatchObject({ ok: true, queued: false });
     expect(read).toHaveBeenCalledTimes(1);
-    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a");
+    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a", {
+      maxBytes: 10485739,
+    });
     const attachments = sendMail.mock.calls[0]?.[0].attachments;
     expect(attachments).toHaveLength(1);
     expect(attachments[0].filename).toBe("invoice-42.pdf");
@@ -541,6 +543,7 @@ describe("attachments by reference", () => {
     expect(read).toHaveBeenCalledWith(
       { ...REFERENCE, organizationId: null },
       null,
+      { maxBytes: 10485739 },
     );
   });
 
@@ -614,6 +617,146 @@ describe("attachments by reference", () => {
     const result = await sendRaw({ attachments: [inMemory(10)] });
 
     expect(result).toMatchObject({ ok: true });
+  });
+});
+
+describe("attachment budget by reference", () => {
+  const body = { trustedHtml: "h".repeat(1500), text: "t".repeat(1500) };
+
+  beforeEach(() => {
+    envMock.MAIL_MAX_MESSAGE_BYTES = 10000;
+    read.mockResolvedValue(new Uint8Array(4000));
+  });
+
+  it("stops before reading the third reference and refuses with mail.too-large", async () => {
+    const result = await sendRaw({
+      ...body,
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [
+        { ...REFERENCE, filename: "a.pdf" },
+        { ...REFERENCE, filename: "b.pdf" },
+        { ...REFERENCE, filename: "c.pdf" },
+      ],
+    });
+
+    expect(result).toEqual({ ok: false, code: "mail.too-large" });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("gives the source the limit minus html and text as its budget", async () => {
+    await sendRaw({
+      ...body,
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a", {
+      maxBytes: 7000,
+    });
+  });
+
+  it("maps a source that refuses an oversized object to mail.too-large", async () => {
+    read.mockRejectedValue(new sources.MailAttachmentTooLargeError());
+
+    const result = await sendRaw({
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(result).toEqual({ ok: false, code: "mail.too-large" });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+});
+
+describe("attachment read failures", () => {
+  const SECRET_PATH = "/var/data/secret/path";
+
+  beforeEach(() => {
+    read.mockRejectedValue(new Error(`ENOENT: open '${SECRET_PATH}/x.pdf'`));
+  });
+
+  it("returns mail.attachment-read-failed instead of throwing on direct delivery", async () => {
+    const result = await sendRaw({
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(result).toEqual({ ok: false, code: "mail.attachment-read-failed" });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("records the failure in the capture entry", async () => {
+    active = testing.captureMail();
+
+    await sendRaw({
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(active.sent).toHaveLength(1);
+    expect(active.sent[0]?.error).toBe("mail.attachment-read-failed");
+  });
+
+  it("does not leak the raw error message to the result or the logger", async () => {
+    const result = await sendRaw({
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(JSON.stringify(result)).not.toContain(SECRET_PATH);
+    const logged = JSON.stringify([
+      info.mock.calls,
+      error.mock.calls,
+      warn.mock.calls,
+      debug.mock.calls,
+    ]);
+    expect(logged).not.toContain(SECRET_PATH);
+  });
+});
+
+describe("sensitive mail observation", () => {
+  it("records no attachments in the capture entry", async () => {
+    active = testing.captureMail();
+
+    await sendRaw({ sensitive: true, attachments: [inMemory(100)] });
+
+    expect(active.sent).toHaveLength(1);
+    expect(active.sent[0]?.attachments).toEqual([]);
+    expect(JSON.stringify(active.sent[0])).not.toContain("invoice-42.pdf");
+  });
+
+  it("records no attachments in the dev console entry", async () => {
+    const record = vi.fn();
+    installDevtoolsSink({ record }, vi.fn());
+
+    await sendRaw({ sensitive: true, attachments: [inMemory(100)] });
+
+    expect(record.mock.calls[0]?.[1].attachments).toEqual([]);
+    expect(JSON.stringify(record.mock.calls)).not.toContain("invoice-42.pdf");
+  });
+
+  it("still delivers the attachment to the provider", async () => {
+    await sendRaw({ sensitive: true, attachments: [inMemory(100)] });
+
+    expect(sendMail.mock.calls[0]?.[0].attachments).toHaveLength(1);
+  });
+});
+
+describe("filename spoofing", () => {
+  it("refuses a right-to-left override in the filename", async () => {
+    const result = await sendRaw({
+      attachments: [inMemory(10, "x\u202Etxt.pdf")],
+    });
+
+    expect(result).toEqual({ ok: false, code: "mail.invalid-header" });
+    expect(sendMail).not.toHaveBeenCalled();
   });
 });
 
