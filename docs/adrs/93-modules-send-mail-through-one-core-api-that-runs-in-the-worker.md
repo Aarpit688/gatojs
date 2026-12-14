@@ -28,7 +28,7 @@ A module that needs to send mail (invoices, impersonation notices) had no docume
 ## Consequences
 
 - Modules import only `@/shared/lib/mail`; never `nodemailer`, `resend` or the mail config of `@gatojs/env`.
-- Deferred, not built: queued delivery through `jobs` (T4), organization context and `replyTo` (T5), attachments by storage reference (T7), the dev console `mail` tab (T8). `sendEmail` always delivers directly and has no `organizationId` option yet.
+- Queued delivery, organization context, attachments and the dev console `mail` tab were deferred here and are built in ADR-94; `sendEmail` has `organizationId` and `delivery` from core 0.66.0.
 - `@/env` imports the server registry, which can import mail code: a cycle. `send-email` therefore reads `env` lazily, inside the function.
 - Password reset and invitation reset timing is unchanged.
 - A project that edited `mailer.ts` or keeps its own templates in `src/app/emails/` gets a `gato update` conflict and moves its imports to `sendEmail`.

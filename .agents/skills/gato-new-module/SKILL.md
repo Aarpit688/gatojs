@@ -37,10 +37,14 @@ Run `npm run task:mode` first.
 A module sends mail through `sendEmail` from `@/shared/lib/mail` and never touches a provider itself.
 
 1. **Template:** `src/features/<x>/emails/<name>.tsx` with `defineEmail({ id: "<x>.<name>", props, subject, render })`. Keep `messages` per locale in a typed `LocalizedMessages` object next to the template (`pl` and `en`); `next-intl` is not available in the worker.
-2. **Send:** `await sendEmail({ template, to, props, locale })`. Pass the recipient's `locale` (default is `defaultLocale`). The result is `{ ok: true, ... }` or `{ ok: false, code }`; a provider failure does not throw. Mail is sent directly; there is no `organizationId` option yet (organization context and queued delivery are deferred, ADR-93).
+2. **Send:** `await sendEmail({ template, to, props, locale, organizationId })`. Pass the recipient's `locale` (default is `defaultLocale`) and, for organization mail, `organizationId` from `getOrgContext().organizationId`; the layout then shows the organization name, and `replyTo` and `senderName` are options. The result is `{ ok: true, ... } | { ok: false, code }`; a provider failure does not throw.
+   - `delivery`: `auto` (default) queues through `jobs` when it is enabled, else sends directly and returns `id: null` when queued; `queued` requires `jobs`; `delivery: "direct"` sends now and returns the provider result.
+   - `idempotencyKey` stops a retried caller from sending twice; `tx` writes the outbox row in your transaction.
+   - Layout: build module templates with `EmailLayout` and `EmailButton` from `@/shared/lib/mail/layout`, so they carry the project's `branding.email`.
 3. **Secrets:** mark a template or a call `sensitive: true` when the body carries a credential or a one-time link; sensitive mail is never queued.
    **Organization and queue:** `organizationId` must come from `getOrgContext()` or the triggering event's origin, never from user input; inside an organization scope a different `organizationId` throws `MailOptionsError`. With `tx`, `mail.queue-failed` means the transaction is aborted: treat it as fatal. In `auto` without `tx`, a transient queue failure is not retried directly.
-4. **Test:** `captureMail()` from `@/shared/lib/mail/testing` records what was sent without a provider, a network or mailpit.
+   **Attachments:** `attachments` takes at most 10 files, a MIME allow-list with a matching extension, and a total under `MAIL_MAX_MESSAGE_BYTES`. Bytes in memory go with `delivery: "direct"` only; queued mail takes a storage reference `{ source: "storage", key, organizationId, filename, contentType }`. The `key` must come from a record the caller may read, never from user input.
+4. **Test:** `captureMail()` from `@/shared/lib/mail/testing` records what was sent, with the delivery decision, without a provider, a network or mailpit. To see queued mail run, pair it with `createMemoryJobRuntime` from `@/shared/lib/jobs/testing`.
 5. Never import `nodemailer`, `resend` or the mail config of `@gatojs/env` in a module, and never import other files under `@/shared/lib/mail/`.
 
 Works the same from a command, a subscriber and a job handler (it is worker-safe).

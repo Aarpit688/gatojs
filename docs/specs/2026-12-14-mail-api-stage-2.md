@@ -1,6 +1,6 @@
 # Public mail API, stage 2: spec addendum
 
-Date: 2026-12-14, against `main` at `574497d0` (core 0.65.0, jobs 0.10.0, storage 0.2.0, `packages/env` 0.4.0, `packages/gato-cli` 0.28.0, `gatoFormat` 16) · Status: accepted (decided by the owner on 2026-12-13, all recommendations)
+Date: 2026-12-14, against `main` at `574497d0` (core 0.65.0, jobs 0.10.0, storage 0.2.0, `packages/env` 0.4.0, `packages/gato-cli` 0.28.0, `gatoFormat` 16) · Status: implemented (core 0.66.0, jobs 0.11.0, storage 0.3.0, `packages/env` 0.5.0, `packages/gato-cli` 0.29.0, `gatoFormat` 17; ADR-94)
 
 Addendum to [`2026-12-13-mail-api.md`](2026-12-13-mail-api.md) (implemented in core 0.64.0: T1 to T3 and T6). D1 to D13 and questions 1 to 10 of that spec stay decided and are not re-opened here; this addendum covers the deferred tasks T4, T5, T7, T8 and a new task T9 (branding and core-template overrides without eject), and only the points those decisions left open. Decision numbers continue the original spec (D14 onward). Plan: [`2026-12-14-mail-api-stage-2.md`](../plans/2026-12-14-mail-api-stage-2.md). Drafted by an agent; the owner confirmed the scope (the whole stage) on 2026-12-13.
 

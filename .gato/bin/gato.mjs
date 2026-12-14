@@ -1252,7 +1252,7 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [13, 14, 15, 16];
+var SUPPORTED_GATO_FORMATS = [13, 14, 15, 16, 17];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
@@ -1269,7 +1269,8 @@ var SUPPORTED_BASE_FORMATS = [
   13,
   14,
   15,
-  16
+  16,
+  17
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -27143,7 +27144,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.28.0"
+  version: "0.29.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();

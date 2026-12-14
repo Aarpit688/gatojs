@@ -62,6 +62,46 @@ describe("the Send an email section of the gato-new-module skill", () => {
   });
 });
 
+describe("the gato-new-module skill, extended for mail stage 2", () => {
+  const skill = read(".agents/skills/gato-new-module/SKILL.md");
+
+  it.each([
+    "@/shared/lib/mail/layout",
+    "organizationId",
+    'delivery: "direct"',
+    "idempotencyKey",
+    "attachments",
+    "captureMail",
+  ])("names %s", (literal) => {
+    expect(skill).toContain(literal);
+  });
+});
+
+describe("the gato-extend skill, extended for mail stage 2", () => {
+  const skill = read(".agents/skills/gato-extend/SKILL.md");
+
+  it.each(["overrideEmail", "modules.<key>.emails", "branding.email"])(
+    "names %s",
+    (literal) => {
+      expect(skill).toContain(literal);
+    },
+  );
+});
+
+describe("the Email templates section of EXTENSION_POINTS.md", () => {
+  const section = sectionOf(
+    read("EXTENSION_POINTS.md"),
+    /^## Email templates\s*$/,
+  );
+
+  it("has exactly four table rows", () => {
+    const rows = section
+      .split(/\r?\n/)
+      .filter((line) => /^\| `[a-z-]+\.[a-z-]+` \|/.test(line));
+    expect(rows).toHaveLength(4);
+  });
+});
+
 describe("the Mail row of the agent instructions", () => {
   it("cites src/shared/lib/mail and not mailer.ts in the AGENTS.md row", () => {
     const row = mailRow(read("AGENTS.md"));
