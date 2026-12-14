@@ -147,6 +147,8 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | `jobs.organization-schedules-tick` | jobs | stable | Every minute, enqueues the organization schedules that are due; runs one at a time |
 | `jobs.outbox-prune` | jobs | stable | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
 | `jobs.purge-organization` | jobs | stable | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |
+| `jobs.send-mail` | jobs | stable | Queued organization mail, 5 attempts; Redis keeps done jobs 1 h, failed 7 days; Postgres outbox (body, recipient) pruned 7 days after dispatch |
+| `jobs.send-system-mail` | jobs | stable | Delivers app-wide mail queued by sendEmail without an organization; same retries and retention as jobs.send-mail |
 | `uploads.orphans` | uploads | stable | Deletes an organization's orphaned files older than the grace period, up to a per-run limit |
 | `uploads.orphans-dispatch` | uploads | stable | Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files |
 
@@ -169,10 +171,22 @@ Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's 
 | --- | --- | --- | --- |
 | `mail.send` | app | stable | Send a transactional email with sendEmail; define templates with defineEmail |
 
+## Email templates
+
+Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEmail`.
+
+| Key | Module | Label | Description |
+| --- | --- | --- | --- |
+| `auth.password-reset` | auth | stable | Password reset email with the reset link |
+| `organizations.invitation` | organizations | stable | Invitation email with the link that accepts the invitation |
+| `users.impersonation-notice` | users | stable | Notice sent to a user when an admin or superadmin starts impersonating them |
+| `users.welcome` | users | stable | Welcome email sent to a user created by an admin, with the set-password link |
+
 ## Dev console tabs
 
 Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `devtools.mail` | devtools | experimental | Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden |
 | `jobs.queues` | jobs | experimental | Enqueues of the request and queue counts in the dev console |

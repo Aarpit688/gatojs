@@ -56,6 +56,7 @@ describe("CORE_ENV_NAMES", () => {
         "IMPERSONATION_NOTIFY",
         "IMPERSONATION_SESSION_SECONDS",
         "LOG_LEVEL",
+        "MAIL_MAX_MESSAGE_BYTES",
         "MAIL_PROVIDER",
         "MULTI_ORG",
         "NODE_ENV",

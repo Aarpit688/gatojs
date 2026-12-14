@@ -12,6 +12,7 @@ import { createScopedStorage } from "../scoped-storage";
 const provider = {
   put: vi.fn(),
   get: vi.fn(),
+  size: vi.fn(),
   delete: vi.fn(),
   list: vi.fn(),
   listPrefixes: vi.fn(),

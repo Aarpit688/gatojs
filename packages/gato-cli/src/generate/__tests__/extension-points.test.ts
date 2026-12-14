@@ -50,6 +50,7 @@ const EMPTY: ExtensionPointCatalog = {
   jobs: [],
   schedules: [],
   mail: [],
+  emails: [],
   devtoolsTabs: [],
 };
 
@@ -125,6 +126,7 @@ describe("readExtensionPoints", () => {
         jobs: { "demo.job": point("J") },
         schedules: { "demo.schedule": point("H") },
         mail: { "demo.mail": point("M") },
+        emails: { "demo.email": point("L") },
         devtoolsTabs: { "demo.tab": point("T") },
       },
     });
@@ -148,6 +150,7 @@ describe("readExtensionPoints", () => {
       jobs: [row("demo.job", "J")],
       schedules: [row("demo.schedule", "H")],
       mail: [row("demo.mail", "M")],
+      emails: [row("demo.email", "L")],
       devtoolsTabs: [row("demo.tab", "T")],
     });
   });
@@ -569,6 +572,7 @@ describe("renderExtensionPointsTs", () => {
         "  jobs: [],",
         "  schedules: [],",
         "  mail: [],",
+        "  emails: [],",
         "  devtoolsTabs: [],",
         TS_SATISFIES,
         "",
@@ -582,6 +586,7 @@ describe("renderExtensionPointsTs", () => {
         "export type JobName = never;",
         "export type ScheduleId = never;",
         "export type MailPoint = never;",
+        "export type EmailTemplateId = never;",
         "",
       ].join("\n"),
     );
@@ -623,6 +628,7 @@ describe("renderExtensionPointsTs", () => {
         "  jobs: [],",
         "  schedules: [],",
         "  mail: [],",
+        "  emails: [],",
         "  devtoolsTabs: [],",
         TS_SATISFIES,
         "",
@@ -636,6 +642,7 @@ describe("renderExtensionPointsTs", () => {
         "export type JobName = never;",
         "export type ScheduleId = never;",
         "export type MailPoint = never;",
+        "export type EmailTemplateId = never;",
         "",
       ].join("\n"),
     );
@@ -661,6 +668,7 @@ describe("renderExtensionPointsTs", () => {
         jobs: [row("m.job")],
         schedules: [row("m.schedule")],
         mail: [row("m.mail")],
+        emails: [row("m.email")],
         devtoolsTabs: [row("m.tab")],
       }),
     ).toBe(
@@ -699,6 +707,9 @@ describe("renderExtensionPointsTs", () => {
         "  mail: [",
         '    { key: "m.mail", module: "m", stability: "stable", description: "d" },',
         "  ],",
+        "  emails: [",
+        '    { key: "m.email", module: "m", stability: "stable", description: "d" },',
+        "  ],",
         "  devtoolsTabs: [",
         '    { key: "m.tab", module: "m", stability: "stable", description: "d" },',
         "  ],",
@@ -714,6 +725,7 @@ describe("renderExtensionPointsTs", () => {
         'export type JobName = "m.job";',
         'export type ScheduleId = "m.schedule";',
         'export type MailPoint = "m.mail";',
+        'export type EmailTemplateId = "m.email";',
         "",
       ].join("\n"),
     );
@@ -752,8 +764,9 @@ describe("renderExtensionPointsTs", () => {
     ]);
     expect(lines[jobsAt - 1]).toBe("  permissions: [],");
     expect(lines[jobsAt + 6]).toBe("  mail: [],");
-    expect(lines[jobsAt + 7]).toBe("  devtoolsTabs: [],");
-    expect(lines[jobsAt + 8]).toBe(TS_SATISFIES);
+    expect(lines[jobsAt + 7]).toBe("  emails: [],");
+    expect(lines[jobsAt + 8]).toBe("  devtoolsTabs: [],");
+    expect(lines[jobsAt + 9]).toBe(TS_SATISFIES);
   });
 
   it("joins two job names into one union", () => {
@@ -879,6 +892,12 @@ describe("renderExtensionPointsMarkdown", () => {
       "## Mail",
       "",
       "Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory.",
+      "",
+      "_None._",
+      "",
+      "## Email templates",
+      "",
+      "Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEmail`.",
       "",
       "_None._",
       "",
@@ -1045,6 +1064,7 @@ describe("renderExtensionPointsMarkdown", () => {
       jobs: [row("m.job")],
       schedules: [row("m.schedule")],
       mail: [row("m.mail")],
+      emails: [row("m.email")],
       devtoolsTabs: [row("m.tab")],
     }).split("\n");
     const rowAfter = (heading: string) => lines[lines.indexOf(heading) + 6];
@@ -1063,6 +1083,9 @@ describe("renderExtensionPointsMarkdown", () => {
     expect(rowAfter("## Jobs")).toBe("| `m.job` | m | stable | d |");
     expect(rowAfter("## Schedules")).toBe("| `m.schedule` | m | stable | d |");
     expect(rowAfter("## Mail")).toBe("| `m.mail` | m | stable | d |");
+    expect(rowAfter("## Email templates")).toBe(
+      "| `m.email` | m | stable | d |",
+    );
     expect(rowAfter("## Dev console tabs")).toBe(
       "| `m.tab` | m | stable | d |",
     );
@@ -1433,9 +1456,10 @@ describe("the Mail catalog kind", () => {
     })
       .split("\n")
       .filter((line) => line.startsWith("## "));
-    expect(headings.slice(-3)).toEqual([
+    expect(headings.slice(-4)).toEqual([
       "## Schedules",
       "## Mail",
+      "## Email templates",
       "## Dev console tabs",
     ]);
   });
@@ -1486,7 +1510,8 @@ describe("the Mail catalog kind", () => {
     expect(ts[at + 1]).toBe(
       '    { key: "mail.send", module: "app", stability: "stable", description: "Send a transactional email with sendEmail; define templates with defineEmail" },',
     );
-    expect(ts[at + 3]).toBe("  devtoolsTabs: [],");
+    expect(ts[at + 3]).toBe("  emails: [],");
+    expect(ts[at + 4]).toBe("  devtoolsTabs: [],");
     expect(ts).toContain('export type MailPoint = "mail.send";');
   });
 });

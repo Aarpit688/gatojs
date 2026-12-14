@@ -14,6 +14,7 @@ export type RegistryModule = {
   hasJobs: boolean;
   hasJobRuntime: boolean;
   hasDevtoolsTabs: boolean;
+  hasMailAttachments: boolean;
   version: string;
   hasComponents: boolean;
   locales: string[];
@@ -157,6 +158,7 @@ export function renderRegistry(
   const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
+  const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
   const moduleImports = withModule.map(
     (m) =>
       `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`,
@@ -205,7 +207,10 @@ export function renderRegistry(
         withAuth.length > 0 ||
         withAuditSink.length > 0 ||
         withJobRuntime.length > 0,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0,
+      enabledModuleEntries:
+        withSubscribers.length > 0 ||
+        withSetup.length > 0 ||
+        withMailAttachments.length > 0,
       gatoBrandingOf: false,
     }),
   );
@@ -254,6 +259,10 @@ export function renderRegistry(
       (m) =>
         `import { jobRuntime as ${identifier(m.name, "JobRuntime")} } from "@/features/${m.name}/job-runtime";`,
     ),
+    ...withMailAttachments.map(
+      (m) =>
+        `import { mailAttachmentSources as ${identifier(m.name, "MailAttachmentSources")} } from "@/features/${m.name}/mail-attachments";`,
+    ),
     "",
     "export { modules };",
     "export { gatoConfig };",
@@ -290,6 +299,12 @@ export function renderRegistry(
     enabledList(
       "jobRuntimes",
       withJobRuntime.map((m) => entry(m, identifier(m.name, "JobRuntime"))),
+    ),
+    enabledModuleList(
+      "moduleMailAttachmentSources",
+      withMailAttachments.map((m) =>
+        entry(m, identifier(m.name, "MailAttachmentSources")),
+      ),
     ),
     "export const env = createEnv(moduleEnvSchemas);",
     "",

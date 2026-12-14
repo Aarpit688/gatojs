@@ -356,6 +356,7 @@ describe("generate", () => {
         "export const moduleJobs: never[] = [];",
         "export const moduleSchedules: never[] = [];",
         "export const jobRuntimes: never[] = [];",
+        "export const moduleMailAttachmentSources: never[] = [];",
         "export const env = createEnv(moduleEnvSchemas);",
         "",
       ].join("\n"),
@@ -858,6 +859,7 @@ describe("generate: extension points catalog", () => {
         "  jobs: [],",
         "  schedules: [],",
         "  mail: [],",
+        "  emails: [],",
         "  devtoolsTabs: [],",
         "} as const satisfies Record<string, readonly ExtensionPoint[]>;",
         "",
@@ -871,6 +873,7 @@ describe("generate: extension points catalog", () => {
         "export type JobName = never;",
         "export type ScheduleId = never;",
         "export type MailPoint = never;",
+        "export type EmailTemplateId = never;",
         "",
       ].join("\n"),
     );

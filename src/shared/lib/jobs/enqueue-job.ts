@@ -1,29 +1,33 @@
-import {
-  gatoConfig,
-  jobRuntimes,
-  moduleJobs,
-  moduleSchedules,
-} from "@/server-registry.generated";
 import { createJobEnqueuer, type EnqueueJob } from "./enqueue";
 import { createJobRegistry, type JobRegistry } from "./registry";
 import type { JobRuntime } from "./runtime";
 
+type ServerJobs = { registry: JobRegistry; runtimes: readonly JobRuntime[] };
+
 let registry: JobRegistry | undefined;
 
-function serverJobRegistry(): JobRegistry {
+async function serverJobs(): Promise<ServerJobs> {
+  // WHY: module job files import this library; a static import of the registry would
+  // evaluate it while such a file is still loading and capture its jobs as undefined.
+  const server = await import("@/server-registry.generated");
   registry ??= createJobRegistry({
-    jobs: moduleJobs,
-    schedules: moduleSchedules,
-    config: gatoConfig,
+    jobs: server.moduleJobs,
+    schedules: server.moduleSchedules,
+    config: server.gatoConfig,
   });
-  return registry;
+  return { registry, runtimes: server.jobRuntimes };
 }
 
-function serverJobRuntimes(): readonly JobRuntime[] {
-  return jobRuntimes;
-}
-
-export const enqueueJob: EnqueueJob = createJobEnqueuer({
-  registry: serverJobRegistry,
-  runtimes: serverJobRuntimes,
-});
+export const enqueueJob: EnqueueJob = async (
+  origin,
+  name,
+  payload,
+  options,
+) => {
+  const { registry: jobRegistry, runtimes } = await serverJobs();
+  const enqueue = createJobEnqueuer({
+    registry: () => jobRegistry,
+    runtimes: () => runtimes,
+  });
+  return enqueue(origin, name, payload, options);
+};

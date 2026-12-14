@@ -5,25 +5,30 @@ import { MailOptionsError } from "./errors";
 
 const EMAIL_ID = /^[a-z0-9-]+\.[a-z0-9-]+$/;
 
-type EmailContext<S extends z.ZodType> = {
+export type EmailMessages<M> = Partial<Record<Locale, M>> & { en: M };
+
+export type EmailContext<S extends z.ZodType, M = undefined> = {
   locale: Locale;
   props: z.output<S>;
+  messages: M;
+  organizationName: string | null;
 };
 
-export type EmailDefinition<S extends z.ZodType = z.ZodType> = {
+export type EmailDefinition<S extends z.ZodType = z.ZodType, M = undefined> = {
   id: string;
   props: S;
-  subject(context: EmailContext<S>): string;
-  render(context: EmailContext<S>): ReactElement;
-  text?(context: EmailContext<S>): string;
+  messages?: EmailMessages<M>;
+  subject(context: EmailContext<S, M>): string;
+  render(context: EmailContext<S, M>): ReactElement;
+  text?(context: EmailContext<S, M>): string;
   sensitive?: boolean;
 };
 
 export type LocalizedMessages<M> = Record<Locale, M>;
 
-export function defineEmail<S extends z.ZodType>(
-  definition: EmailDefinition<S>,
-): EmailDefinition<S> {
+export function defineEmail<S extends z.ZodType, M = undefined>(
+  definition: EmailDefinition<S, M>,
+): EmailDefinition<S, M> {
   if (!EMAIL_ID.test(definition.id)) {
     throw new MailOptionsError(
       `Email id "${definition.id}" must look like module.name`,
@@ -32,10 +37,7 @@ export function defineEmail<S extends z.ZodType>(
   return definition;
 }
 
-export function pickMessages<M>(
-  messages: Partial<Record<Locale, M>> & { en: M },
-  locale: Locale,
-): M {
+export function pickMessages<M>(messages: EmailMessages<M>, locale: Locale): M {
   return messages[locale] ?? messages.en;
 }
 

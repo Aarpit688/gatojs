@@ -28,7 +28,7 @@ A module that needs to send mail (invoices, impersonation notices) had no docume
 ## Consequences
 
 - Modules import only `@/shared/lib/mail`; never `nodemailer`, `resend` or the mail config of `@gatojs/env`.
-- Deferred, not built: queued delivery through `jobs` (T4), organization context and `replyTo` (T5), attachments by storage reference (T7), the dev console `mail` tab (T8). `sendEmail` always delivers directly and has no `organizationId` option yet.
+- Queued delivery, organization context, attachments and the dev console `mail` tab were deferred here and are built in ADR-94; `sendEmail` has `organizationId` and `delivery` from core 0.66.0.
 - `@/env` imports the server registry, which can import mail code: a cycle. `send-email` therefore reads `env` lazily, inside the function.
 - Password reset and invitation reset timing is unchanged.
 - A project that edited `mailer.ts` or keeps its own templates in `src/app/emails/` gets a `gato update` conflict and moves its imports to `sendEmail`.
@@ -41,3 +41,11 @@ A module that needs to send mail (invoices, impersonation notices) had no docume
 
 - `docs/specs/2026-12-13-mail-api.md`, `docs/plans/2026-12-13-mail-api.md`
 - ADR-18, ADR-64, ADR-73
+
+## Addendum: queued delivery rules
+
+- `organizationId` must come from `getOrgContext()` or the triggering event's origin, never from user input; inside an organization scope a different `organizationId` throws `MailOptionsError`.
+- Mail carrying a credential or a one-time link must be `sensitive: true`; it is delivered directly and never stored in the outbox.
+- With `tx`, `mail.queue-failed` means the transaction is aborted and must be treated as fatal.
+- In `auto` without `tx`, a transient queue failure is not retried directly.
+- Retention: Redis keeps completed mail jobs 1 hour and failed ones 7 days; the Postgres outbox envelope (full body and recipient) is pruned 7 days after dispatch.

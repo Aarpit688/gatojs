@@ -194,6 +194,7 @@ Seams: stage-1 T7 seams, changed by D22 to D24:
 - `packages/env/src/core-env-schema.ts`: `MAIL_MAX_MESSAGE_BYTES` (integer 1 to 41,943,040, default 10,485,760), `CORE_ENV_NAMES`, `.env.example`.
 - In-memory attachments force direct delivery under `auto`; with `queued` they throw `MailOptionsError`. Queued payloads (`SendMailPayload.attachments`) hold references only; `runSendMail` resolves them in the worker; a missing object there is a non-retryable `JobFailure`.
 - `OutgoingMessage.attachments` for SMTP (`{ filename, content: Buffer, contentType }`) and Resend (`{ filename, content: Buffer }`).
+- `MailAttachmentReference.key` must come from a record the caller is allowed to read (for example an upload row loaded under `getOrgContext()`), never from user input; the organization match and the storage scope are a second line of defence, not a replacement for that check. The T10 docs repeat this next to the attachments example.
 
 ### Behaviors
 

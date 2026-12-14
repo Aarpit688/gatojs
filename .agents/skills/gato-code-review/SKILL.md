@@ -22,6 +22,7 @@ Two sub-agents run in parallel, each with fresh context: no shared conversation,
 ## 2. Data and organizations
 
 - Every query and command on domain data takes the organization from `getOrgContext()` (`src/shared/lib/auth/org-context.ts`) or `requireModuleAccess(key)` (`src/shared/lib/auth/require-module-access.ts`) and filters by `organizationId` in `where`. An organization taken from user input is a bug.
+- A `sendEmail` call's `organizationId` comes from the `getOrgContext()`/`requireModuleAccess()` context or from a job/event origin, never from request input (body, params, search params). Flag any other source.
 - A module page calls `requireModuleAccess(key)`. A hidden navigation entry does not protect the page.
 - A server action checks permissions itself, because it is a separate POST endpoint.
 - `withoutTenantScope(reason, fn)` only for a deliberate cross-organization read (e.g. a lookup by key hash before the organization is known), with a non-empty `reason` that says why. Using it to "make it pass" is a bug: a filter is missing.

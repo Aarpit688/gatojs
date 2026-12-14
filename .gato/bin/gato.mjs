@@ -1252,7 +1252,7 @@ import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from 
 import { dirname as dirname3, join as join4 } from "node:path";
 
 // src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [13, 14, 15, 16];
+var SUPPORTED_GATO_FORMATS = [13, 14, 15, 16, 17];
 var SUPPORTED_BASE_FORMATS = [
   1,
   2,
@@ -1269,7 +1269,8 @@ var SUPPORTED_BASE_FORMATS = [
   13,
   14,
   15,
-  16
+  16,
+  17
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21262,6 +21263,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
+  const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
   const moduleImports = withModule.map(
     (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
   );
@@ -21300,7 +21302,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withJobRuntime.length > 0,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21339,6 +21341,9 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     ...withJobRuntime.map(
       (m) => `import { jobRuntime as ${identifier(m.name, "JobRuntime")} } from "@/features/${m.name}/job-runtime";`
     ),
+    ...withMailAttachments.map(
+      (m) => `import { mailAttachmentSources as ${identifier(m.name, "MailAttachmentSources")} } from "@/features/${m.name}/mail-attachments";`
+    ),
     "",
     "export { modules };",
     "export { gatoConfig };",
@@ -21375,6 +21380,12 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     enabledList(
       "jobRuntimes",
       withJobRuntime.map((m) => entry(m, identifier(m.name, "JobRuntime")))
+    ),
+    enabledModuleList(
+      "moduleMailAttachmentSources",
+      withMailAttachments.map(
+        (m) => entry(m, identifier(m.name, "MailAttachmentSources"))
+      )
     ),
     "export const env = createEnv(moduleEnvSchemas);",
     ""
@@ -21484,6 +21495,7 @@ var CATALOG_KINDS = [
   "jobs",
   "schedules",
   "mail",
+  "emails",
   "devtoolsTabs"
 ];
 var APP_EXTENSION_POINTS_FILE = "src/shared/lib/modules/extension-points.json";
@@ -21502,6 +21514,7 @@ var FILE_KEY_TO_KIND = {
   jobs: "jobs",
   schedules: "schedules",
   mail: "mail",
+  emails: "emails",
   devtoolsTabs: "devtoolsTabs"
 };
 var stabilitySchema = external_exports.enum(["stable", "experimental"], {
@@ -21527,6 +21540,7 @@ var pointFields = {
   jobs: pointsSchema,
   schedules: pointsSchema,
   mail: pointsSchema,
+  emails: pointsSchema,
   devtoolsTabs: pointsSchema
 };
 var featureFileSchema = external_exports.strictObject({
@@ -21595,6 +21609,7 @@ function emptyCatalog() {
     jobs: [],
     schedules: [],
     mail: [],
+    emails: [],
     devtoolsTabs: []
   };
 }
@@ -21650,7 +21665,8 @@ var UNION_TYPES = [
   ["PermissionKey", "permissions"],
   ["JobName", "jobs"],
   ["ScheduleId", "schedules"],
-  ["MailPoint", "mail"]
+  ["MailPoint", "mail"],
+  ["EmailTemplateId", "emails"]
 ];
 function renderTsRow(row) {
   const fields = [
@@ -21746,6 +21762,11 @@ var MARKDOWN_SECTIONS = [
     "mail",
     "Mail",
     "Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's `emails/` directory."
+  ],
+  [
+    "emails",
+    "Email templates",
+    "Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEmail`."
   ],
   [
     "devtoolsTabs",
@@ -21844,6 +21865,7 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasJobs: await exists(join6(base, "jobs.ts")),
     hasJobRuntime: await exists(join6(base, "job-runtime.ts")),
     hasDevtoolsTabs: await exists(join6(base, "devtools.ts")),
+    hasMailAttachments: await exists(join6(base, "mail-attachments.ts")),
     version: version2,
     hasComponents: await exists(join6(base, "components.ts")),
     locales
@@ -27122,7 +27144,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.28.0"
+  version: "0.29.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();

@@ -25,6 +25,8 @@ A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every
 | create data for every new organization | setup | `defineSetup` in `src/features/<x>/setup.ts` (idempotent); existing organizations: `npm run setup:organizations` |
 | show my module's records in the dev console | dev console tab | `defineDevtoolsTab` in `src/features/<x>/devtools.ts`, records from `devtoolsProbe.record("<x>.<kind>", () => data)`; see "Dev console tabs" below |
 | logo | branding | `branding.logo` in src/gato.config.ts |
+| replace a core email (reset, invitation, welcome, impersonation notice) | email template | a file that default-exports `overrideEmail(original, { subject, render })` (same id), registered as `{ replace: () => import("...") }` under `modules.<key>.emails.<id>` in src/gato.config.ts; ids are in the "Email templates" section of `EXTENSION_POINTS.md`; no eject |
+| restyle every email (logo, colors, footer) | email branding | `branding.email` in src/gato.config.ts; build your own templates with `EmailLayout` from `@/shared/lib/mail/layout` |
 | colours and fonts | seed file | `src/theme.css` (project-owned after `create`) |
 | project rules for agents | companion file | `AGENTS.project.md` |
 

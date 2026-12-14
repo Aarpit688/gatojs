@@ -21,6 +21,7 @@ export interface PrefixPage {
 export interface ObjectStorage {
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
   get(key: string): Promise<StoredObject | null>;
+  size(key: string): Promise<number | null | undefined>;
   delete(key: string): Promise<void>;
   list(prefix: string, cursor?: string): Promise<ObjectPage>;
   listPrefixes(prefix: string, cursor?: string): Promise<PrefixPage>;

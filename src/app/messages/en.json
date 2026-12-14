@@ -62,7 +62,13 @@
       "provider-failed": "The email could not be sent",
       "invalid-recipient": "Invalid email address",
       "invalid-header": "Invalid subject or sender name",
-      "attachments-unsupported": "Attachments are not supported"
+      "attachments-unsupported": "Attachments are not supported",
+      "queue-failed": "The email could not be queued",
+      "too-large": "The email is too large",
+      "attachment-not-found": "Attachment not found",
+      "attachment-forbidden": "No access to the attachment",
+      "attachment-type": "This attachment type is not allowed",
+      "attachment-read-failed": "The attachment could not be read."
     }
   }
 }
