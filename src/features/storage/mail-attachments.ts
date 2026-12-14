@@ -1,14 +1,18 @@
 import {
   MailAttachmentForbiddenError,
+  MailAttachmentTooLargeError,
   defineMailAttachmentSource,
 } from "@/shared/lib/mail/attachment-sources";
-import { createScopedStorage } from "./services/scoped-storage";
 import { getStorageProvider } from "./services/storage";
 import {
   InvalidStorageKeyError,
   StorageScopeError,
 } from "./services/storage-errors";
-import { globalScope, organizationScope } from "./services/storage-key";
+import {
+  assertKeyInScope,
+  globalScope,
+  organizationScope,
+} from "./services/storage-key";
 
 function scopeFor(organizationId: string | null) {
   return organizationId === null
@@ -16,22 +20,32 @@ function scopeFor(organizationId: string | null) {
     : organizationScope({ organizationId });
 }
 
-export const mailAttachmentSources = defineMailAttachmentSource({
-  async read(reference, organizationId) {
-    try {
-      const stored = await createScopedStorage(getStorageProvider()).getObject(
-        scopeFor(organizationId),
-        reference.key,
-      );
-      return stored === null ? null : stored.body;
-    } catch (error) {
-      if (
-        error instanceof InvalidStorageKeyError ||
-        error instanceof StorageScopeError
-      ) {
-        throw new MailAttachmentForbiddenError();
-      }
-      throw error;
+function assertReadableKey(key: string, organizationId: string | null): void {
+  try {
+    assertKeyInScope(scopeFor(organizationId), key);
+  } catch (error) {
+    if (
+      error instanceof InvalidStorageKeyError ||
+      error instanceof StorageScopeError
+    ) {
+      throw new MailAttachmentForbiddenError();
     }
+    throw error;
+  }
+}
+
+export const mailAttachmentSources = defineMailAttachmentSource({
+  async read(reference, organizationId, { maxBytes }) {
+    assertReadableKey(reference.key, organizationId);
+    const provider = getStorageProvider();
+    const size = await provider.size(reference.key);
+    if (size === null) {
+      return null;
+    }
+    if (size > maxBytes) {
+      throw new MailAttachmentTooLargeError();
+    }
+    const stored = await provider.get(reference.key);
+    return stored === null ? null : stored.body;
   },
 });

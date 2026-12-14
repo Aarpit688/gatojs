@@ -67,7 +67,8 @@
       "too-large": "Wiadomość jest za duża",
       "attachment-not-found": "Nie znaleziono załącznika",
       "attachment-forbidden": "Brak dostępu do załącznika",
-      "attachment-type": "Niedozwolony typ załącznika"
+      "attachment-type": "Niedozwolony typ załącznika",
+      "attachment-read-failed": "Nie udało się odczytać załącznika."
     }
   }
 }

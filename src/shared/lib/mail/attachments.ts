@@ -1,5 +1,7 @@
 import {
   MailAttachmentForbiddenError,
+  MailAttachmentTooLargeError,
+  type MailAttachmentReadBudget,
   type MailAttachmentReference,
   type MailAttachmentSources,
 } from "./attachment-sources";
@@ -40,18 +42,9 @@ export const MAIL_ATTACHMENT_TYPES: Readonly<
 
 const MAX_ATTACHMENTS = 10;
 const MAX_FILENAME_LENGTH = 255;
-const PATH_SEPARATORS = ["/", "\\"];
-const FIRST_PRINTABLE_CODE = 0x20;
-const DELETE_CODE = 0x7f;
-
-function isForbiddenFilenameCharacter(character: string): boolean {
-  const code = character.charCodeAt(0);
-  return (
-    PATH_SEPARATORS.includes(character) ||
-    code < FIRST_PRINTABLE_CODE ||
-    code === DELETE_CODE
-  );
-}
+// WHY: control, format (bidi overrides, zero-width) and line or paragraph separators
+// spoof or break the filename a recipient sees.
+const FORBIDDEN_FILENAME_CHARACTER = /[/\\\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 export function isInMemoryAttachment(
   attachment: MailAttachment,
@@ -85,7 +78,7 @@ function hasValidFilename(filename: string): boolean {
   return (
     filename.length > 0 &&
     filename.length <= MAX_FILENAME_LENGTH &&
-    ![...filename].some(isForbiddenFilenameCharacter)
+    !FORBIDDEN_FILENAME_CHARACTER.test(filename)
   );
 }
 
@@ -150,11 +143,13 @@ async function readReference(
   reference: MailAttachmentReference,
   organizationId: string | null,
   sources: MailAttachmentSources,
+  budget: MailAttachmentReadBudget,
 ): Promise<ResolvedAttachment | MailErrorCode> {
   try {
     const content = await sources[reference.source]!.read(
       reference,
       organizationId,
+      budget,
     );
     return content === null
       ? "mail.attachment-not-found"
@@ -167,49 +162,70 @@ async function readReference(
     if (error instanceof MailAttachmentForbiddenError) {
       return "mail.attachment-forbidden";
     }
+    if (error instanceof MailAttachmentTooLargeError) {
+      return "mail.too-large";
+    }
     throw error;
   }
+}
+
+async function resolveOne(
+  attachment: MailAttachment,
+  organizationId: string | null,
+  sources: MailAttachmentSources,
+  budget: MailAttachmentReadBudget,
+): Promise<ResolvedAttachment | MailErrorCode> {
+  if (!isInMemoryAttachment(attachment)) {
+    return readReference(attachment, organizationId, sources, budget);
+  }
+  return {
+    filename: attachment.filename,
+    contentType: attachment.contentType,
+    content: attachment.content,
+  };
 }
 
 export async function resolveAttachments(
   list: readonly MailAttachment[],
   organizationId: string | null,
   sources: MailAttachmentSources,
+  budget: MailAttachmentReadBudget,
 ): Promise<ResolvedAttachment[] | MailErrorCode> {
   const refused = checkAttachmentReferences(list, organizationId, sources);
   if (refused !== null) {
     return refused;
   }
+  if (budget.maxBytes < 0) {
+    return "mail.too-large";
+  }
   const resolved: ResolvedAttachment[] = [];
+  let total = 0;
   for (const attachment of list) {
-    if (isInMemoryAttachment(attachment)) {
-      resolved.push({
-        filename: attachment.filename,
-        contentType: attachment.contentType,
-        content: attachment.content,
-      });
-      continue;
-    }
-    const outcome = await readReference(attachment, organizationId, sources);
+    const outcome = await resolveOne(attachment, organizationId, sources, {
+      maxBytes: budget.maxBytes - total,
+    });
     if (typeof outcome === "string") {
       return outcome;
+    }
+    total += outcome.content.byteLength;
+    if (total > budget.maxBytes) {
+      return "mail.too-large";
     }
     resolved.push(outcome);
   }
   return resolved;
 }
 
-export function exceedsMessageLimit(
+export function attachmentBudget(
   message: { html: string; text: string },
-  attachments: readonly ResolvedAttachment[],
-  limit: number,
-): boolean {
-  const bytes = attachments.reduce(
-    (total, attachment) => total + attachment.content.byteLength,
-    Buffer.byteLength(message.html, "utf8") +
+  maxMessageBytes: number,
+): MailAttachmentReadBudget {
+  return {
+    maxBytes:
+      maxMessageBytes -
+      Buffer.byteLength(message.html, "utf8") -
       Buffer.byteLength(message.text, "utf8"),
-  );
-  return bytes > limit;
+  };
 }
 
 export function summarizeAttachments(

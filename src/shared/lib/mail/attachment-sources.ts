@@ -6,10 +6,13 @@ export type MailAttachmentReference = {
   organizationId: string | null;
 };
 
+export type MailAttachmentReadBudget = { maxBytes: number };
+
 export type MailAttachmentSource = {
   read(
     reference: MailAttachmentReference,
     organizationId: string | null,
+    budget: MailAttachmentReadBudget,
   ): Promise<Uint8Array | null>;
 };
 
@@ -22,6 +25,14 @@ export class MailAttachmentForbiddenError extends Error {
 
   constructor() {
     super("The attachment is outside the message organization");
+  }
+}
+
+export class MailAttachmentTooLargeError extends Error {
+  name = "MailAttachmentTooLargeError";
+
+  constructor() {
+    super("The attachment exceeds the message size budget");
   }
 }
 

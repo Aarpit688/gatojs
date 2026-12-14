@@ -59,6 +59,9 @@ export function createInMemoryStorage(options?: {
         contentType: entry.object.contentType,
       };
     },
+    async size(key) {
+      return entries.get(key)?.object.body.byteLength ?? null;
+    },
     async delete(key) {
       entries.delete(key);
     },

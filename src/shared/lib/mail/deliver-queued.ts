@@ -5,7 +5,7 @@ import {
   type MailAttachmentReference,
 } from "./attachment-sources";
 import {
-  exceedsMessageLimit,
+  attachmentBudget,
   resolveAttachments,
   toOutgoingAttachments,
   validateAttachments,
@@ -68,20 +68,20 @@ async function resolveQueuedAttachments(
   if (refusal !== null) {
     return refusal;
   }
-  const resolved =
-    references.length === 0
-      ? []
-      : await resolveAttachments(
-          references,
-          organizationId,
-          await loadMailAttachmentSources(),
-        );
-  if (typeof resolved === "string") {
-    return resolved;
+  const sources =
+    references.length === 0 ? {} : await loadMailAttachmentSources();
+  try {
+    return await resolveAttachments(
+      references,
+      organizationId,
+      sources,
+      attachmentBudget(message, maxMessageBytes),
+    );
+  } catch (error) {
+    throw new Error(
+      `mail.attachment-read-failed (${error instanceof Error ? error.name : "unknown"})`,
+    );
   }
-  return exceedsMessageLimit(message, resolved, maxMessageBytes)
-    ? "mail.too-large"
-    : resolved;
 }
 
 export async function deliverQueuedMail(

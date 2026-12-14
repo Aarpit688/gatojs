@@ -9,8 +9,8 @@ import {
   type MailAttachmentSources,
 } from "./attachment-sources";
 import {
+  attachmentBudget,
   checkAttachmentReferences,
-  exceedsMessageLimit,
   isAttachmentShape,
   isInMemoryAttachment,
   resolveAttachments,
@@ -19,6 +19,7 @@ import {
   toOutgoingAttachments,
   validateAttachments,
   type MailAttachment,
+  type ResolvedAttachment,
 } from "./attachments";
 import { deliverMessage } from "./deliver";
 import { pickMessages, type EmailDefinition } from "./define-email";
@@ -40,6 +41,7 @@ const CONSOLE_LINE = "[MAIL] mail provider is console, email not sent";
 const FAILURE_LINE = "[MAIL] Failed to send email";
 const QUEUE_FALLBACK_LINE = "[MAIL] queued delivery refused, sending directly";
 const QUEUE_ERROR_LINE = "[MAIL] Failed to queue email";
+const ATTACHMENT_READ_LINE = "[MAIL] Failed to read an attachment";
 const ORGANIZATION_MISSING_LINE =
   "[MAIL] organization not found, sending without organization branding";
 const ORGANIZATION_ERROR_LINE =
@@ -365,6 +367,29 @@ function queuedResult(
   return error === null ? { ok: true, queued: true, id: null } : failed(error);
 }
 
+async function resolveOrRefuse(
+  mail: DecidedMail,
+  attachments: readonly MailAttachment[],
+  sources: MailAttachmentSources,
+  maxMessageBytes: number,
+): Promise<ResolvedAttachment[] | MailErrorCode> {
+  try {
+    return await resolveAttachments(
+      attachments,
+      mail.organizationId,
+      sources,
+      attachmentBudget(mail, maxMessageBytes),
+    );
+  } catch (error) {
+    logger.error(ATTACHMENT_READ_LINE, {
+      toMasked: maskEmail(mail.to),
+      ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      err: error instanceof Error ? error.name : "unknown",
+    });
+    return "mail.attachment-read-failed";
+  }
+}
+
 async function deliverDirectly(
   mail: DecidedMail,
   sender: SenderOptions,
@@ -376,18 +401,15 @@ async function deliverDirectly(
   const config = resolveMailConfig(env);
   const delivery =
     config.provider === "console" && config.explicit ? "console" : "direct";
-  const resolved = await resolveAttachments(
+  const resolved = await resolveOrRefuse(
+    mail,
     attachments,
-    mail.organizationId,
     sources,
+    env.MAIL_MAX_MESSAGE_BYTES,
   );
   if (typeof resolved === "string") {
     observeMail({ ...mail, delivery, error: resolved });
     return failed(resolved);
-  }
-  if (exceedsMessageLimit(mail, resolved, env.MAIL_MAX_MESSAGE_BYTES)) {
-    observeMail({ ...mail, delivery, error: "mail.too-large" });
-    return failed("mail.too-large");
   }
   const tap = getMailTap();
   if (tap !== null) {
@@ -478,7 +500,7 @@ export async function sendEmail<S extends z.ZodType>(
     replyTo: input.replyTo ?? null,
     ...(attachments.length === 0
       ? {}
-      : { attachments: summarizeAttachments(attachments) }),
+      : { attachments: sensitive ? [] : summarizeAttachments(attachments) }),
   };
   const sender = senderOptionsOf(input);
   const delivery = input.delivery ?? "auto";
