@@ -443,7 +443,10 @@ describe("resolveAttachments", () => {
   });
 
   it("hands each source the remaining budget", async () => {
-    const read = vi.fn(async () => new Uint8Array(4000));
+    const read = vi.fn(
+      async (_reference: unknown, _organizationId: unknown, _budget: unknown) =>
+        new Uint8Array(4000),
+    );
 
     await resolveAttachments(
       [
@@ -528,5 +531,16 @@ describe("resolveAttachments", () => {
     );
 
     expect(Array.isArray(resolved)).toBe(true);
+  });
+
+  it("counts the actual bytes read even when the source checked a smaller size", async () => {
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      "org-a",
+      { storage: { read: async () => new Uint8Array(2000) } },
+      BUDGET,
+    );
+
+    expect(resolved).toBe("mail.too-large");
   });
 });
