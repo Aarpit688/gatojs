@@ -62,8 +62,8 @@ npm run test:e2e             # build + Playwright (needs docker compose up -d)
 npm run test:integration     # Vitest on real Postgres (INTEGRATION_DATABASE_URL, *_test database)
 npm run test:mutation        # Stryker on logic (incremental), report in reports/mutation/
 npm run test:mutation:integration   # Stryker under the integration tests (needs the database)
-npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over the Stryker reports
-npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's changed lines (--all-lines, --split <n>, --checkers typescript)
+npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over the Stryker reports (full, integration and task)
+npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's changed lines (--all-lines, --split <n>, --checkers typescript, --no-gate); runs the gate on its own reports
 npm run task:mode            # prints the task mode: light or strict
 npm run task:guard -- --base <tests-commit>   # exits 1 when a test file changed since the tests commit
 npm run admin:create -- --email <email>   # first admin + first organization
@@ -293,7 +293,8 @@ A test written by the code's author, after the code, reproduces the author's ass
 - **The test reviewer** (`.claude/agents/test-reviewer.md`) runs
   `npm run test:mutation:task -- <task files>`. Every surviving mutant in changed lines is a gap
   (back to the tester), an equivalent mutant (with a justification) or message/log text. Security
-  logic (auth, organizations, roles, guards, sign-up) can't have gaps.
+  logic (auth, organizations, roles, guards, sign-up) can't have gaps. `test:mutation:task` runs the critical-file
+  gate on the reports it wrote (`--no-gate` skips it); `npm run test:mutation:gate` alone reads the full, integration and task reports.
 - Full run: `npm run test:mutation` (Stryker, incremental mode, report in `reports/mutation/`).
   It's not part of `npm run verify` or automatic CI: mutations run locally (the reviewer on every
   task, a full run before a GatoJS release). `.github/workflows/mutation.yml` runs only when triggered by hand

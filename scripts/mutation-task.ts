@@ -1,6 +1,12 @@
 /* eslint-disable no-console -- a command-line script: the console is its output */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import {
@@ -13,8 +19,9 @@ import {
 } from "./lib/mutation-task";
 
 const USAGE =
-  "Usage: npm run test:mutation:task -- <file>[,<file>…] [--all-lines] [--split <n>] [--exclude-tests <glob>[,<glob>…]]";
+  "Usage: npm run test:mutation:task -- <file>[,<file>…] [--all-lines] [--split <n>] [--no-gate] [--exclude-tests <glob>[,<glob>…]]";
 const REPORT_DIR = "reports/mutation-task";
+const GATE_SCRIPT = path.resolve(import.meta.dirname, "mutation-gate.ts");
 
 function fail(message: string): never {
   console.error(message);
@@ -26,6 +33,7 @@ function parseArguments(argv: string[]) {
   const options = {
     allLines: false,
     dryPrint: false,
+    gate: true,
     config: "stryker.config.json",
     base: undefined as string | undefined,
     checkers: [] as string[],
@@ -40,6 +48,8 @@ function parseArguments(argv: string[]) {
       options.allLines = true;
     } else if (argument === "--dry-print") {
       options.dryPrint = true;
+    } else if (argument === "--no-gate") {
+      options.gate = false;
     } else if (argument === "--config") {
       options.config = next();
     } else if (argument === "--base") {
@@ -116,6 +126,15 @@ function runStryker(configPath: string): number {
   return result.status ?? 1;
 }
 
+function runGate(reports: string[]): number {
+  const result = spawnSync(
+    process.execPath,
+    ["--import", "tsx", GATE_SCRIPT, ...reports],
+    { stdio: "inherit" },
+  );
+  return result.status ?? 1;
+}
+
 async function main() {
   const { files, options } = parseArguments(process.argv.slice(2));
   if (files.length === 0) {
@@ -128,6 +147,9 @@ async function main() {
     options.base ?? git(["merge-base", "HEAD", "origin/main"]).trim();
   const ranges = parseDiffRanges(git(["diff", "-U0", base, "--", ...files]));
 
+  if (!options.dryPrint) {
+    rmSync(REPORT_DIR, { recursive: true, force: true });
+  }
   let exitCode = 0;
   const reports: string[] = [];
   for (const [index, group] of groups.entries()) {
@@ -163,8 +185,8 @@ async function main() {
     reports.push(`${reportDir}/mutation.json`);
     exitCode = runStryker(configPath) || exitCode;
   }
-  if (split !== undefined && reports.length > 0) {
-    console.log(`Next: npm run test:mutation:gate -- ${reports.join(" ")}`);
+  if (options.gate && !options.dryPrint && reports.length > 0) {
+    exitCode = runGate(reports) || exitCode;
   }
   process.exit(exitCode);
 }

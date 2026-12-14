@@ -103,6 +103,178 @@ afterEach(() => {
   fs.rmSync(workDir, { recursive: true, force: true });
 });
 
+const writeReportAt = (relativePath: string, value: unknown) => {
+  const target = path.join(workDir, relativePath);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, JSON.stringify(value));
+};
+
+const killedReport = {
+  files: {
+    "src/shared/lib/auth/x.ts": {
+      source: SOURCE,
+      mutants: [{ ...survivingCondition, status: "Killed" }],
+    },
+  },
+};
+
+const survivingAuthReport = {
+  files: {
+    "src/shared/lib/auth/x.ts": {
+      source: SOURCE,
+      mutants: [survivingCondition],
+    },
+  },
+};
+
+describe("scripts/mutation-gate.ts reading task reports", () => {
+  beforeEach(() => {
+    writeJson("mutation-gate.json", {
+      critical: ["src/shared/lib/auth/"],
+      allowed: [],
+    });
+  });
+
+  it(
+    "reads split task reports in numeric order and lists them in the OK line",
+    () => {
+      for (const index of ["10", "2", "0", "1"]) {
+        writeReportAt(
+          `reports/mutation-task/${index}/mutation.json`,
+          killedReport,
+        );
+      }
+
+      const result = runGateWithoutReport();
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "Mutation gate: OK (reports: reports/mutation-task/0/mutation.json, reports/mutation-task/1/mutation.json, reports/mutation-task/2/mutation.json, reports/mutation-task/10/mutation.json).\n",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reads the three default reports before the split task reports",
+    () => {
+      writeReportAt("reports/mutation-task/0/mutation.json", killedReport);
+      writeReportAt("reports/mutation-task/mutation.json", killedReport);
+      writeReportAt("reports/mutation-integration/mutation.json", killedReport);
+      writeReportAt("reports/mutation/mutation.json", killedReport);
+
+      const result = runGateWithoutReport();
+
+      expect(result.stdout).toBe(
+        "Mutation gate: OK (reports: reports/mutation/mutation.json, reports/mutation-integration/mutation.json, reports/mutation-task/mutation.json, reports/mutation-task/0/mutation.json).\n",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "ignores task report directories that are not non-negative integers",
+    () => {
+      writeReportAt("reports/mutation-task/1/mutation.json", killedReport);
+      writeReportAt(
+        "reports/mutation-task/latest/mutation.json",
+        survivingAuthReport,
+      );
+      writeReportAt(
+        "reports/mutation-task/1a/mutation.json",
+        survivingAuthReport,
+      );
+      writeReportAt(
+        "reports/mutation-task/-1/mutation.json",
+        survivingAuthReport,
+      );
+
+      const result = runGateWithoutReport();
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "Mutation gate: OK (reports: reports/mutation-task/1/mutation.json).\n",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "skips a numeric task directory that has no mutation.json",
+    () => {
+      fs.mkdirSync(path.join(workDir, "reports/mutation-task/0"), {
+        recursive: true,
+      });
+      writeReportAt("reports/mutation-task/1/mutation.json", killedReport);
+
+      const result = runGateWithoutReport();
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "Mutation gate: OK (reports: reports/mutation-task/1/mutation.json).\n",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits 1 when a critical survivor is only in reports/mutation-task/1/mutation.json",
+    () => {
+      writeReportAt("reports/mutation-task/0/mutation.json", killedReport);
+      writeReportAt("reports/mutation-task/1/mutation.json", {
+        files: {
+          "src/shared/lib/auth/y.ts": {
+            source: SOURCE,
+            mutants: [survivingCondition],
+          },
+        },
+      });
+
+      const result = runGateWithoutReport();
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "Untested mutant in a critical file: src/shared/lib/auth/y.ts",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "passes when the same mutant survived in a task report and was killed in the full report",
+    () => {
+      writeReportAt(
+        "reports/mutation-task/0/mutation.json",
+        survivingAuthReport,
+      );
+      writeReportAt("reports/mutation/mutation.json", killedReport);
+
+      const result = runGateWithoutReport();
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "Mutation gate: OK (reports: reports/mutation/mutation.json, reports/mutation-task/0/mutation.json).\n",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits 1 with the missing-report message when only non-numeric task directories exist",
+    () => {
+      writeReportAt("reports/mutation-task/latest/mutation.json", killedReport);
+
+      const result = runGateWithoutReport();
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toBe(
+        "No mutation report. Run npm run test:mutation:task -- <files> or npm run test:mutation first.\n",
+      );
+    },
+    TIMEOUT,
+  );
+});
+
 describe("scripts/mutation-gate.ts with mutation-gate.project.json", () => {
   it(
     "exits 1 naming mutation-gate.project.json when its critical is a string",
@@ -320,7 +492,7 @@ describe("scripts/mutation-gate.ts in the GatoJS repository", () => {
 
       expect(result.status).toBe(1);
       expect(result.stderr).toBe(
-        "No mutation report. Run npm run test:mutation first.\n",
+        "No mutation report. Run npm run test:mutation:task -- <files> or npm run test:mutation first.\n",
       );
     },
     TIMEOUT,
@@ -438,7 +610,7 @@ describe("scripts/mutation-gate.ts in a project", () => {
 
       expect(result.status).toBe(1);
       expect(result.stderr).toBe(
-        "No mutation report. Run npm run test:mutation first.\n",
+        "No mutation report. Run npm run test:mutation:task -- <files> or npm run test:mutation first.\n",
       );
       expect(result.stdout).toBe("");
     },
