@@ -36,6 +36,9 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
 }));
 vi.mock("@/env", () => ({ env: envMock }));
+vi.mock("@/shared/lib/mail/organization-branding", () => ({
+  loadOrganizationName: vi.fn(async () => "Acme"),
+}));
 vi.mock("@/server-registry.generated", () => ({
   get moduleJobs() {
     return registry.moduleJobs;
@@ -413,7 +416,10 @@ describe("sendEmail falls back to direct delivery", () => {
       id: "<smtp-1@example.com>",
     });
     expect(sendMail).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledTimes(1);
+    const fallbackWarnings = warn.mock.calls.filter(
+      ([line]) => line === "[MAIL] queued delivery refused, sending directly",
+    );
+    expect(fallbackWarnings).toHaveLength(1);
     expect(JSON.stringify(warn.mock.calls)).not.toContain("ann@example.com");
   });
 

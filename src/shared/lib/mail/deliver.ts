@@ -1,13 +1,15 @@
 import type { MailConfig } from "@gatojs/env";
 import { getResend, getSmtpTransport } from "./providers";
+import { formatSender, type SenderAddress } from "./sender";
 
 export type OutgoingMessage = {
-  from: string;
+  from: string | SenderAddress;
   to: string;
   subject: string;
   html: string;
   text: string;
   headers: Record<string, string>;
+  replyTo?: string;
 };
 
 export async function deliverMessage(
@@ -20,6 +22,7 @@ export async function deliverMessage(
   }
   const response = await getResend(config.apiKey).emails.send({
     ...message,
+    from: formatSender(message.from),
     to: [message.to],
   });
   if (response.error) {

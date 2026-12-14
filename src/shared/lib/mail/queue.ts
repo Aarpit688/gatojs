@@ -14,6 +14,8 @@ export type QueuedMail = {
   html: string;
   text: string;
   templateId: string | null;
+  replyTo?: string;
+  senderName?: string;
 };
 
 export type EnqueueMailOptions = {
@@ -35,9 +37,14 @@ function mailPayload(message: QueuedMail): Record<string, string> {
     html: message.html,
     text: message.text,
   };
-  return message.templateId === null
-    ? payload
-    : { ...payload, templateId: message.templateId };
+  return {
+    ...payload,
+    ...(message.templateId === null ? {} : { templateId: message.templateId }),
+    ...(message.replyTo === undefined ? {} : { replyTo: message.replyTo }),
+    ...(message.senderName === undefined
+      ? {}
+      : { senderName: message.senderName }),
+  };
 }
 
 function refusalOf(error: unknown): QueueRefusal | null {

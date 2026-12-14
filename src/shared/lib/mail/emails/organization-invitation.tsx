@@ -1,8 +1,6 @@
-import { Button, Hr, Text } from "@react-email/components";
 import { z } from "zod";
-import type { Locale } from "@/i18n/config";
-import { defineEmail, pickMessages } from "../define-email";
-import { EmailLayout } from "./components/email-layout";
+import { defineEmail, type EmailMessages } from "../define-email";
+import { EmailButton, EmailDivider, EmailLayout, EmailText } from "../layout";
 
 type Messages = {
   subject: (organizationName: string) => string;
@@ -12,8 +10,7 @@ type Messages = {
   footer: string;
 };
 
-const messages: Record<"pl" | "en", Messages> &
-  Partial<Record<Locale, Messages>> = {
+const messages: EmailMessages<Messages> & Record<"pl" | "en", Messages> = {
   pl: {
     subject: (organizationName) => `Zaproszenie do ${organizationName}`,
     greeting: "Cześć,",
@@ -44,32 +41,18 @@ export const organizationInvitationEmail = defineEmail({
     acceptUrl: z.string().url(),
   }),
   sensitive: true,
-  subject: ({ locale, props }) =>
-    pickMessages(messages, locale).subject(
-      props.organizationName.replace(/[\r\n]+/g, " "),
-    ),
-  render: ({ locale, props }) => {
-    const text = pickMessages(messages, locale);
-    return (
-      <EmailLayout
-        preview={text.subject(props.organizationName)}
-        locale={locale}
-      >
-        <Text className="text-base leading-6 text-[#525f7f]">
-          {text.greeting}
-        </Text>
-        <Text className="text-base leading-6 text-[#525f7f]">
-          {text.body(props.organizationName, props.inviterName)}
-        </Text>
-        <Button
-          className="block w-full rounded-[5px] bg-[#1a1a2e] px-2.5 py-2.5 text-center text-base font-bold text-white no-underline"
-          href={props.acceptUrl}
-        >
-          {text.button}
-        </Button>
-        <Hr className="my-5 border-[#e6ebf1]" />
-        <Text className="text-sm leading-5 text-[#8898aa]">{text.footer}</Text>
-      </EmailLayout>
-    );
-  },
+  messages,
+  subject: ({ props, messages: text }) =>
+    text.subject(props.organizationName.replace(/[\r\n]+/g, " ")),
+  render: ({ locale, props, messages: text }) => (
+    <EmailLayout preview={text.subject(props.organizationName)} locale={locale}>
+      <EmailText>{text.greeting}</EmailText>
+      <EmailText>
+        {text.body(props.organizationName, props.inviterName)}
+      </EmailText>
+      <EmailButton href={props.acceptUrl}>{text.button}</EmailButton>
+      <EmailDivider />
+      <EmailText tone="muted">{text.footer}</EmailText>
+    </EmailLayout>
+  ),
 });

@@ -3,6 +3,7 @@ import { logger } from "@/shared/lib/logger";
 import { deliverMessage } from "./deliver";
 import { maskEmail } from "./mask-email";
 import { redactAddress } from "./redact";
+import { isValidSenderName, resolveFrom } from "./sender";
 import { getMailTap } from "./tap";
 import { hasHeaderBreak, isSingleAddress } from "./validate";
 
@@ -15,6 +16,8 @@ export type QueuedMailMessage = {
   html: string;
   text: string;
   templateId?: string;
+  replyTo?: string;
+  senderName?: string;
 };
 
 export type QueuedMailOutcome =
@@ -50,6 +53,15 @@ export async function deliverQueuedMail(
   if (message.subject === "" || hasHeaderBreak(message.subject)) {
     return { ok: false, code: "mail.invalid-header" };
   }
+  if (message.replyTo !== undefined && !isSingleAddress(message.replyTo)) {
+    return { ok: false, code: "mail.invalid-recipient" };
+  }
+  if (
+    message.senderName !== undefined &&
+    !isValidSenderName(message.senderName)
+  ) {
+    return { ok: false, code: "mail.invalid-header" };
+  }
   if (getMailTap() !== null) {
     return { ok: true };
   }
@@ -68,12 +80,13 @@ export async function deliverQueuedMail(
   }
   try {
     await deliverMessage(config, {
-      from: env.EMAIL_FROM,
+      from: resolveFrom(env.EMAIL_FROM, message.senderName),
       to: message.to,
       subject: message.subject,
       html: message.html,
       text: message.text,
       headers: AUTO_SUBMITTED_HEADERS,
+      ...(message.replyTo === undefined ? {} : { replyTo: message.replyTo }),
     });
   } catch (error) {
     throw providerFailure(error, message.to);
