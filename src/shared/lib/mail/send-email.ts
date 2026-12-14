@@ -518,7 +518,11 @@ export async function sendEmail<S extends z.ZodType>(
   if (outcome.queued) {
     return queuedResult(mail, null);
   }
-  if (delivery === "queued") {
+  if (
+    delivery === "queued" ||
+    input.tx !== undefined ||
+    input.idempotencyKey !== undefined
+  ) {
     return queuedResult(mail, queueFailureCode(outcome));
   }
   if (warnsOnFallback(outcome)) {

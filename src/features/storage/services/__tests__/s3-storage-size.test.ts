@@ -44,10 +44,10 @@ describe("S3 storage size", () => {
     expect(command.input).toEqual({ Bucket: "bucket", Key: "orgs/a/x.pdf" });
   });
 
-  it("returns 0 when HeadObject carries no ContentLength", async () => {
+  it("returns undefined when HeadObject carries no ContentLength", async () => {
     mockSend.mockResolvedValue({});
 
-    expect(await storage.size("orgs/a/x.pdf")).toBe(0);
+    expect(await storage.size("orgs/a/x.pdf")).toBeUndefined();
   });
 
   it("returns null for a missing object", async () => {

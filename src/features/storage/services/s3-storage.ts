@@ -68,7 +68,7 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
         const result = await client().send(
           new HeadObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),
         );
-        return result.ContentLength ?? 0;
+        return result.ContentLength;
       } catch (error) {
         if (error instanceof Error && error.name === "NotFound") {
           return null;

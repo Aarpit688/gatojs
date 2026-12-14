@@ -46,6 +46,10 @@ beforeEach(() => {
 describe("storage mail attachment source size check", () => {
   it("asks the provider for the object size by its full key", async () => {
     provider.size.mockResolvedValue(10);
+    provider.get.mockResolvedValue({
+      body: new Uint8Array(10),
+      contentType: undefined,
+    });
     const { source } = await load();
 
     await source.read(REFERENCE, "org-a", { maxBytes: 1000 });
@@ -65,6 +69,42 @@ describe("storage mail attachment source size check", () => {
 
   it("reads an object whose size equals maxBytes", async () => {
     provider.size.mockResolvedValue(1000);
+    provider.get.mockResolvedValue({
+      body: new Uint8Array(1000),
+      contentType: undefined,
+    });
+    const { source } = await load();
+
+    const body = await source.read(REFERENCE, "org-a", { maxBytes: 1000 });
+
+    expect(body!.byteLength).toBe(1000);
+  });
+
+  it("refuses an object of unknown size without reading its body", async () => {
+    provider.size.mockResolvedValue(undefined);
+    const { source, MailAttachmentTooLargeError } = await load();
+
+    await expect(
+      source.read(REFERENCE, "org-a", { maxBytes: 1000 }),
+    ).rejects.toBeInstanceOf(MailAttachmentTooLargeError);
+    expect(provider.get).not.toHaveBeenCalled();
+  });
+
+  it("refuses a body larger than maxBytes even when size reported less", async () => {
+    provider.size.mockResolvedValue(100);
+    provider.get.mockResolvedValue({
+      body: new Uint8Array(2000),
+      contentType: undefined,
+    });
+    const { source, MailAttachmentTooLargeError } = await load();
+
+    await expect(
+      source.read(REFERENCE, "org-a", { maxBytes: 1000 }),
+    ).rejects.toBeInstanceOf(MailAttachmentTooLargeError);
+  });
+
+  it("returns a body of exactly maxBytes when size reported less", async () => {
+    provider.size.mockResolvedValue(100);
     provider.get.mockResolvedValue({
       body: new Uint8Array(1000),
       contentType: undefined,
