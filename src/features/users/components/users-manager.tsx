@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { pl, enUS } from "date-fns/locale";
+import { pl } from "date-fns/locale/pl";
+import { enUS } from "date-fns/locale/en-US";
 import type { Locale as DateFnsLocale } from "date-fns";
 import { Plus, Users as UsersIcon } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
