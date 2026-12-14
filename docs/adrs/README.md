@@ -121,3 +121,4 @@ An ADR is not edited after it is accepted, except to fix a mistake or to add "Su
 | [79](79-the-dev-console-is-development-only-and-the-production-build-replaces-its-client-with-a-stub.md) | The dev console is development-only, and the production build replaces its client with a stub | Accepted |
 | [93](93-modules-send-mail-through-one-core-api-that-runs-in-the-worker.md) | Modules send mail through one core API that runs in the worker | Accepted |
 | [94](94-mail-is-queued-through-jobs-unless-sensitive-and-branding-and-template-overrides-come-from-gato-config.md) | Mail is queued through jobs unless sensitive, and branding and template overrides come from gato.config | Accepted |
+| [95](95-component-overrides-live-in-a-client-only-project-file.md) | Component overrides live in a client-only project file | Accepted |

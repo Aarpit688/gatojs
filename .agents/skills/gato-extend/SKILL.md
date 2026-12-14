@@ -15,7 +15,7 @@ A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every
 | reorder or hide a menu item | nav item | modules.&lt;module&gt;.nav in src/gato.config.ts |
 | change who holds a permission | permission | modules.&lt;module&gt;.permissions in src/gato.config.ts; in code `can(context, key)`, never a role comparison |
 | show my component on a core page (dashboard, header, account, users table) | slot | `defineContribution` in `src/features/<x>/slots.ts` (server slot) or `src/features/<x>/client-slots.ts` (client slot); hide or reorder other contributions under modules.&lt;owner&gt;.slots |
-| replace a core component, or wrap it to change its props | component handle | `defineComponentOverride` in `src/features/<x>/components.ts`, or modules.&lt;module&gt;.components in src/gato.config.ts |
+| replace a core component, or wrap it to change its props | component handle | `defineComponentOverride` in `src/features/<x>/components.ts`, or `defineGatoComponents` in src/gato.components.ts, keyed by handle id |
 | do something after a core operation | event | `defineSubscribers` in `src/features/<x>/subscribers.ts`; runs after success, a failure is logged and does not undo the operation |
 | do something after a core operation, with retries | queued subscriber | `defineSubscribers` with `queued: { job, payload }` in `src/features/<x>/subscribers.ts`; the module requires `jobs` and the job is an organization job (https://docs.gatojs.com/modules/jobs) |
 | react to a job that failed for good | event | a subscriber of `jobs.failed` (organization jobs only); delivered at least once, so key on `jobId` |
@@ -30,7 +30,7 @@ A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every
 | colours and fonts | seed file | `src/theme.css` (project-owned after `create`) |
 | project rules for agents | companion file | `AGENTS.project.md` |
 
-src/gato.config.ts is a project file (create it with `defineGatoConfig` from `src/shared/lib/modules/gato-config.ts`). It ships to the browser: plain data and lazy `import()` of client components only.
+src/gato.config.ts is a project file (create it with `defineGatoConfig` from `src/shared/lib/modules/gato-config.ts`). The worker imports it too: plain data, no client components. Component handle choices go in src/gato.components.ts (`defineGatoComponents` from `src/shared/lib/modules/component-overrides.ts`, keyed by handle id), which only the client registry imports; lazy `import()` of client components lives there.
 
 ## 2. Rules
 
@@ -38,7 +38,7 @@ src/gato.config.ts is a project file (create it with `defineGatoConfig` from `sr
 - Name everything you add after your module: contribution, override, hook and subscriber ids, your events, commands and permissions are `<your-module>.<name>`.
 - A wrong key fails loudly: `npm run typecheck` rejects it in `defineGatoConfig`, importing the registry throws, and the architecture tests name it. Fix the key; never silence the check.
 - Your module's own points (its nav ids, slots, handles, events, commands, permissions) go into `src/features/<x>/extension-points.json` with `stability` and a one-line `description`; then `npm run gato -- generate`. Never edit `EXTENSION_POINTS.md` or `src/extension-points.generated.ts` by hand.
-- Server code (Prisma, `getOrgContext()`) stays out of `module.ts`, `slots.ts`, `client-slots.ts`, `components.ts` and src/gato.config.ts; it belongs in `subscribers.ts`, `command-hooks.ts`, `setup.ts` or `services/`.
+- Server code (Prisma, `getOrgContext()`) stays out of `module.ts`, `slots.ts`, `client-slots.ts`, `components.ts`, src/gato.components.ts and src/gato.config.ts; it belongs in `subscribers.ts`, `command-hooks.ts`, `setup.ts` or `services/`.
 - A subscriber, hook or setup that touches data filters by the organization it receives, like any other query.
 - **Subscribers, audit sinks and command hooks must not use Next or React: they also run in the worker** (events a job emits, `jobs.failed`, `trackAudit` in a job, commands a job runs). The same goes for `jobs.ts`, `events.ts`, `setup.ts`, `auth.ts`, `module.ts` and everything they import: no component, `next/*`, `next-intl` or `@/modules.generated`. Put shared logic in a plain `services/` file that both the UI and the subscriber import. The worker build and the architecture test `worker-graph-stays-next-free` name the file that breaks it.
 - A job handler has no session: no `getOrgContext()`, `requireModuleAccess()`, `headers()` or `cookies()`. It uses `ctx.organizationId`, calls services that take `organizationId`, and must be safe to run twice (delivery is at least once). Details: https://docs.gatojs.com/modules/jobs.
