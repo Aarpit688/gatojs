@@ -253,6 +253,35 @@ describe("replyTo and senderName", () => {
       },
     );
 
+    it.each([
+      ["a tab", "Acme\tInc"],
+      ["a C0 control character", "Acme\x01Inc"],
+      ["an escape character", "Acme\x1bInc"],
+      ["a DEL character", "Acme\x7fInc"],
+      ["a NUL character", "Acme\0Inc"],
+      ["a next line character", "Acme\u0085Inc"],
+      ["a line separator", "Acme\u2028Inc"],
+      ["a paragraph separator", "Acme\u2029Inc"],
+    ])(
+      "refuses a name that contains %s without calling a provider",
+      async (_l, v) => {
+        const result = await sendWith({ senderName: v });
+
+        expect(result).toEqual({ ok: false, code: "mail.invalid-header" });
+        noProviderCall();
+      },
+    );
+
+    it("accepts a name with accented letters", async () => {
+      const result = await sendWith({ senderName: "Zażółć Sp. z o.o." });
+
+      expect(result.ok).toBe(true);
+      expect(sendMail.mock.calls[0]?.[0].from).toEqual({
+        name: "Zażółć Sp. z o.o.",
+        address: "noreply@example.com",
+      });
+    });
+
     test.prop([
       fc.stringMatching(/^[A-Za-z0-9]([A-Za-z0-9 .]{0,98}[A-Za-z0-9])?$/),
     ])("accepts a plain name and never changes the address", async (name) => {

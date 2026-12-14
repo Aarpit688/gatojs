@@ -411,4 +411,137 @@ describe("core template replacement", () => {
       expect(thrown).toBeInstanceOf(mail.MailPropsError);
     });
   });
+
+  describe("resolveTemplate with a malformed replacement", () => {
+    const valid = {
+      id: "auth.password-reset",
+      subject: () => "S",
+      render: () => <p>B</p>,
+    };
+
+    it.each([
+      ["null", null],
+      ["a string", "auth.password-reset"],
+      ["a number", 42],
+      ["undefined", undefined],
+      [
+        "an object without id",
+        { subject: valid.subject, render: valid.render },
+      ],
+      ["an object with a numeric id", { ...valid, id: 5 }],
+      ["an object without subject", { id: valid.id, render: valid.render }],
+      ["an object with a string subject", { ...valid, subject: "S" }],
+      ["an object without render", { id: valid.id, subject: valid.subject }],
+      ["an object with a string render", { ...valid, render: "<p>B</p>" }],
+    ])(
+      "rejects with MailOptionsError when the default export is %s",
+      async (_label, definition) => {
+        const thrown = await rejection(
+          override.resolveTemplate(
+            emails.passwordResetEmail,
+            configure("auth", "auth.password-reset", definition) as never,
+          ),
+        );
+
+        expect(thrown).toBeInstanceOf(mail.MailOptionsError);
+        expect((thrown as Error).message).toContain("auth.password-reset");
+      },
+    );
+
+    it("rejects with MailOptionsError through sendEmail and calls no provider", async () => {
+      registry.config = configure("auth", "auth.password-reset", null);
+
+      const thrown = await rejection(
+        mail.sendEmail({
+          template: emails.passwordResetEmail,
+          to: "ann@example.com",
+          props: { resetUrl: RESET_URL },
+          locale: "en",
+        }),
+      );
+
+      expect(thrown).toBeInstanceOf(mail.MailOptionsError);
+      noProviderCall();
+    });
+
+    it("accepts a minimal replacement with a matching id, a subject and a render", async () => {
+      const resolved = await override.resolveTemplate(
+        emails.passwordResetEmail,
+        configure("auth", "auth.password-reset", valid) as never,
+      );
+
+      expect(resolved).toBe(valid);
+    });
+  });
+
+  describe("resolveTemplate when the owner module has no emails config", () => {
+    it("returns the original when the owner module config has no emails key", async () => {
+      expect(
+        await override.resolveTemplate(emails.passwordResetEmail, {
+          modules: { auth: {} },
+        } as never),
+      ).toBe(emails.passwordResetEmail);
+    });
+
+    it("returns the original when the owner module config is empty beside another module with emails", async () => {
+      expect(
+        await override.resolveTemplate(emails.passwordResetEmail, {
+          modules: {
+            auth: {},
+            users: {
+              emails: {
+                "auth.password-reset": {
+                  replace: async () => ({ default: customReset() }),
+                },
+              },
+            },
+          },
+        } as never),
+      ).toBe(emails.passwordResetEmail);
+    });
+
+    it("returns the original when the config has an empty modules map", async () => {
+      expect(
+        await override.resolveTemplate(emails.passwordResetEmail, {
+          modules: {},
+        } as never),
+      ).toBe(emails.passwordResetEmail);
+    });
+  });
+
+  describe("overrideEmail text part", () => {
+    it("keeps the text part on the result", () => {
+      const text = () => "Plain custom body";
+
+      const replacement = mail.overrideEmail(emails.passwordResetEmail, {
+        subject: () => "S",
+        render: () => <p>B</p>,
+        text,
+      });
+
+      expect(replacement.text).toBe(text);
+    });
+
+    it("leaves the text part undefined when none is given", () => {
+      const replacement = mail.overrideEmail(emails.passwordResetEmail, {
+        subject: () => "S",
+        render: () => <p>B</p>,
+      });
+
+      expect(replacement.text).toBeUndefined();
+    });
+
+    it("uses the replacement subject and render parts", () => {
+      const subject = () => "Subject part";
+      const render = () => <p>Render part</p>;
+
+      const replacement = mail.overrideEmail(emails.passwordResetEmail, {
+        subject,
+        render,
+      });
+
+      expect(replacement.subject).toBe(subject);
+      expect(replacement.render).toBe(render);
+    });
+  });
 });
