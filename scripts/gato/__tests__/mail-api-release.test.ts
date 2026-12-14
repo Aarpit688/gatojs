@@ -67,23 +67,46 @@ describe("the mail API release note", () => {
   });
 });
 
+describe("the mail stage 2 release note", () => {
+  const note = read("docs/notes/2026-12-14-mail-stage-2-release-note.md");
+
+  it.each([
+    "module mail is queued when jobs is enabled",
+    "MAIL_MAX_MESSAGE_BYTES",
+    "branding.email",
+    "modules.<key>.emails",
+    "@/shared/lib/mail/layout",
+  ])("states %s", (literal) => {
+    expect(note).toContain(literal);
+  });
+});
+
 describe("the versions of the mail API release", () => {
-  it("has core at 0.64.0 or later", () => {
-    expect(atLeast(json("gato/modules/core.json").version, "0.64.0")).toBe(
+  it("has core at 0.66.0 or later", () => {
+    expect(atLeast(json("gato/modules/core.json").version, "0.66.0")).toBe(
       true,
     );
   });
 
-  it("bumps gato-cli to 0.28.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.28.0");
+  it("bumps gato-cli to 0.29.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.29.0");
   });
 
-  it("declares gatoFormat 16 in gato/gato.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(16);
+  it("bumps env to 0.5.0", () => {
+    expect(json("packages/env/package.json").version).toBe("0.5.0");
   });
 
-  it("leaves the jobs module at 0.10.0 requiring core 0.61.0 or newer", () => {
-    expect(json("gato/modules/jobs.json").version).toBe("0.10.0");
-    expect(json("gato/modules/jobs.json").requiresCore).toBe(">=0.61.0");
+  it("declares gatoFormat 17 in gato/gato.json", () => {
+    expect(json("gato/gato.json").gatoFormat).toBe(17);
+  });
+
+  it("bumps jobs to 0.11.0 requiring core 0.66.0 or newer", () => {
+    expect(json("gato/modules/jobs.json").version).toBe("0.11.0");
+    expect(json("gato/modules/jobs.json").requiresCore).toBe(">=0.66.0");
+  });
+
+  it("bumps storage to 0.3.0 requiring core 0.66.0 or newer", () => {
+    expect(json("gato/modules/storage.json").version).toBe("0.3.0");
+    expect(json("gato/modules/storage.json").requiresCore).toBe(">=0.66.0");
   });
 });
