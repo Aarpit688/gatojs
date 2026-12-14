@@ -83,6 +83,7 @@ async function detectFeature(
     hasJobs: await exists(join(base, "jobs.ts")),
     hasJobRuntime: await exists(join(base, "job-runtime.ts")),
     hasDevtoolsTabs: await exists(join(base, "devtools.ts")),
+    hasMailAttachments: await exists(join(base, "mail-attachments.ts")),
     version,
     hasComponents: await exists(join(base, "components.ts")),
     locales,

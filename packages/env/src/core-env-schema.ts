@@ -22,6 +22,8 @@ const MAX_PORT = 65535;
 const MIN_IMPERSONATION_SESSION_SECONDS = 60;
 const MAX_IMPERSONATION_SESSION_SECONDS = 28800;
 const DEFAULT_IMPERSONATION_SESSION_SECONDS = 1800;
+const MAX_MAIL_MESSAGE_BYTES = 41_943_040;
+const DEFAULT_MAIL_MAX_MESSAGE_BYTES = 10_485_760;
 const REDIS_URL_SCHEME_MESSAGE = "must be a redis:// or rediss:// URL";
 
 export const EXAMPLE_BETTER_AUTH_SECRET =
@@ -89,6 +91,11 @@ const coreEnvObject = z
     SMTP_PASS: optionalString(),
     SMTP_SECURE: flag(),
     EMAIL_FROM: z.string().min(1),
+    MAIL_MAX_MESSAGE_BYTES: boundedInteger({
+      min: 1,
+      max: MAX_MAIL_MESSAGE_BYTES,
+      fallback: DEFAULT_MAIL_MAX_MESSAGE_BYTES,
+    }),
     AUTH_PUBLIC_SIGNUP: flag(),
     MULTI_ORG: flag(),
     ADMIN_IMPERSONATION: flag(),
@@ -132,6 +139,7 @@ export const CORE_ENV_NAMES: readonly string[] = [
   "SMTP_PASS",
   "SMTP_SECURE",
   "EMAIL_FROM",
+  "MAIL_MAX_MESSAGE_BYTES",
   "AUTH_PUBLIC_SIGNUP",
   "MULTI_ORG",
   "ADMIN_IMPERSONATION",
