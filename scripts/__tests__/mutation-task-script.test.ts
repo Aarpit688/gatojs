@@ -25,6 +25,30 @@ function write(file: string, content: string) {
   fs.writeFileSync(path.join(dir, file), content);
 }
 
+const survivingReport = {
+  files: {
+    "scripts/lib/x.ts": {
+      source: "const a = 1;\nreturn a > 0;",
+      mutants: [
+        {
+          id: "1",
+          mutatorName: "ConditionalExpression",
+          replacement: "true",
+          status: "Survived",
+          location: {
+            start: { line: 2, column: 8 },
+            end: { line: 2, column: 13 },
+          },
+        },
+      ],
+    },
+  },
+};
+
+function writeReport(file: string, value: unknown) {
+  write(file, JSON.stringify(value));
+}
+
 function run(...args: string[]) {
   return spawnSync(tsx, [script, ...args], { cwd: dir, encoding: "utf8" });
 }
@@ -298,4 +322,185 @@ describe("mutation-task script", () => {
     },
     TIMEOUT,
   );
+
+  it(
+    "mentions --no-gate in the usage",
+    () => {
+      const result = run("--dry-print");
+      expect(result.stderr + result.stdout).toContain("--no-gate");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps a stale split report and runs no gate with --dry-print",
+    () => {
+      writeReport("reports/mutation-task/7/mutation.json", survivingReport);
+      const result = run("scripts/lib/x.ts", "--dry-print");
+      expect(result.status).toBe(0);
+      expect(
+        fs.existsSync(path.join(dir, "reports/mutation-task/7/mutation.json")),
+      ).toBe(true);
+      expect(result.stdout + result.stderr).not.toContain("Mutation gate");
+    },
+    TIMEOUT,
+  );
+
+  describe("with a fake Stryker", () => {
+    beforeEach(() => {
+      write("gato/gato.json", "{}");
+      write(
+        "mutation-gate.json",
+        JSON.stringify({ critical: ["scripts/lib/x.ts"], allowed: [] }),
+      );
+      write("scripts/lib/y.ts", "export const d = 4;\nexport const e = 5;\n");
+      write(
+        "scripts/lib/__tests__/y.test.ts",
+        'import { expect, it } from "vitest";\nimport { d } from "../y";\nit("d", () => expect(d).toBe(4));\n',
+      );
+      git("add", "-A");
+      git("commit", "-q", "-m", "more");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+      write(
+        "fake-bin/fake-stryker.mjs",
+        [
+          'import fs from "node:fs";',
+          'import path from "node:path";',
+          "const config = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));",
+          "const status = process.env.FAKE_MUTANT_STATUS;",
+          "const report = { files: { 'scripts/lib/x.ts': { source: 'const a = 1;\\nreturn a > 0;', mutants: [{ id: '1', mutatorName: 'ConditionalExpression', replacement: 'true', status, location: { start: { line: 2, column: 8 }, end: { line: 2, column: 13 } } }] } } };",
+          "fs.mkdirSync(path.dirname(config.jsonReporter.fileName), { recursive: true });",
+          "fs.writeFileSync(config.jsonReporter.fileName, JSON.stringify(report));",
+          "process.exit(Number(process.env.FAKE_STRYKER_EXIT ?? 0));",
+          "",
+        ].join("\n"),
+      );
+      write(
+        "fake-bin/npx",
+        [
+          "#!/bin/sh",
+          'if [ "$1" = "stryker" ]; then',
+          "  shift; shift",
+          '  exec node "$FAKE_STRYKER" "$1"',
+          "fi",
+          'PATH="$ORIGINAL_PATH" exec npx "$@"',
+          "",
+        ].join("\n"),
+      );
+      fs.chmodSync(path.join(dir, "fake-bin/npx"), 0o755);
+    });
+
+    function runFake(
+      mutantStatus: string,
+      args: string[],
+      extraEnv: Record<string, string> = {},
+    ) {
+      return spawnSync(tsx, [script, ...args], {
+        cwd: dir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          ORIGINAL_PATH: process.env.PATH ?? "",
+          PATH: `${path.join(dir, "fake-bin")}:${process.env.PATH ?? ""}`,
+          FAKE_STRYKER: path.join(dir, "fake-bin/fake-stryker.mjs"),
+          FAKE_MUTANT_STATUS: mutantStatus,
+          ...extraEnv,
+        },
+      });
+    }
+
+    it(
+      "runs the gate on the report it wrote and prints the OK line",
+      () => {
+        const result = runFake("Killed", ["scripts/lib/x.ts"]);
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain(
+          "Mutation gate: OK (reports: reports/mutation-task/mutation.json).",
+        );
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "exits non-zero and prints the survivor when the gate finds one",
+      () => {
+        const result = runFake("Survived", ["scripts/lib/x.ts"]);
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain(
+          "Untested mutant in a critical file: scripts/lib/x.ts",
+        );
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "exits non-zero when Stryker fails even though the gate passes",
+      () => {
+        const result = runFake("Killed", ["scripts/lib/x.ts"], {
+          FAKE_STRYKER_EXIT: "1",
+        });
+        expect(result.status).not.toBe(0);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "skips the gate with --no-gate even when a mutant survived",
+      () => {
+        const result = runFake("Survived", ["scripts/lib/x.ts", "--no-gate"]);
+        expect(result.status).toBe(0);
+        expect(result.stdout + result.stderr).not.toContain("Mutation gate");
+        expect(result.stdout + result.stderr).not.toContain("Untested mutant");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "removes a stale split report before writing new reports",
+      () => {
+        writeReport("reports/mutation-task/7/mutation.json", survivingReport);
+        const result = runFake("Killed", ["scripts/lib/x.ts"]);
+        expect(result.status).toBe(0);
+        expect(
+          fs.existsSync(
+            path.join(dir, "reports/mutation-task/7/mutation.json"),
+          ),
+        ).toBe(false);
+        expect(result.stdout).toContain(
+          "Mutation gate: OK (reports: reports/mutation-task/mutation.json).",
+        );
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "gates only the reports it wrote, not an older full-run report",
+      () => {
+        writeReport("reports/mutation/mutation.json", survivingReport);
+        const result = runFake("Killed", ["scripts/lib/x.ts"]);
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain(
+          "Mutation gate: OK (reports: reports/mutation-task/mutation.json).",
+        );
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "gates every split report in numeric order",
+      () => {
+        const result = runFake("Killed", [
+          "scripts/lib/x.ts",
+          "scripts/lib/y.ts",
+          "--split",
+          "2",
+        ]);
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain(
+          "Mutation gate: OK (reports: reports/mutation-task/0/mutation.json, reports/mutation-task/1/mutation.json).",
+        );
+      },
+      TIMEOUT,
+    );
+  });
 });
