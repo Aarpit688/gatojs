@@ -34,11 +34,19 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: "app",
+          name: "app-dom",
           environment: "jsdom",
+          include: ["src/**/*.test.tsx"],
+          exclude: [...SHARED_EXCLUDE, "packages/**", "gato/**"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "app",
+          environment: "node",
           include: [
             "src/**/*.test.ts",
-            "src/**/*.test.tsx",
             "scripts/**/*.test.ts",
             "e2e/**/*.test.ts",
           ],

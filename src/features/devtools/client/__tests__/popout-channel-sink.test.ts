@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { devtoolsProbe, removeDevtoolsSink } from "@/shared/lib/devtools/probe";
 import { createEntryStore } from "../../contracts/entry-store";

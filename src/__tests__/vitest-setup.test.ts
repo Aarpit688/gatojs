@@ -142,3 +142,61 @@ describe("vitest.setup.ts", () => {
     expect(loads).toBe(0);
   });
 });
+
+type ProjectConfig = {
+  test?: {
+    name?: string;
+    environment?: string;
+    include?: string[];
+  };
+};
+
+const configuredProjects = () =>
+  (vitestConfig.test?.projects ?? []) as ProjectConfig[];
+
+const projectNamed = (name: string) =>
+  configuredProjects().find((project) => project.test?.name === name)?.test;
+
+describe("vitest.config.ts environment split", () => {
+  it("declares the projects app-dom, app and packages", () => {
+    expect(configuredProjects().map((project) => project.test?.name)).toEqual([
+      "app-dom",
+      "app",
+      "packages",
+    ]);
+  });
+
+  it("runs src .test.tsx files in project app-dom on jsdom", () => {
+    expect(projectNamed("app-dom")).toMatchObject({
+      environment: "jsdom",
+      include: ["src/**/*.test.tsx"],
+    });
+  });
+
+  it("runs .test.ts files of src, scripts and e2e in project app on node", () => {
+    expect(projectNamed("app")).toMatchObject({
+      environment: "node",
+      include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "e2e/**/*.test.ts"],
+    });
+  });
+
+  it("keeps project packages on node for packages sources", () => {
+    expect(projectNamed("packages")).toMatchObject({
+      environment: "node",
+      include: ["packages/*/src/**/*.test.ts"],
+    });
+  });
+
+  it("does not let a test file match the include patterns of two projects", () => {
+    const appDomInclude = projectNamed("app-dom")?.include ?? [];
+    const appInclude = projectNamed("app")?.include ?? [];
+
+    expect(appDomInclude.some((pattern) => appInclude.includes(pattern))).toBe(
+      false,
+    );
+    expect(appInclude.some((pattern) => pattern.endsWith(".tsx"))).toBe(false);
+    expect(appDomInclude.some((pattern) => pattern.endsWith(".test.ts"))).toBe(
+      false,
+    );
+  });
+});
