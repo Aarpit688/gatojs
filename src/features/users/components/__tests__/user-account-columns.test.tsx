@@ -9,7 +9,7 @@ import type {
   SlotComponentLoader,
   SlotComponentProps,
 } from "@/shared/lib/modules/slots";
-import { pl } from "date-fns/locale";
+import { pl } from "date-fns/locale/pl";
 import { TestIntlProvider } from "@/test/intl";
 import { suspensionMessages } from "./suspension-messages";
 import usersPl from "../../i18n/pl.json";
