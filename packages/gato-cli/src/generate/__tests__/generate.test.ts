@@ -356,6 +356,7 @@ describe("generate", () => {
         "export const moduleJobs: never[] = [];",
         "export const moduleSchedules: never[] = [];",
         "export const jobRuntimes: never[] = [];",
+        "export const moduleMailAttachmentSources: never[] = [];",
         "export const env = createEnv(moduleEnvSchemas);",
         "",
       ].join("\n"),

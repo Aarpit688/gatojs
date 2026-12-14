@@ -57,6 +57,7 @@ const EMPTY_JOB_LISTS = [
   "export const moduleJobs: never[] = [];",
   "export const moduleSchedules: never[] = [];",
   "export const jobRuntimes: never[] = [];",
+  "export const moduleMailAttachmentSources: never[] = [];",
 ];
 const BOTH = ["pl", "en"] as ("pl" | "en")[];
 
@@ -76,6 +77,7 @@ const base = {
   hasJobs: false,
   hasJobRuntime: false,
   hasDevtoolsTabs: false,
+  hasMailAttachments: false,
   version: "1.0.0",
   locales: [],
 };
@@ -143,6 +145,7 @@ describe("renderRegistry", () => {
           hasJobs: false,
           hasJobRuntime: false,
           hasDevtoolsTabs: false,
+          hasMailAttachments: false,
           version: "1.0.0",
           locales: ["pl", "en"],
         },
@@ -263,6 +266,7 @@ describe("renderRegistry", () => {
     hasJobs: false,
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
+    hasMailAttachments: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -319,6 +323,7 @@ describe("renderRegistry", () => {
         "export const moduleJobs: never[] = [];",
         "export const moduleSchedules: never[] = [];",
         "export const jobRuntimes: never[] = [];",
+        "export const moduleMailAttachmentSources: never[] = [];",
         "export const env = createEnv(moduleEnvSchemas);",
         "",
       ].join("\n"),
@@ -381,6 +386,7 @@ describe("renderRegistry", () => {
           hasJobs: false,
           hasJobRuntime: false,
           hasDevtoolsTabs: false,
+          hasMailAttachments: false,
           version: "1.0.0",
           locales: [],
         },
@@ -789,6 +795,7 @@ describe("renderRegistry: server registry of the GatoJS repository", () => {
       "export const moduleJobs: never[] = [];",
       "export const moduleSchedules: never[] = [];",
       "export const jobRuntimes: never[] = [];",
+      "export const moduleMailAttachmentSources: never[] = [];",
       "export const env = createEnv(moduleEnvSchemas);",
       "",
     ]);
@@ -830,6 +837,7 @@ describe("renderRegistry: modules.generated re-exports the server registry", () 
           hasJobs: true,
           hasJobRuntime: true,
           hasDevtoolsTabs: false,
+          hasMailAttachments: false,
           hasSlots: true,
         },
       ],
@@ -962,6 +970,7 @@ describe("renderRegistry: the server registry exports gatoConfig", () => {
             hasJobs: true,
             hasJobRuntime: true,
             hasDevtoolsTabs: false,
+            hasMailAttachments: false,
           },
         ],
         BOTH,
@@ -1131,6 +1140,7 @@ describe("renderRegistry: gato.config", () => {
     hasJobs: false,
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
+    hasMailAttachments: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -1649,6 +1659,7 @@ describe("renderRegistry: gatoBranding in the client file", () => {
     hasJobs: false,
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
+    hasMailAttachments: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -2353,6 +2364,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
             hasJobs: true,
             hasJobRuntime: true,
             hasDevtoolsTabs: false,
+            hasMailAttachments: false,
           },
           { name: "invoices", ...base, hasModuleTs: true, hasJobs: true },
         ],
@@ -2447,6 +2459,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
           hasJobs: true,
           hasJobRuntime: true,
           hasDevtoolsTabs: false,
+          hasMailAttachments: false,
         },
       ],
       BOTH,
@@ -3300,6 +3313,7 @@ describe("renderRegistry: src/devtools.generated.ts", () => {
     name,
     hasModuleTs: true,
     hasDevtoolsTabs: false,
+    hasMailAttachments: false,
   });
 
   it("with no module having devtools.ts it declares an empty list and imports no helper", () => {

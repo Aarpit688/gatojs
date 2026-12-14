@@ -1,0 +1,364 @@
+// @vitest-environment node
+import { fc, test } from "@fast-check/vitest";
+import { describe, expect, it, vi } from "vitest";
+import {
+  MAIL_ATTACHMENT_TYPES,
+  resolveAttachments,
+  validateAttachments,
+} from "@/shared/lib/mail/attachments";
+import {
+  MailAttachmentForbiddenError,
+  defineMailAttachmentSource,
+} from "@/shared/lib/mail/attachment-sources";
+
+const DOCX =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const XLSX =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+function file(filename: string, contentType: string) {
+  return { filename, contentType, content: new Uint8Array(4) };
+}
+
+const REFERENCE = {
+  filename: "invoice-42.pdf",
+  contentType: "application/pdf",
+  source: "storage",
+  key: "orgs/org-a/invoices/42.pdf",
+  organizationId: "org-a",
+};
+
+describe("MAIL_ATTACHMENT_TYPES", () => {
+  it("lists exactly the allowed types with their extensions", () => {
+    expect(
+      Object.fromEntries(
+        Object.entries(MAIL_ATTACHMENT_TYPES).map(([type, extensions]) => [
+          type,
+          [...extensions].sort(),
+        ]),
+      ),
+    ).toEqual({
+      "application/pdf": ["pdf"],
+      "image/png": ["png"],
+      "image/jpeg": ["jpeg", "jpg"],
+      "image/gif": ["gif"],
+      "image/webp": ["webp"],
+      "text/plain": ["txt"],
+      "text/csv": ["csv"],
+      "text/calendar": ["ics"],
+      [DOCX]: ["docx"],
+      [XLSX]: ["xlsx"],
+    });
+  });
+});
+
+describe("validateAttachments", () => {
+  it("accepts an empty list", () => {
+    expect(validateAttachments([])).toBeNull();
+  });
+
+  it.each([
+    ["a.pdf", "application/pdf"],
+    ["a.png", "image/png"],
+    ["a.jpg", "image/jpeg"],
+    ["a.jpeg", "image/jpeg"],
+    ["a.gif", "image/gif"],
+    ["a.webp", "image/webp"],
+    ["a.txt", "text/plain"],
+    ["a.csv", "text/csv"],
+    ["a.ics", "text/calendar"],
+    ["a.docx", DOCX],
+    ["a.xlsx", XLSX],
+    ["A.JPG", "image/jpeg"],
+    ["report.final.pdf", "application/pdf"],
+  ])("accepts %s as %s", (filename, contentType) => {
+    expect(validateAttachments([file(filename, contentType)])).toBeNull();
+  });
+
+  it.each([
+    ["a.html", "text/html"],
+    ["a.svg", "image/svg+xml"],
+    ["a.exe", "application/pdf"],
+    ["a.png", "application/pdf"],
+    ["a.pdf", "image/png"],
+    ["a.jpg", "image/png"],
+    ["a.docx", XLSX],
+    ["noextension", "application/pdf"],
+    ["a.pdf.exe", "application/pdf"],
+    ["a.pdf", "application/pdf; charset=utf-8"],
+    ["a.pdf", "application/octet-stream"],
+    ["a.pdf", ""],
+  ])("refuses %s as %j with mail.attachment-type", (filename, contentType) => {
+    expect(validateAttachments([file(filename, contentType)])).toBe(
+      "mail.attachment-type",
+    );
+  });
+
+  it.each(["", "a/b.pdf", "a\\b.pdf", "a\rb.pdf", "a\nb.pdf", "../a.pdf"])(
+    "refuses filename %j with mail.invalid-header",
+    (filename) => {
+      expect(validateAttachments([file(filename, "application/pdf")])).toBe(
+        "mail.invalid-header",
+      );
+    },
+  );
+
+  it("accepts 255 characters and refuses 256", () => {
+    expect(
+      validateAttachments([file(`${"a".repeat(251)}.pdf`, "application/pdf")]),
+    ).toBeNull();
+    expect(
+      validateAttachments([file(`${"a".repeat(252)}.pdf`, "application/pdf")]),
+    ).toBe("mail.invalid-header");
+  });
+
+  it("accepts 10 attachments and refuses 11 with mail.too-large", () => {
+    const one = file("a.pdf", "application/pdf");
+
+    expect(
+      validateAttachments(Array.from({ length: 10 }, () => one)),
+    ).toBeNull();
+    expect(validateAttachments(Array.from({ length: 11 }, () => one))).toBe(
+      "mail.too-large",
+    );
+  });
+
+  it("validates references by filename and type as well", () => {
+    expect(validateAttachments([REFERENCE])).toBeNull();
+    expect(
+      validateAttachments([{ ...REFERENCE, contentType: "text/html" }]),
+    ).toBe("mail.attachment-type");
+    expect(validateAttachments([{ ...REFERENCE, filename: "../x.pdf" }])).toBe(
+      "mail.invalid-header",
+    );
+  });
+
+  it("reports the failing attachment when only a later one is bad", () => {
+    expect(
+      validateAttachments([
+        file("a.pdf", "application/pdf"),
+        file("b.exe", "application/pdf"),
+      ]),
+    ).toBe("mail.attachment-type");
+  });
+
+  test.prop([
+    fc.constantFrom(...Object.entries(MAIL_ATTACHMENT_TYPES)),
+    fc.stringMatching(/^[A-Za-z0-9_-]{1,40}$/),
+    fc.boolean(),
+  ])(
+    "accepts any base name with an extension of its own type in any letter case",
+    ([type, extensions], stem, upper) => {
+      for (const extension of extensions) {
+        const written = upper ? extension.toUpperCase() : extension;
+        expect(
+          validateAttachments([file(`${stem}.${written}`, type)]),
+        ).toBeNull();
+      }
+    },
+  );
+
+  test.prop([
+    fc.constantFrom(...Object.entries(MAIL_ATTACHMENT_TYPES)),
+    fc.constantFrom(...Object.entries(MAIL_ATTACHMENT_TYPES)),
+    fc.stringMatching(/^[A-Za-z0-9_-]{1,40}$/),
+  ])(
+    "refuses an extension that belongs to a different type",
+    ([type], [otherType, otherExtensions], stem) => {
+      fc.pre(type !== otherType);
+      fc.pre(!MAIL_ATTACHMENT_TYPES[type]?.includes(otherExtensions[0] ?? ""));
+      expect(
+        validateAttachments([file(`${stem}.${otherExtensions[0]}`, type)]),
+      ).toBe("mail.attachment-type");
+    },
+  );
+
+  test.prop([fc.integer({ min: 0, max: 30 })])(
+    "refuses a list exactly when it has more than 10 attachments",
+    (count) => {
+      const list = Array.from({ length: count }, () =>
+        file("a.pdf", "application/pdf"),
+      );
+
+      expect(validateAttachments(list)).toBe(
+        count > 10 ? "mail.too-large" : null,
+      );
+    },
+  );
+
+  test.prop([
+    fc.constantFrom("/", "\\", "\r", "\n"),
+    fc.stringMatching(/^[a-z]{0,10}$/),
+    fc.stringMatching(/^[a-z]{0,10}$/),
+  ])(
+    "refuses any filename containing a path separator or a line break",
+    (bad, left, right) => {
+      expect(
+        validateAttachments([
+          file(`${left}${bad}${right}.pdf`, "application/pdf"),
+        ]),
+      ).toBe("mail.invalid-header");
+    },
+  );
+
+  test.prop([fc.integer({ min: 1, max: 400 })])(
+    "refuses a filename exactly when it is longer than 255 characters",
+    (length) => {
+      const name = `${"a".repeat(Math.max(length - 4, 1))}.pdf`;
+      const verdict = validateAttachments([file(name, "application/pdf")]);
+
+      expect(verdict).toBe(name.length > 255 ? "mail.invalid-header" : null);
+    },
+  );
+});
+
+describe("resolveAttachments", () => {
+  it("passes in-memory attachments through with their bytes", async () => {
+    const content = new Uint8Array([1, 2, 3]);
+
+    const resolved = await resolveAttachments(
+      [{ filename: "a.pdf", contentType: "application/pdf", content }],
+      "org-a",
+      {},
+    );
+
+    expect(resolved).toEqual([
+      { filename: "a.pdf", contentType: "application/pdf", content },
+    ]);
+  });
+
+  it("reads a reference from its named source with the reference and the organization", async () => {
+    const read = vi.fn(async () => new Uint8Array([9, 9]));
+
+    const resolved = await resolveAttachments([REFERENCE], "org-a", {
+      storage: defineMailAttachmentSource({ read }),
+    });
+
+    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a");
+    expect(resolved).toEqual([
+      {
+        filename: "invoice-42.pdf",
+        contentType: "application/pdf",
+        content: new Uint8Array([9, 9]),
+      },
+    ]);
+  });
+
+  it("keeps the order of the list when mixing bytes and references", async () => {
+    const read = vi.fn(async () => new Uint8Array([2]));
+
+    const resolved = await resolveAttachments(
+      [
+        {
+          filename: "first.pdf",
+          contentType: "application/pdf",
+          content: new Uint8Array([1]),
+        },
+        { ...REFERENCE, filename: "second.pdf" },
+      ],
+      "org-a",
+      { storage: { read } },
+    );
+
+    expect(Array.isArray(resolved)).toBe(true);
+    expect((resolved as { filename: string }[]).map((r) => r.filename)).toEqual(
+      ["first.pdf", "second.pdf"],
+    );
+  });
+
+  it("returns mail.attachment-forbidden for another organization without reading", async () => {
+    const read = vi.fn(async () => new Uint8Array([1]));
+
+    const resolved = await resolveAttachments(
+      [{ ...REFERENCE, organizationId: "org-b" }],
+      "org-a",
+      { storage: { read } },
+    );
+
+    expect(resolved).toBe("mail.attachment-forbidden");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("returns mail.attachment-forbidden for a reference with an organization when the message has none", async () => {
+    const read = vi.fn(async () => new Uint8Array([1]));
+
+    const resolved = await resolveAttachments([REFERENCE], null, {
+      storage: { read },
+    });
+
+    expect(resolved).toBe("mail.attachment-forbidden");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("returns mail.attachment-forbidden for a global reference on an organization message", async () => {
+    const read = vi.fn(async () => new Uint8Array([1]));
+
+    const resolved = await resolveAttachments(
+      [{ ...REFERENCE, organizationId: null }],
+      "org-a",
+      { storage: { read } },
+    );
+
+    expect(resolved).toBe("mail.attachment-forbidden");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("returns mail.attachment-forbidden when the source throws MailAttachmentForbiddenError", async () => {
+    const read = vi.fn(async () => {
+      throw new MailAttachmentForbiddenError();
+    });
+
+    const resolved = await resolveAttachments([REFERENCE], "org-a", {
+      storage: { read },
+    });
+
+    expect(resolved).toBe("mail.attachment-forbidden");
+  });
+
+  it("returns mail.attachment-not-found when the source answers null", async () => {
+    const resolved = await resolveAttachments([REFERENCE], "org-a", {
+      storage: { read: async () => null },
+    });
+
+    expect(resolved).toBe("mail.attachment-not-found");
+  });
+
+  it("returns mail.attachments-unsupported for a source that is not registered", async () => {
+    const read = vi.fn(async () => new Uint8Array([1]));
+
+    const resolved = await resolveAttachments(
+      [{ ...REFERENCE, source: "unknown" }],
+      "org-a",
+      { storage: { read } },
+    );
+
+    expect(resolved).toBe("mail.attachments-unsupported");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("returns mail.attachments-unsupported when no source is registered at all", async () => {
+    expect(await resolveAttachments([REFERENCE], "org-a", {})).toBe(
+      "mail.attachments-unsupported",
+    );
+  });
+
+  it("does not resolve a source through the prototype chain", async () => {
+    expect(
+      await resolveAttachments(
+        [{ ...REFERENCE, source: "constructor" }],
+        "org-a",
+        {},
+      ),
+    ).toBe("mail.attachments-unsupported");
+  });
+
+  it("lets an unexpected source error propagate", async () => {
+    const read = vi.fn(async () => {
+      throw new Error("disk on fire");
+    });
+
+    await expect(
+      resolveAttachments([REFERENCE], "org-a", { storage: { read } }),
+    ).rejects.toThrow("disk on fire");
+  });
+});
