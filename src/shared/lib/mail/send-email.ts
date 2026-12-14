@@ -4,6 +4,22 @@ import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { project } from "@/shared/config/project";
 import { logger } from "@/shared/lib/logger";
 import { gatoBrandingOf } from "@/shared/lib/modules/gato-config";
+import {
+  loadMailAttachmentSources,
+  type MailAttachmentSources,
+} from "./attachment-sources";
+import {
+  checkAttachmentReferences,
+  exceedsMessageLimit,
+  isAttachmentShape,
+  isInMemoryAttachment,
+  resolveAttachments,
+  summarizeAttachments,
+  toAttachmentReferences,
+  toOutgoingAttachments,
+  validateAttachments,
+  type MailAttachment,
+} from "./attachments";
 import { deliverMessage } from "./deliver";
 import { pickMessages, type EmailDefinition } from "./define-email";
 import { MailOptionsError, MailPropsError, type MailErrorCode } from "./errors";
@@ -37,7 +53,7 @@ type CommonInput = {
   to: string;
   locale?: Locale;
   sensitive?: boolean;
-  attachments?: readonly unknown[];
+  attachments?: readonly MailAttachment[];
   delivery?: MailDelivery;
   idempotencyKey?: string;
   tx?: unknown;
@@ -252,6 +268,29 @@ function assertDeliveryOptions(
   }
 }
 
+function attachmentsOf(input: SendEmailInput): readonly MailAttachment[] {
+  const attachments = input.attachments ?? [];
+  if (!Array.isArray(attachments) || !attachments.every(isAttachmentShape)) {
+    throw new MailOptionsError(
+      "attachments take { filename, contentType, content } or a source reference",
+    );
+  }
+  if (input.delivery === "queued" && attachments.some(isInMemoryAttachment)) {
+    throw new MailOptionsError(
+      "In-memory attachments are never queued; use a source reference",
+    );
+  }
+  return attachments;
+}
+
+async function sourcesFor(
+  attachments: readonly MailAttachment[],
+): Promise<MailAttachmentSources> {
+  return attachments.every(isInMemoryAttachment)
+    ? {}
+    : loadMailAttachmentSources();
+}
+
 async function resolveInputTemplate(
   input: SendEmailInput,
 ): Promise<EmailDefinition<z.ZodType, unknown> | undefined> {
@@ -289,6 +328,7 @@ function warnsOnFallback(outcome: EnqueueMailOutcome): boolean {
 async function tryEnqueue(
   mail: DecidedMail,
   input: SendEmailInput,
+  attachments: readonly MailAttachment[],
 ): Promise<EnqueueMailOutcome | null> {
   try {
     return await enqueueMail(
@@ -299,6 +339,7 @@ async function tryEnqueue(
         text: mail.text,
         templateId: mail.templateId,
         ...senderOptionsOf(input),
+        attachments: toAttachmentReferences(attachments),
       },
       {
         organizationId: mail.organizationId,
@@ -327,12 +368,27 @@ function queuedResult(
 async function deliverDirectly(
   mail: DecidedMail,
   sender: SenderOptions,
+  attachments: readonly MailAttachment[],
+  sources: MailAttachmentSources,
 ): Promise<SendEmailResult> {
   // WHY: @/env re-exports the server registry, which loads subscribers that import this file.
   const { env } = await import("@/env");
   const config = resolveMailConfig(env);
   const delivery =
     config.provider === "console" && config.explicit ? "console" : "direct";
+  const resolved = await resolveAttachments(
+    attachments,
+    mail.organizationId,
+    sources,
+  );
+  if (typeof resolved === "string") {
+    observeMail({ ...mail, delivery, error: resolved });
+    return failed(resolved);
+  }
+  if (exceedsMessageLimit(mail, resolved, env.MAIL_MAX_MESSAGE_BYTES)) {
+    observeMail({ ...mail, delivery, error: "mail.too-large" });
+    return failed("mail.too-large");
+  }
   const tap = getMailTap();
   if (tap !== null) {
     observeMail({ ...mail, delivery, error: tap.failWith });
@@ -354,6 +410,7 @@ async function deliverDirectly(
       text: mail.text,
       headers: AUTO_SUBMITTED_HEADERS,
       ...(sender.replyTo === undefined ? {} : { replyTo: sender.replyTo }),
+      ...toOutgoingAttachments(resolved),
     });
     observeMail({ ...mail, delivery, error: null });
     return { ok: true, queued: false, id: delivered.id };
@@ -383,15 +440,26 @@ export async function sendEmail<S extends z.ZodType>(
     isSensitive("template" in input ? input.template : undefined, input) ||
     template?.sensitive === true;
   assertDeliveryOptions(input as SendEmailInput, sensitive);
+  const attachments = attachmentsOf(input as SendEmailInput);
   if (!isSingleAddress(input.to)) {
     return failed("mail.invalid-recipient");
-  }
-  if (input.attachments !== undefined && input.attachments.length > 0) {
-    return failed("mail.attachments-unsupported");
   }
   const refused = refuseSenderOptions(input);
   if (refused !== null) {
     return failed(refused);
+  }
+  const attachmentRefusal = validateAttachments(attachments);
+  if (attachmentRefusal !== null) {
+    return failed(attachmentRefusal);
+  }
+  const sources = await sourcesFor(attachments);
+  const referenceRefusal = checkAttachmentReferences(
+    attachments,
+    input.organizationId ?? null,
+    sources,
+  );
+  if (referenceRefusal !== null) {
+    return failed(referenceRefusal);
   }
   const message = await compose(input as SendEmailInput, template, locale);
   if (message.subject === "" || hasHeaderBreak(message.subject)) {
@@ -408,13 +476,20 @@ export async function sendEmail<S extends z.ZodType>(
     sensitive,
     organizationId: input.organizationId ?? null,
     replyTo: input.replyTo ?? null,
+    ...(attachments.length === 0
+      ? {}
+      : { attachments: summarizeAttachments(attachments) }),
   };
   const sender = senderOptionsOf(input);
   const delivery = input.delivery ?? "auto";
-  if (sensitive || delivery === "direct") {
-    return deliverDirectly(mail, sender);
+  if (
+    sensitive ||
+    delivery === "direct" ||
+    attachments.some(isInMemoryAttachment)
+  ) {
+    return deliverDirectly(mail, sender, attachments, sources);
   }
-  const outcome = await tryEnqueue(mail, input as SendEmailInput);
+  const outcome = await tryEnqueue(mail, input as SendEmailInput, attachments);
   if (outcome === null) {
     return queuedResult(mail, "mail.queue-failed");
   }
@@ -430,5 +505,5 @@ export async function sendEmail<S extends z.ZodType>(
       reason: outcome.reason,
     });
   }
-  return deliverDirectly(mail, sender);
+  return deliverDirectly(mail, sender, attachments, sources);
 }

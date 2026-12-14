@@ -8,6 +8,17 @@ export const sendMailPayloadSchema = z.object({
   templateId: z.string().optional(),
   replyTo: z.string().optional(),
   senderName: z.string().optional(),
+  attachments: z
+    .array(
+      z.object({
+        filename: z.string(),
+        contentType: z.string(),
+        source: z.string(),
+        key: z.string(),
+        organizationId: z.string().nullable(),
+      }),
+    )
+    .optional(),
 });
 
 export type SendMailPayload = z.infer<typeof sendMailPayloadSchema>;

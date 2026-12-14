@@ -24,3 +24,13 @@ export {
 } from "./errors";
 export type { MailErrorCode } from "./errors";
 export { localeFromRequest } from "./request-locale";
+export {
+  MailAttachmentForbiddenError,
+  defineMailAttachmentSource,
+} from "./attachment-sources";
+export type {
+  MailAttachmentReference,
+  MailAttachmentSource,
+} from "./attachment-sources";
+export { MAIL_ATTACHMENT_TYPES } from "./attachments";
+export type { MailAttachment } from "./attachments";

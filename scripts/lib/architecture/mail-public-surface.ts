@@ -9,8 +9,15 @@ const RELATIVE_SPECIFIER = /^\.\.?\//;
 const SOURCE_FILE = /\.tsx?$/;
 const COMPONENT_FILE = /\.tsx$/;
 const TEST_FILE_PATH = /(^|\/)__tests__\//;
-// WHY: the worker build reads the React Email path rule without loading the React-based index.
-const PUBLIC_ENTRIES = ["index", "emails", "layout", "react-email-paths"];
+// WHY: the worker build reads the React Email path rule, and module attachment sources
+// run in the worker, so both are reachable without loading the React-based index.
+const PUBLIC_ENTRIES = [
+  "index",
+  "emails",
+  "layout",
+  "react-email-paths",
+  "attachment-sources",
+];
 const INTERNAL_EMAIL_PREFIX = "emails/components/";
 const DEFINE_EMAIL_ENTRY = "define-email";
 const TESTING_ENTRY = "testing";
