@@ -46,6 +46,10 @@ beforeEach(() => {
 describe("storage mail attachment source size check", () => {
   it("asks the provider for the object size by its full key", async () => {
     provider.size.mockResolvedValue(10);
+    provider.get.mockResolvedValue({
+      body: new Uint8Array(10),
+      contentType: undefined,
+    });
     const { source } = await load();
 
     await source.read(REFERENCE, "org-a", { maxBytes: 1000 });
