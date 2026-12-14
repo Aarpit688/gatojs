@@ -294,3 +294,26 @@ describe("runSendMail with attachment references", () => {
     });
   });
 });
+
+describe("runSendMail read failures", () => {
+  it("rethrows a plain Error with the code and the error name, not its message", async () => {
+    read.mockRejectedValue(new Error("/var/data/x"));
+
+    const failure = await rejection(runSendMail(PAYLOAD, ORG_A as never));
+
+    expect(failure.message).toBe("mail.attachment-read-failed (Error)");
+    expect(failure.message).not.toContain("/var/data/x");
+    expect(
+      failure instanceof JobFailure &&
+        (failure as InstanceType<typeof JobFailure>).retryable === false,
+    ).toBe(false);
+  });
+
+  it("names a thrown non-Error value as unknown", async () => {
+    read.mockRejectedValue("/var/data/x");
+
+    const failure = await rejection(runSendMail(PAYLOAD, ORG_A as never));
+
+    expect(failure.message).toBe("mail.attachment-read-failed (unknown)");
+  });
+});

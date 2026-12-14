@@ -25,9 +25,13 @@ const REFERENCE = {
 
 async function load() {
   const { mailAttachmentSources } = await import("../mail-attachments");
-  const { MailAttachmentTooLargeError } =
+  const { MailAttachmentTooLargeError, MailAttachmentForbiddenError } =
     await import("@/shared/lib/mail/attachment-sources");
-  return { source: mailAttachmentSources, MailAttachmentTooLargeError };
+  return {
+    source: mailAttachmentSources,
+    MailAttachmentTooLargeError,
+    MailAttachmentForbiddenError,
+  };
 }
 
 beforeEach(() => {
@@ -90,5 +94,47 @@ describe("storage mail attachment source size check", () => {
     ).rejects.toThrow();
     expect(provider.size).not.toHaveBeenCalled();
     expect(provider.get).not.toHaveBeenCalled();
+  });
+
+  it("propagates a generic Error from size as it is", async () => {
+    provider.size.mockRejectedValue(new Error("size boom"));
+    const { source, MailAttachmentForbiddenError } = await load();
+
+    const thrown = await source
+      .read(REFERENCE, "org-a", { maxBytes: 1000 })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toBe("size boom");
+    expect(thrown).not.toBeInstanceOf(MailAttachmentForbiddenError);
+  });
+
+  it("propagates a generic Error from get as it is", async () => {
+    provider.size.mockResolvedValue(10);
+    provider.get.mockRejectedValue(new Error("get boom"));
+    const { source, MailAttachmentForbiddenError } = await load();
+
+    const thrown = await source
+      .read(REFERENCE, "org-a", { maxBytes: 1000 })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+
+    expect((thrown as Error).message).toBe("get boom");
+    expect(thrown).not.toBeInstanceOf(MailAttachmentForbiddenError);
+  });
+
+  it("returns null when the object vanishes between size and get", async () => {
+    provider.size.mockResolvedValue(10);
+    provider.get.mockResolvedValue(null);
+    const { source } = await load();
+
+    expect(
+      await source.read(REFERENCE, "org-a", { maxBytes: 1000 }),
+    ).toBeNull();
   });
 });

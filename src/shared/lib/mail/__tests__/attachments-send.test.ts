@@ -888,3 +888,124 @@ describe("public entry", () => {
     });
   });
 });
+
+describe("malformed attachments", () => {
+  const reference = REFERENCE;
+  const valid = inMemory(10);
+
+  it.each([
+    ["a string", "a.pdf"],
+    ["a number", 42],
+    ["null", null],
+    ["a missing filename", { ...valid, filename: undefined }],
+    ["a missing contentType", { ...valid, contentType: undefined }],
+    ["a reference without source", { ...reference, source: undefined }],
+    ["a reference without key", { ...reference, key: undefined }],
+    ["a numeric organizationId", { ...reference, organizationId: 5 }],
+    ["content that is not a Uint8Array", { ...valid, content: [1, 2, 3] }],
+  ])("throws MailOptionsError for %s", async (_label, attachment) => {
+    const thrown = await rejection(sendRaw({ attachments: [attachment] }));
+
+    expect(thrown.name).toBe("MailOptionsError");
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("throws MailOptionsError when attachments is not an array", async () => {
+    const thrown = await rejection(sendRaw({ attachments: "a.pdf" }));
+
+    expect(thrown.name).toBe("MailOptionsError");
+  });
+});
+
+describe("message budget", () => {
+  beforeEach(() => {
+    envMock.MAIL_MAX_MESSAGE_BYTES = 10000;
+  });
+
+  it("refuses html and text over the limit with a reference and never reads the source", async () => {
+    const result = await sendRaw({
+      trustedHtml: "h".repeat(6000),
+      text: "t".repeat(6000),
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(result).toEqual({ ok: false, code: "mail.too-large" });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("refuses a 1-byte reference when html and text equal the limit", async () => {
+    read.mockResolvedValue(new Uint8Array(1));
+
+    const result = await sendRaw({
+      trustedHtml: "h".repeat(5000),
+      text: "t".repeat(5000),
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(result).toEqual({ ok: false, code: "mail.too-large" });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("sends html and text equal to the limit when there are no attachments", async () => {
+    const result = await sendRaw({
+      trustedHtml: "h".repeat(5000),
+      text: "t".repeat(5000),
+      delivery: "direct",
+    });
+
+    expect(result).toMatchObject({ ok: true });
+  });
+
+  it("passes read the limit minus the UTF-8 bytes of multibyte html", async () => {
+    await sendRaw({
+      trustedHtml: "ą".repeat(1000),
+      text: "t".repeat(500),
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a", { maxBytes: 7500 });
+  });
+
+  it("passes read the limit minus the UTF-8 bytes of multibyte text", async () => {
+    await sendRaw({
+      trustedHtml: "h".repeat(500),
+      text: "ą".repeat(1000),
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(read).toHaveBeenCalledWith(REFERENCE, "org-a", { maxBytes: 7500 });
+  });
+});
+
+describe("no attachments", () => {
+  it.each([[undefined], [[]]])(
+    "leaves the queued payload without an attachments key (%j)",
+    async (attachments) => {
+      await sendRaw({ organizationId: "org-a", attachments });
+
+      expect(runtime.entries).toHaveLength(1);
+      expect(runtime.entries[0]?.envelope.payload).not.toHaveProperty(
+        "attachments",
+      );
+    },
+  );
+
+  it.each([[undefined], [[]]])(
+    "leaves the capture entry without an attachments key (%j)",
+    async (attachments) => {
+      active = testing.captureMail();
+
+      await sendRaw({ delivery: "direct", attachments });
+
+      expect(active.sent[0]).not.toHaveProperty("attachments");
+    },
+  );
+});

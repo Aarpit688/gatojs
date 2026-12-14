@@ -3,10 +3,13 @@ import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it, vi } from "vitest";
 import {
   MAIL_ATTACHMENT_TYPES,
+  attachmentBudget,
+  isAttachmentShape,
   resolveAttachments,
   validateAttachments,
 } from "@/shared/lib/mail/attachments";
 import {
+  type MailAttachmentSource,
   MailAttachmentForbiddenError,
   MailAttachmentTooLargeError,
   defineMailAttachmentSource,
@@ -443,9 +446,8 @@ describe("resolveAttachments", () => {
   });
 
   it("hands each source the remaining budget", async () => {
-    const read = vi.fn(
-      async (_reference: unknown, _organizationId: unknown, _budget: unknown) =>
-        new Uint8Array(4000),
+    const read = vi.fn<MailAttachmentSource["read"]>(
+      async () => new Uint8Array(4000),
     );
 
     await resolveAttachments(
@@ -542,5 +544,159 @@ describe("resolveAttachments", () => {
     );
 
     expect(resolved).toBe("mail.too-large");
+  });
+});
+
+describe("validateAttachments type edge cases", () => {
+  it.each(["application/pdf", "image/png", "text/csv"])(
+    "refuses a filename without a dot for %s",
+    (contentType) => {
+      expect(validateAttachments([file("invoice", contentType)])).toBe(
+        "mail.attachment-type",
+      );
+    },
+  );
+
+  it("refuses a filename that ends in a dot", () => {
+    expect(validateAttachments([file("invoice.", "application/pdf")])).toBe(
+      "mail.attachment-type",
+    );
+  });
+
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+    "refuses the inherited property name %s as a content type",
+    (contentType) => {
+      expect(validateAttachments([file("a.pdf", contentType)])).toBe(
+        "mail.attachment-type",
+      );
+    },
+  );
+});
+
+describe("isAttachmentShape", () => {
+  const valid = {
+    filename: "a.pdf",
+    contentType: "application/pdf",
+    content: new Uint8Array(1),
+  };
+  const reference = {
+    filename: "a.pdf",
+    contentType: "application/pdf",
+    source: "storage",
+    key: "orgs/org-a/a.pdf",
+    organizationId: "org-a",
+  };
+
+  it("accepts in-memory bytes, a reference and a global reference", () => {
+    expect(isAttachmentShape(valid)).toBe(true);
+    expect(isAttachmentShape(reference)).toBe(true);
+    expect(isAttachmentShape({ ...reference, organizationId: null })).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ["a string", "a.pdf"],
+    ["a number", 42],
+    ["null", null],
+    ["undefined", undefined],
+    ["an empty object", {}],
+    ["a missing filename", { ...valid, filename: undefined }],
+    ["a numeric filename", { ...valid, filename: 5 }],
+    ["a missing contentType", { ...valid, contentType: undefined }],
+    ["a numeric contentType", { ...valid, contentType: 5 }],
+    ["content that is an array", { ...valid, content: [1, 2, 3] }],
+    ["content that is a string", { ...valid, content: "abc" }],
+    ["a reference without source", { ...reference, source: undefined }],
+    ["a reference with a numeric source", { ...reference, source: 3 }],
+    ["a reference without key", { ...reference, key: undefined }],
+    ["a reference with a numeric key", { ...reference, key: 3 }],
+    [
+      "a reference with a numeric organizationId",
+      { ...reference, organizationId: 5 },
+    ],
+    [
+      "a reference without organizationId",
+      { ...reference, organizationId: undefined },
+    ],
+  ])("rejects %s", (_label, value) => {
+    expect(isAttachmentShape(value)).toBe(false);
+  });
+});
+
+describe("attachmentBudget", () => {
+  it("subtracts the UTF-8 bytes of html and of text from the limit", () => {
+    expect(
+      attachmentBudget({ html: "h".repeat(10), text: "t".repeat(5) }, 100),
+    ).toEqual({ maxBytes: 85 });
+  });
+
+  it("counts multibyte characters in html only", () => {
+    expect(
+      attachmentBudget({ html: "ą".repeat(10), text: "t".repeat(5) }, 100),
+    ).toEqual({ maxBytes: 75 });
+  });
+
+  it("counts multibyte characters in text only", () => {
+    expect(
+      attachmentBudget({ html: "h".repeat(5), text: "ą".repeat(10) }, 100),
+    ).toEqual({ maxBytes: 75 });
+  });
+
+  it("goes negative when html and text exceed the limit", () => {
+    expect(
+      attachmentBudget({ html: "h".repeat(60), text: "t".repeat(50) }, 100),
+    ).toEqual({ maxBytes: -10 });
+  });
+});
+
+describe("resolveAttachments zero and negative budgets", () => {
+  const oneByte = {
+    filename: "a.pdf",
+    contentType: "application/pdf",
+    content: new Uint8Array(1),
+  };
+
+  it("refuses a negative budget without reading any source", async () => {
+    const read = vi.fn(async () => new Uint8Array(1));
+
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      "org-a",
+      { storage: { read } },
+      { maxBytes: -1 },
+    );
+
+    expect(resolved).toBe("mail.too-large");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("refuses a 1-byte in-memory attachment when no bytes are left", async () => {
+    expect(
+      await resolveAttachments([oneByte], "org-a", {}, { maxBytes: 0 }),
+    ).toBe("mail.too-large");
+  });
+
+  it("refuses a 1-byte reference when no bytes are left", async () => {
+    const resolved = await resolveAttachments(
+      [REFERENCE],
+      "org-a",
+      { storage: { read: async () => new Uint8Array(1) } },
+      { maxBytes: 0 },
+    );
+
+    expect(resolved).toBe("mail.too-large");
+  });
+
+  it("resolves an empty list when no bytes are left", async () => {
+    expect(await resolveAttachments([], "org-a", {}, { maxBytes: 0 })).toEqual(
+      [],
+    );
+  });
+
+  it("accepts a 1-byte attachment when exactly 1 byte is left", async () => {
+    expect(
+      await resolveAttachments([oneByte], "org-a", {}, { maxBytes: 1 }),
+    ).toEqual([oneByte]);
   });
 });
