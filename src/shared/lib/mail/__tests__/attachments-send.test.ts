@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
 import { z } from "zod";
 import {
   installDevtoolsSink,
@@ -283,6 +284,9 @@ describe("in-memory attachments", () => {
     );
 
     expect(thrown.name).toBe("MailOptionsError");
+    expect(thrown.message).toBe(
+      "In-memory attachments are never queued; use a source reference",
+    );
     expect(active.sent).toEqual([]);
     expect(runtime.entries).toEqual([]);
     expect(sendMail).not.toHaveBeenCalled();
@@ -907,6 +911,9 @@ describe("malformed attachments", () => {
     const thrown = await rejection(sendRaw({ attachments: [attachment] }));
 
     expect(thrown.name).toBe("MailOptionsError");
+    expect(thrown.message).toBe(
+      "attachments take { filename, contentType, content } or a source reference",
+    );
     expect(sendMail).not.toHaveBeenCalled();
   });
 
@@ -1008,4 +1015,64 @@ describe("no attachments", () => {
       expect(active.sent[0]).not.toHaveProperty("attachments");
     },
   );
+});
+
+describe("attachment read failure logging", () => {
+  const FAILURE_LINE = "[MAIL] Failed to read an attachment";
+
+  it("logs the masked recipient and the error name only", async () => {
+    read.mockRejectedValue(new TypeError("/var/data/secret/path"));
+
+    await sendRaw({
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(FAILURE_LINE, {
+      toMasked: "an*@example.com",
+      err: "TypeError",
+    });
+  });
+
+  it("logs unknown for a thrown value that is not an Error", async () => {
+    read.mockRejectedValue("/var/data/secret/path");
+
+    await sendRaw({
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    });
+
+    expect(error).toHaveBeenCalledWith(FAILURE_LINE, {
+      toMasked: "an*@example.com",
+      err: "unknown",
+    });
+  });
+
+  it("adds the template id when the mail comes from a template", async () => {
+    read.mockRejectedValue(new Error("x"));
+    const template = mail.defineEmail({
+      id: "test.invoice",
+      props: z.object({}),
+      subject: () => "Invoice",
+      render: () => createElement("p", null, "Invoice"),
+    });
+
+    await mail.sendEmail({
+      template,
+      props: {},
+      to: "ann@example.com",
+      delivery: "direct",
+      organizationId: "org-a",
+      attachments: [REFERENCE],
+    } as never);
+
+    expect(error).toHaveBeenCalledWith(FAILURE_LINE, {
+      toMasked: "an*@example.com",
+      templateId: "test.invoice",
+      err: "Error",
+    });
+  });
 });

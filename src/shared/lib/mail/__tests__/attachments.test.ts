@@ -6,6 +6,7 @@ import {
   attachmentBudget,
   isAttachmentShape,
   resolveAttachments,
+  toAttachmentReferences,
   validateAttachments,
 } from "@/shared/lib/mail/attachments";
 import {
@@ -698,5 +699,33 @@ describe("resolveAttachments zero and negative budgets", () => {
     expect(
       await resolveAttachments([oneByte], "org-a", {}, { maxBytes: 1 }),
     ).toEqual([oneByte]);
+  });
+});
+
+describe("filename without a dot", () => {
+  it.each([
+    ["pdf", "application/pdf"],
+    ["PNG", "image/png"],
+    ["csv", "text/csv"],
+  ])(
+    "refuses %s whose whole name equals an allowed extension",
+    (filename, contentType) => {
+      expect(validateAttachments([file(filename, contentType)])).toBe(
+        "mail.attachment-type",
+      );
+    },
+  );
+});
+
+describe("toAttachmentReferences", () => {
+  it("keeps references only, with exactly their five fields, and drops bytes", () => {
+    const withExtra = { ...REFERENCE, extra: "x" };
+
+    expect(
+      toAttachmentReferences([
+        file("a.pdf", "application/pdf"),
+        withExtra as never,
+      ]),
+    ).toEqual([REFERENCE]);
   });
 });
