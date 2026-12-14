@@ -221,16 +221,39 @@ describe("scripts/mutation-gate.ts reading task reports", () => {
     "exits 1 when a critical survivor is only in reports/mutation-task/1/mutation.json",
     () => {
       writeReportAt("reports/mutation-task/0/mutation.json", killedReport);
-      writeReportAt(
-        "reports/mutation-task/1/mutation.json",
-        survivingAuthReport,
-      );
+      writeReportAt("reports/mutation-task/1/mutation.json", {
+        files: {
+          "src/shared/lib/auth/y.ts": {
+            source: SOURCE,
+            mutants: [survivingCondition],
+          },
+        },
+      });
 
       const result = runGateWithoutReport();
 
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(
-        "Untested mutant in a critical file: src/shared/lib/auth/x.ts",
+        "Untested mutant in a critical file: src/shared/lib/auth/y.ts",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "passes when the same mutant survived in a task report and was killed in the full report",
+    () => {
+      writeReportAt(
+        "reports/mutation-task/0/mutation.json",
+        survivingAuthReport,
+      );
+      writeReportAt("reports/mutation/mutation.json", killedReport);
+
+      const result = runGateWithoutReport();
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "Mutation gate: OK (reports: reports/mutation/mutation.json, reports/mutation-task/0/mutation.json).\n",
       );
     },
     TIMEOUT,

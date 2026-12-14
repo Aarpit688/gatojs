@@ -493,7 +493,7 @@ describe("mutation-task script", () => {
           "scripts/lib/x.ts",
           "scripts/lib/y.ts",
           "--split",
-          "2",
+          "1",
         ]);
         expect(result.status).toBe(0);
         expect(result.stdout).toContain(
