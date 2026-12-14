@@ -315,3 +315,103 @@ describe("sendEmail provider failure reporting", () => {
     });
   });
 });
+
+const QUEUE_RELIANCE: ReadonlyArray<[string, Record<string, unknown>]> = [
+  ["tx", { tx: { marker: "tx-1" } }],
+  ["idempotencyKey", { idempotencyKey: "welcome-ann-1" }],
+];
+
+describe("sendEmail with delivery auto when the caller relies on the queue", () => {
+  it.each(QUEUE_RELIANCE)(
+    "fails with mail.queue-failed and never delivers directly when %s is passed and there is no job runtime",
+    async (_name, reliance) => {
+      registry.jobRuntimes.splice(0, registry.jobRuntimes.length);
+
+      const result = await sendRaw({ delivery: "auto", ...reliance });
+
+      expect(result).toEqual({ ok: false, code: "mail.queue-failed" });
+      expect(sendMail).not.toHaveBeenCalled();
+      expect(enqueueJob).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(QUEUE_RELIANCE)(
+    "fails with mail.queue-failed and never delivers directly when %s is passed and enqueueing throws JobOptionsError",
+    async (_name, reliance) => {
+      enqueueJob.mockRejectedValue(new runtime.JobOptionsError("bad options"));
+
+      const result = await sendRaw({ delivery: "auto", ...reliance });
+
+      expect(result).toEqual({ ok: false, code: "mail.queue-failed" });
+      expect(sendMail).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(QUEUE_RELIANCE)(
+    "records the failure once as queued with mail.queue-failed when %s is passed and there is no job runtime",
+    async (_name, reliance) => {
+      registry.jobRuntimes.splice(0, registry.jobRuntimes.length);
+
+      await sendRaw({ delivery: "auto", ...reliance });
+
+      expect(observeMail).toHaveBeenCalledTimes(1);
+      expect(observeMail.mock.calls[0]?.[0]).toMatchObject({
+        delivery: "queued",
+        error: "mail.queue-failed",
+      });
+    },
+  );
+
+  it("treats an unset delivery like auto and refuses the direct fallback for an idempotencyKey", async () => {
+    registry.jobRuntimes.splice(0, registry.jobRuntimes.length);
+
+    const result = await sendRaw({ idempotencyKey: "welcome-ann-2" });
+
+    expect(result).toEqual({ ok: false, code: "mail.queue-failed" });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("still delivers directly without tx and without idempotencyKey when there is no job runtime", async () => {
+    registry.jobRuntimes.splice(0, registry.jobRuntimes.length);
+
+    const result = await sendRaw({ delivery: "auto" });
+
+    expect(result).toEqual({
+      ok: true,
+      queued: false,
+      id: "<smtp-1@example.com>",
+    });
+    expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+
+  it("still delivers directly without tx and without idempotencyKey when enqueueing throws JobOptionsError", async () => {
+    enqueueJob.mockRejectedValue(new runtime.JobOptionsError("bad options"));
+
+    const result = await sendRaw({ delivery: "auto" });
+
+    expect(result).toEqual({
+      ok: true,
+      queued: false,
+      id: "<smtp-1@example.com>",
+    });
+    expect(sendMail).toHaveBeenCalledTimes(1);
+  });
+
+  it("delivers a sensitive mail directly even with tx and idempotencyKey and queues nothing", async () => {
+    registry.jobRuntimes.splice(0, registry.jobRuntimes.length);
+
+    const result = await sendRaw({
+      sensitive: true,
+      tx: { marker: "tx-1" },
+      idempotencyKey: "reset-ann-1",
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      queued: false,
+      id: "<smtp-1@example.com>",
+    });
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(enqueueJob).not.toHaveBeenCalled();
+  });
+});
