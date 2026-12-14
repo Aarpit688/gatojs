@@ -82,19 +82,13 @@ function hasValidFilename(filename: string): boolean {
   );
 }
 
-function extensionOf(filename: string): string | null {
-  const dot = filename.lastIndexOf(".");
-  return dot === -1 ? null : filename.slice(dot + 1).toLowerCase();
-}
-
 function hasAllowedType(attachment: MailAttachment): boolean {
   if (!Object.hasOwn(MAIL_ATTACHMENT_TYPES, attachment.contentType)) {
     return false;
   }
-  const extension = extensionOf(attachment.filename);
-  return (
-    extension !== null &&
-    MAIL_ATTACHMENT_TYPES[attachment.contentType]!.includes(extension)
+  const filename = attachment.filename.toLowerCase();
+  return MAIL_ATTACHMENT_TYPES[attachment.contentType]!.some((extension) =>
+    filename.endsWith(`.${extension}`),
   );
 }
 
@@ -223,8 +217,8 @@ export function attachmentBudget(
   return {
     maxBytes:
       maxMessageBytes -
-      Buffer.byteLength(message.html, "utf8") -
-      Buffer.byteLength(message.text, "utf8"),
+      Buffer.byteLength(message.html) -
+      Buffer.byteLength(message.text),
   };
 }
 
