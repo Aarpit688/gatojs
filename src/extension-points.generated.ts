@@ -129,6 +129,7 @@ export const extensionPoints = {
     { key: "users.welcome", module: "users", stability: "stable", description: "Welcome email sent to a user created by an admin, with the set-password link" },
   ],
   devtoolsTabs: [
+    { key: "devtools.mail", module: "devtools", stability: "experimental", description: "Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden" },
     { key: "jobs.queues", module: "jobs", stability: "experimental", description: "Enqueues of the request and queue counts in the dev console" },
   ],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
