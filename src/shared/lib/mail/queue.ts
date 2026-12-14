@@ -4,6 +4,7 @@ import {
   JobsUnavailableError,
   type JobOrigin,
 } from "@/shared/lib/jobs/runtime";
+import type { MailAttachmentReference } from "./attachment-sources";
 
 const ORGANIZATION_MAIL_JOB = "jobs.send-mail";
 const SYSTEM_MAIL_JOB = "jobs.send-system-mail";
@@ -16,6 +17,7 @@ export type QueuedMail = {
   templateId: string | null;
   replyTo?: string;
   senderName?: string;
+  attachments?: MailAttachmentReference[];
 };
 
 export type EnqueueMailOptions = {
@@ -30,7 +32,7 @@ export type QueueRefusal =
 export type EnqueueMailOutcome =
   { queued: true } | { queued: false; reason: QueueRefusal };
 
-function mailPayload(message: QueuedMail): Record<string, string> {
+function mailPayload(message: QueuedMail): Record<string, unknown> {
   const payload = {
     to: message.to,
     subject: message.subject,
@@ -44,6 +46,9 @@ function mailPayload(message: QueuedMail): Record<string, string> {
     ...(message.senderName === undefined
       ? {}
       : { senderName: message.senderName }),
+    ...(message.attachments === undefined || message.attachments.length === 0
+      ? {}
+      : { attachments: message.attachments }),
   };
 }
 

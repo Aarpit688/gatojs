@@ -21262,6 +21262,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
+  const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
   const moduleImports = withModule.map(
     (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
   );
@@ -21300,7 +21301,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withJobRuntime.length > 0,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21339,6 +21340,9 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     ...withJobRuntime.map(
       (m) => `import { jobRuntime as ${identifier(m.name, "JobRuntime")} } from "@/features/${m.name}/job-runtime";`
     ),
+    ...withMailAttachments.map(
+      (m) => `import { mailAttachmentSources as ${identifier(m.name, "MailAttachmentSources")} } from "@/features/${m.name}/mail-attachments";`
+    ),
     "",
     "export { modules };",
     "export { gatoConfig };",
@@ -21375,6 +21379,12 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     enabledList(
       "jobRuntimes",
       withJobRuntime.map((m) => entry(m, identifier(m.name, "JobRuntime")))
+    ),
+    enabledModuleList(
+      "moduleMailAttachmentSources",
+      withMailAttachments.map(
+        (m) => entry(m, identifier(m.name, "MailAttachmentSources"))
+      )
     ),
     "export const env = createEnv(moduleEnvSchemas);",
     ""
@@ -21854,6 +21864,7 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasJobs: await exists(join6(base, "jobs.ts")),
     hasJobRuntime: await exists(join6(base, "job-runtime.ts")),
     hasDevtoolsTabs: await exists(join6(base, "devtools.ts")),
+    hasMailAttachments: await exists(join6(base, "mail-attachments.ts")),
     version: version2,
     hasComponents: await exists(join6(base, "components.ts")),
     locales

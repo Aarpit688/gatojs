@@ -34,6 +34,7 @@ import { jobs as auditLogsJobs, schedules as auditLogsSchedules } from "@/featur
 import { jobs as jobsJobs, schedules as jobsSchedules } from "@/features/jobs/jobs";
 import { jobs as uploadsJobs, schedules as uploadsSchedules } from "@/features/uploads/jobs";
 import { jobRuntime as jobsJobRuntime } from "@/features/jobs/job-runtime";
+import { mailAttachmentSources as storageMailAttachmentSources } from "@/features/storage/mail-attachments";
 
 export { modules };
 export { gatoConfig };
@@ -47,4 +48,5 @@ export const moduleSetups: never[] = [];
 export const moduleJobs = [{ module: "audit-logs", value: auditLogsJobs }, { module: "jobs", value: jobsJobs }, { module: "uploads", value: uploadsJobs }];
 export const moduleSchedules = [{ module: "audit-logs", value: auditLogsSchedules }, { module: "jobs", value: jobsSchedules }, { module: "uploads", value: uploadsSchedules }];
 export const jobRuntimes = enabledEntries([{ module: "jobs", value: jobsJobRuntime }], gatoConfig);
+export const moduleMailAttachmentSources = enabledModuleEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);
 export const env = createEnv(moduleEnvSchemas);

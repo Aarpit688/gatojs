@@ -1,6 +1,18 @@
 import { resolveMailConfig } from "@gatojs/env";
 import { logger } from "@/shared/lib/logger";
+import {
+  loadMailAttachmentSources,
+  type MailAttachmentReference,
+} from "./attachment-sources";
+import {
+  attachmentBudget,
+  resolveAttachments,
+  toOutgoingAttachments,
+  validateAttachments,
+  type ResolvedAttachment,
+} from "./attachments";
 import { deliverMessage } from "./deliver";
+import type { MailErrorCode } from "./errors";
 import { maskEmail } from "./mask-email";
 import { redactAddress } from "./redact";
 import { isValidSenderName, resolveFrom } from "./sender";
@@ -18,11 +30,13 @@ export type QueuedMailMessage = {
   templateId?: string;
   replyTo?: string;
   senderName?: string;
+  attachments?: MailAttachmentReference[];
 };
 
+export type QueuedMailOptions = { organizationId?: string | null };
+
 export type QueuedMailOutcome =
-  | { ok: true }
-  | { ok: false; code: "mail.invalid-recipient" | "mail.invalid-header" };
+  { ok: true } | { ok: false; code: MailErrorCode };
 
 function providerStatus(error: unknown): string {
   if (typeof error !== "object" || error === null) {
@@ -44,8 +58,35 @@ function providerFailure(error: unknown, to: string): Error {
   );
 }
 
+async function resolveQueuedAttachments(
+  message: QueuedMailMessage,
+  organizationId: string | null,
+  maxMessageBytes: number,
+): Promise<ResolvedAttachment[] | MailErrorCode> {
+  const references = message.attachments ?? [];
+  const refusal = validateAttachments(references);
+  if (refusal !== null) {
+    return refusal;
+  }
+  const sources =
+    references.length === 0 ? {} : await loadMailAttachmentSources();
+  try {
+    return await resolveAttachments(
+      references,
+      organizationId,
+      sources,
+      attachmentBudget(message, maxMessageBytes),
+    );
+  } catch (error) {
+    throw new Error(
+      `mail.attachment-read-failed (${error instanceof Error ? error.name : "unknown"})`,
+    );
+  }
+}
+
 export async function deliverQueuedMail(
   message: QueuedMailMessage,
+  options: QueuedMailOptions = {},
 ): Promise<QueuedMailOutcome> {
   if (!isSingleAddress(message.to)) {
     return { ok: false, code: "mail.invalid-recipient" };
@@ -62,11 +103,19 @@ export async function deliverQueuedMail(
   ) {
     return { ok: false, code: "mail.invalid-header" };
   }
+  // WHY: @/env re-exports the server registry, which loads the job handlers that import this file.
+  const { env } = await import("@/env");
+  const attachments = await resolveQueuedAttachments(
+    message,
+    options.organizationId ?? null,
+    env.MAIL_MAX_MESSAGE_BYTES,
+  );
+  if (typeof attachments === "string") {
+    return { ok: false, code: attachments };
+  }
   if (getMailTap() !== null) {
     return { ok: true };
   }
-  // WHY: @/env re-exports the server registry, which loads the job handlers that import this file.
-  const { env } = await import("@/env");
   const config = resolveMailConfig(env);
   if (config.provider === "console") {
     logger.info(CONSOLE_LINE, {
@@ -87,6 +136,7 @@ export async function deliverQueuedMail(
       text: message.text,
       headers: AUTO_SUBMITTED_HEADERS,
       ...(message.replyTo === undefined ? {} : { replyTo: message.replyTo }),
+      ...toOutgoingAttachments(attachments),
     });
   } catch (error) {
     throw providerFailure(error, message.to);

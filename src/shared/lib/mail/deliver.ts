@@ -2,6 +2,12 @@ import type { MailConfig } from "@gatojs/env";
 import { getResend, getSmtpTransport } from "./providers";
 import { formatSender, type SenderAddress } from "./sender";
 
+export type OutgoingAttachment = {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+};
+
 export type OutgoingMessage = {
   from: string | SenderAddress;
   to: string;
@@ -10,7 +16,21 @@ export type OutgoingMessage = {
   text: string;
   headers: Record<string, string>;
   replyTo?: string;
+  attachments?: OutgoingAttachment[];
 };
+
+function resendAttachments(attachments: OutgoingAttachment[] | undefined): {
+  attachments?: { filename: string; content: Buffer }[];
+} {
+  return attachments === undefined
+    ? {}
+    : {
+        attachments: attachments.map(({ filename, content }) => ({
+          filename,
+          content,
+        })),
+      };
+}
 
 export async function deliverMessage(
   config: Exclude<MailConfig, { provider: "console" }>,
@@ -20,8 +40,10 @@ export async function deliverMessage(
     const info = await getSmtpTransport(config.transport).sendMail(message);
     return { id: info.messageId ?? null };
   }
+  const { attachments, ...rest } = message;
   const response = await getResend(config.apiKey).emails.send({
-    ...message,
+    ...rest,
+    ...resendAttachments(attachments),
     from: formatSender(message.from),
     to: [message.to],
   });

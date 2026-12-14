@@ -13,7 +13,7 @@ function toDevtoolsEntry(entry: CapturedMail): MailEntryData {
     organizationId: entry.organizationId,
     sensitive: entry.sensitive,
     html: entry.sensitive ? null : entry.html,
-    attachments: [],
+    attachments: entry.attachments ?? [],
     error: entry.error,
   };
 }

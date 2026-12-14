@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
@@ -57,6 +58,19 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
           error instanceof NoSuchKey ||
           (error instanceof Error && error.name === "NoSuchKey")
         ) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    async size(key) {
+      try {
+        const result = await client().send(
+          new HeadObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),
+        );
+        return result.ContentLength ?? 0;
+      } catch (error) {
+        if (error instanceof Error && error.name === "NotFound") {
           return null;
         }
         throw error;

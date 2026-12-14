@@ -14,6 +14,7 @@ export type CapturedMail = {
   organizationId: string | null;
   replyTo: string | null;
   error: MailErrorCode | null;
+  attachments?: { filename: string; contentType: string }[];
 };
 
 export type MailTap = {

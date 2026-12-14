@@ -57,6 +57,7 @@ const EMPTY_JOB_LISTS = [
   "export const moduleJobs: never[] = [];",
   "export const moduleSchedules: never[] = [];",
   "export const jobRuntimes: never[] = [];",
+  "export const moduleMailAttachmentSources: never[] = [];",
 ];
 const BOTH = ["pl", "en"] as ("pl" | "en")[];
 
@@ -76,6 +77,7 @@ const base = {
   hasJobs: false,
   hasJobRuntime: false,
   hasDevtoolsTabs: false,
+  hasMailAttachments: false,
   version: "1.0.0",
   locales: [],
 };
@@ -97,6 +99,7 @@ const moduleRecord = fc.record({
   hasJobs: fc.boolean(),
   hasJobRuntime: fc.boolean(),
   hasDevtoolsTabs: fc.boolean(),
+  hasMailAttachments: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.constant<string[]>([]),
 });
@@ -118,6 +121,7 @@ const moduleRecordWithLocales = fc.record({
   hasJobs: fc.boolean(),
   hasJobRuntime: fc.boolean(),
   hasDevtoolsTabs: fc.boolean(),
+  hasMailAttachments: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.subarray(["pl", "en"]),
 });
@@ -143,6 +147,7 @@ describe("renderRegistry", () => {
           hasJobs: false,
           hasJobRuntime: false,
           hasDevtoolsTabs: false,
+          hasMailAttachments: false,
           version: "1.0.0",
           locales: ["pl", "en"],
         },
@@ -263,6 +268,7 @@ describe("renderRegistry", () => {
     hasJobs: false,
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
+    hasMailAttachments: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -319,6 +325,7 @@ describe("renderRegistry", () => {
         "export const moduleJobs: never[] = [];",
         "export const moduleSchedules: never[] = [];",
         "export const jobRuntimes: never[] = [];",
+        "export const moduleMailAttachmentSources: never[] = [];",
         "export const env = createEnv(moduleEnvSchemas);",
         "",
       ].join("\n"),
@@ -381,6 +388,7 @@ describe("renderRegistry", () => {
           hasJobs: false,
           hasJobRuntime: false,
           hasDevtoolsTabs: false,
+          hasMailAttachments: false,
           version: "1.0.0",
           locales: [],
         },
@@ -789,6 +797,7 @@ describe("renderRegistry: server registry of the GatoJS repository", () => {
       "export const moduleJobs: never[] = [];",
       "export const moduleSchedules: never[] = [];",
       "export const jobRuntimes: never[] = [];",
+      "export const moduleMailAttachmentSources: never[] = [];",
       "export const env = createEnv(moduleEnvSchemas);",
       "",
     ]);
@@ -830,6 +839,7 @@ describe("renderRegistry: modules.generated re-exports the server registry", () 
           hasJobs: true,
           hasJobRuntime: true,
           hasDevtoolsTabs: false,
+          hasMailAttachments: false,
           hasSlots: true,
         },
       ],
@@ -962,6 +972,7 @@ describe("renderRegistry: the server registry exports gatoConfig", () => {
             hasJobs: true,
             hasJobRuntime: true,
             hasDevtoolsTabs: false,
+            hasMailAttachments: false,
           },
         ],
         BOTH,
@@ -1069,7 +1080,7 @@ describe("renderRegistry: env binding from @gatojs/env", () => {
     expect(lines.slice(1, 3)).toEqual([EMPTY_CONFIG_IMPORT, CREATE_ENV_IMPORT]);
     const modulesLine = lines.indexOf(MODULES_REEXPORT);
 
-    expect(lines.slice(modulesLine, modulesLine + 14)).toEqual([
+    expect(lines.slice(modulesLine, modulesLine + 15)).toEqual([
       MODULES_REEXPORT,
       GATO_CONFIG_REEXPORT,
       'export const moduleEnvSchemas = enabledEntries([{ module: "demo", value: demoEnvSchema }], gatoConfig);',
@@ -1131,6 +1142,7 @@ describe("renderRegistry: gato.config", () => {
     hasJobs: false,
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
+    hasMailAttachments: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -1649,6 +1661,7 @@ describe("renderRegistry: gatoBranding in the client file", () => {
     hasJobs: false,
     hasJobRuntime: false,
     hasDevtoolsTabs: false,
+    hasMailAttachments: false,
     version: "1.0.0",
     locales: ["pl", "en"],
   };
@@ -2022,9 +2035,12 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         /^export const moduleSchedules\b/,
       );
       expect(lines[auditSinksAt + 7]).toMatch(/^export const jobRuntimes\b/);
-      expect(lines[auditSinksAt + 8]).toBe(ENV_EXPORT);
-      expect(lines[auditSinksAt + 9]).toBe("");
-      expect(lines).toHaveLength(auditSinksAt + 10);
+      expect(lines[auditSinksAt + 8]).toMatch(
+        /^export const moduleMailAttachmentSources\b/,
+      );
+      expect(lines[auditSinksAt + 9]).toBe(ENV_EXPORT);
+      expect(lines[auditSinksAt + 10]).toBe("");
+      expect(lines).toHaveLength(auditSinksAt + 11);
       for (const name of [
         "moduleSetups",
         "moduleEvents",
@@ -2032,6 +2048,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         "moduleJobs",
         "moduleSchedules",
         "jobRuntimes",
+        "moduleMailAttachmentSources",
       ]) {
         expect(
           lines.filter((line) => line.startsWith(`export const ${name}`)),
@@ -2323,6 +2340,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         "export const moduleJobs: never[] = [];",
         "export const moduleSchedules: never[] = [];",
         JOB_RUNTIMES,
+        "export const moduleMailAttachmentSources: never[] = [];",
         ENV_EXPORT,
         "",
       ].join("\n"),
@@ -2353,6 +2371,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
             hasJobs: true,
             hasJobRuntime: true,
             hasDevtoolsTabs: false,
+            hasMailAttachments: false,
           },
           { name: "invoices", ...base, hasModuleTs: true, hasJobs: true },
         ],
@@ -2386,6 +2405,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         'export const moduleJobs = [{ module: "jobs", value: jobsJobs }, { module: "invoices", value: invoicesJobs }];',
         'export const moduleSchedules = [{ module: "jobs", value: jobsSchedules }, { module: "invoices", value: invoicesSchedules }];',
         JOB_RUNTIMES,
+        "export const moduleMailAttachmentSources: never[] = [];",
         ENV_EXPORT,
         "",
       ].join("\n"),
@@ -2447,6 +2467,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
           hasJobs: true,
           hasJobRuntime: true,
           hasDevtoolsTabs: false,
+          hasMailAttachments: false,
         },
       ],
       BOTH,
@@ -3300,6 +3321,7 @@ describe("renderRegistry: src/devtools.generated.ts", () => {
     name,
     hasModuleTs: true,
     hasDevtoolsTabs: false,
+    hasMailAttachments: false,
   });
 
   it("with no module having devtools.ts it declares an empty list and imports no helper", () => {

@@ -22,6 +22,7 @@ function provider(name: string): ObjectStorage {
       throw new Error(`${name} put`);
     },
     get: async () => null,
+    size: async () => null,
     delete: async () => {},
     list: async () => ({ items: [] }),
     listPrefixes: async () => ({ prefixes: [] }),

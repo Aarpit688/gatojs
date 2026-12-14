@@ -104,6 +104,7 @@ const EMPTY_JOB_LISTS = [
   "export const moduleJobs: never[] = [];",
   "export const moduleSchedules: never[] = [];",
   "export const jobRuntimes: never[] = [];",
+  "export const moduleMailAttachmentSources: never[] = [];",
 ];
 const ENV_EXPORT = "export const env = createEnv(moduleEnvSchemas);";
 const EMPTY_SERVER = [
@@ -375,6 +376,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         'export const moduleJobs = [{ module: "invoices", value: invoicesJobs }];',
         'export const moduleSchedules = [{ module: "invoices", value: invoicesSchedules }];',
         'export const jobRuntimes = enabledEntries([{ module: "jobs", value: jobsJobRuntime }], gatoConfig);',
+        "export const moduleMailAttachmentSources: never[] = [];",
         ENV_EXPORT,
         "",
       ].join("\n"),

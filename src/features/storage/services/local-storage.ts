@@ -177,6 +177,18 @@ export function createLocalStorage(root: string): ObjectStorage {
         throw error;
       }
     },
+    async size(key) {
+      const objectPath = resolveObjectPath(root, key);
+      try {
+        const info = await stat(objectPath);
+        return info.isFile() ? info.size : null;
+      } catch (error) {
+        if (isMissingObjectError(error)) {
+          return null;
+        }
+        throw error;
+      }
+    },
     async delete(key) {
       await rm(resolveObjectPath(root, key), { force: true });
     },
