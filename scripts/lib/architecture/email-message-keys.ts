@@ -39,10 +39,10 @@ function keyChecksOf(source: string): KeyCheck[] {
     if (literal !== undefined) {
       return [exactCheck(literal)];
     }
-    const dynamicStart = (template ?? "").indexOf("${");
+    const dynamicStart = template!.indexOf("${");
     return dynamicStart === -1
-      ? [exactCheck(template ?? "")]
-      : [prefixCheck((template ?? "").slice(0, dynamicStart))];
+      ? [exactCheck(template!)]
+      : [prefixCheck(template!.slice(0, dynamicStart))];
   });
 }
 
