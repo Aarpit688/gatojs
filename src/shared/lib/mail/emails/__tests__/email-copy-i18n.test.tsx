@@ -491,3 +491,72 @@ describe("the translator in templates", () => {
     });
   });
 });
+
+describe("invalid project message overrides", () => {
+  const INVALID_OVERRIDES = { en: { auth: { "sign-in-titel": "x" } } };
+
+  it("a project email with inline messages that never calls t is still sent", async () => {
+    await withOverrides(INVALID_OVERRIDES);
+    const report = mail.defineEmail({
+      id: "reports.weekly",
+      props: z.object({}),
+      messages: { en: { subject: "Report" } },
+      subject: ({ messages }) => messages.subject,
+      render: ({ messages }) => <p>{messages.subject}</p>,
+    });
+    const sent = outbox();
+
+    const result = await mail.sendEmail({
+      template: report,
+      to: "ann@example.com",
+      props: {},
+      locale: "en",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(sent.sent).toHaveLength(1);
+    expect(sent.sent[0]?.subject).toBe("Report");
+  });
+
+  it("an email whose template calls t rejects with MessageOverrideError and sends nothing", async () => {
+    await withOverrides(INVALID_OVERRIDES);
+    outbox();
+
+    const rejection = mail.sendEmail({
+      template: emails.passwordResetEmail,
+      to: "ann@example.com",
+      props: { resetUrl: RESET_URL },
+      locale: "en",
+    });
+
+    await expect(rejection).rejects.toMatchObject({
+      name: "MessageOverrideError",
+      message: expect.stringMatching(
+        /^Invalid message overrides in src\/gato\.messages\.ts/,
+      ),
+    });
+    expect(capture?.sent).toHaveLength(0);
+  });
+
+  it("a project email whose subject calls t rejects with MessageOverrideError, not a missing-key error", async () => {
+    await withOverrides(INVALID_OVERRIDES);
+    const report = mail.defineEmail({
+      id: "reports.weekly",
+      props: z.object({}),
+      messages: { en: { subject: "Report" } },
+      subject: ({ t }) => t("subject"),
+      render: () => <p>body</p>,
+    });
+    outbox();
+
+    await expect(
+      mail.sendEmail({
+        template: report,
+        to: "ann@example.com",
+        props: {},
+        locale: "en",
+      }),
+    ).rejects.toMatchObject({ name: "MessageOverrideError" });
+    expect(capture?.sent).toHaveLength(0);
+  });
+});

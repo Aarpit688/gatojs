@@ -1,6 +1,5 @@
 export interface AuthErrorLike {
   code?: string;
-  message?: string;
 }
 
 export const AUTH_ERROR_MESSAGE_KEYS: Readonly<Record<string, string>> = {

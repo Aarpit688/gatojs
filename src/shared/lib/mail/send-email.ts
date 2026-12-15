@@ -23,7 +23,11 @@ import {
 } from "./attachments";
 import { deliverMessage } from "./deliver";
 import { createEmailTranslator } from "./email-messages";
-import { pickMessages, type EmailDefinition } from "./define-email";
+import {
+  pickMessages,
+  type EmailDefinition,
+  type EmailTranslator,
+} from "./define-email";
 import { MailOptionsError, MailPropsError, type MailErrorCode } from "./errors";
 import { firstLink } from "./first-link";
 import { maskEmail } from "./mask-email";
@@ -143,6 +147,24 @@ async function loadLayoutContext(
   });
 }
 
+async function translatorFor(
+  id: string,
+  locale: Locale,
+  loadMessages: (locale: Locale) => Promise<Record<string, unknown>>,
+): Promise<EmailTranslator> {
+  try {
+    return createEmailTranslator({
+      id,
+      locale,
+      messages: await loadMessages(locale),
+    });
+  } catch (error) {
+    return () => {
+      throw error;
+    };
+  }
+}
+
 async function composeFromTemplate<S extends z.ZodType>(
   original: EmailDefinition<S, unknown>,
   template: EmailDefinition<S, unknown>,
@@ -162,11 +184,7 @@ async function composeFromTemplate<S extends z.ZodType>(
       : await loadOrganizationNameOrNull(organizationId);
   // WHY: the server registry loads subscribers that import this file, so it is read lazily.
   const { loadMessages } = await import("@/i18n/load-messages");
-  const t = createEmailTranslator({
-    id: original.id,
-    locale,
-    messages: await loadMessages(locale),
-  });
+  const t = await translatorFor(original.id, locale, loadMessages);
   const context = {
     locale,
     props: parsed.data as z.output<S>,
