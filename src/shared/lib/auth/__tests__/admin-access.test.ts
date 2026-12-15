@@ -383,9 +383,14 @@ describe("createAdminRoles", () => {
 });
 
 describe("assertAdminActionAllowed: nieznany cel akcji (fail-closed)", () => {
-  const UNKNOWN_TARGET_MESSAGE = "Brak uprawnień do tego konta";
-  const SERVICE_ACCOUNT_MESSAGE =
-    "Konto serwisowe może zmieniać tylko superadmin";
+  const UNKNOWN_TARGET_BODY = {
+    code: "ACCOUNT_FORBIDDEN",
+    message: "You do not have access to this account",
+  };
+  const SERVICE_ACCOUNT_BODY = {
+    code: "SERVICE_ACCOUNT_PROTECTED",
+    message: "Only a superadmin can change a service account",
+  };
 
   const NON_IMPERSONATION_NULL_TARGET = [
     ["/admin/update-user", "admin"],
@@ -408,7 +413,7 @@ describe("assertAdminActionAllowed: nieznany cel akcji (fail-closed)", () => {
       expect(error).toMatchObject({
         status: "FORBIDDEN",
         statusCode: 403,
-        body: { message: UNKNOWN_TARGET_MESSAGE },
+        body: UNKNOWN_TARGET_BODY,
       });
     },
   );
@@ -436,7 +441,7 @@ describe("assertAdminActionAllowed: nieznany cel akcji (fail-closed)", () => {
     });
     expect(error).toMatchObject({
       status: "FORBIDDEN",
-      body: { message: SERVICE_ACCOUNT_MESSAGE },
+      body: SERVICE_ACCOUNT_BODY,
     });
   });
 
@@ -466,7 +471,8 @@ describe("assertAdminActionAllowed: nieznany cel akcji (fail-closed)", () => {
       expect(error).toMatchObject({
         status: "FORBIDDEN",
         body: {
-          message: "Brak uprawnień do podszycia się pod tego użytkownika",
+          code: "IMPERSONATION_FORBIDDEN",
+          message: "You cannot impersonate this user",
         },
       });
     },

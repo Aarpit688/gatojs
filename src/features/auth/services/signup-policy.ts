@@ -10,6 +10,9 @@ export function assertSignupAllowed({
   hasInvitation,
 }: SignupPolicyInput): void {
   if (!publicSignup && !hasInvitation) {
-    throw new APIError("FORBIDDEN", { message: "Rejestracja jest wyłączona" });
+    throw new APIError("FORBIDDEN", {
+      code: "SIGNUP_DISABLED",
+      message: "Sign-up is disabled",
+    });
   }
 }

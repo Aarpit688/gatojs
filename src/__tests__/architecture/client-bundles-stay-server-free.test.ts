@@ -102,10 +102,11 @@ describe("findServerImportsInClient", () => {
     ).toEqual([]);
   });
 
-  it("lists exactly five auth modules that are safe for the client", () => {
+  it("lists exactly six auth modules that are safe for the client", () => {
     expect([...CLIENT_SAFE_AUTH_MODULES].sort()).toEqual([
       "@/shared/lib/auth/account-action-policy",
       "@/shared/lib/auth/client",
+      "@/shared/lib/auth/error-messages",
       "@/shared/lib/auth/permissions",
       "@/shared/lib/auth/roles",
       "@/shared/lib/auth/safe-next-path",
