@@ -10,8 +10,23 @@ export async function register() {
   const { moduleEnvSchemas, logSinks, gatoConfig } =
     await import("@/server-registry.generated");
   verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas);
-  const { installLogging } = await import("@/shared/lib/logging-setup");
+  const { installLogging, LOG_SINK_FLUSH_TIMEOUT_MS } =
+    await import("@/shared/lib/logging-setup");
   installLogging({ sinks: logSinks, config: gatoConfig });
+  const { flushLogSinks } = await import("@gatojs/observability");
+  const { installShutdownFlush, SHUTDOWN_FLUSH_TIMEOUT_MS } =
+    await import("@/shared/lib/shutdown-flush");
+  let flushTelemetry: () => Promise<void> = async () => undefined;
+  installShutdownFlush({
+    steps: [
+      {
+        name: "flushLogSinks",
+        run: () => flushLogSinks(LOG_SINK_FLUSH_TIMEOUT_MS),
+      },
+      { name: "flushTelemetry", run: () => flushTelemetry() },
+    ],
+    timeoutMs: SHUTDOWN_FLUSH_TIMEOUT_MS,
+  });
 
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 
@@ -62,9 +77,16 @@ export async function register() {
     "deployment.environment.name": resolveTargetEnv(process.env),
   });
 
-  logs.setGlobalLoggerProvider(
-    new LoggerProvider({ resource, processors: logProcessors }),
-  );
+  const loggerProvider = new LoggerProvider({
+    resource,
+    processors: logProcessors,
+  });
+  logs.setGlobalLoggerProvider(loggerProvider);
 
-  new NodeTracerProvider({ resource, spanProcessors }).register();
+  const tracerProvider = new NodeTracerProvider({ resource, spanProcessors });
+  tracerProvider.register();
+
+  flushTelemetry = async () => {
+    await Promise.all([loggerProvider.shutdown(), tracerProvider.shutdown()]);
+  };
 }
