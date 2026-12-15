@@ -19,6 +19,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { testId } from "@/test/ids";
 
 let world: {
   alice: { id: string };
@@ -332,7 +333,7 @@ describe("audit-logs rows from core organization events on real better-auth", ()
     await expect(
       auth.api.updateMemberRole({
         headers: world.headersA,
-        body: { memberId: "member-that-does-not-exist", role: "admin" },
+        body: { memberId: testId("member-that-does-not-exist"), role: "admin" },
       }),
     ).rejects.toThrow();
 

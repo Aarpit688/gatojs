@@ -39,6 +39,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { acceptInvitationCommand } from "../commands/accept-invitation-command";
+import { testId } from "@/test/ids";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -144,7 +145,7 @@ describe("acceptInvitationCommand on real better-auth", () => {
     intlState.locale = "pl";
 
     const result = await acceptInvitationCommand({
-      invitationId: "does-not-exist",
+      invitationId: testId("does-not-exist"),
     });
 
     expect(result).toEqual({

@@ -74,6 +74,7 @@ import {
 } from "@/test/integration/database";
 import { startImpersonationCommand } from "../start-impersonation-command";
 import { translationState } from "./users-translations-double";
+import { testId } from "@/test/ids";
 
 type Ids = { id: string };
 
@@ -189,7 +190,10 @@ describe("users.start-impersonation events on the real auth", () => {
       "a target without an organization",
       () => ({ userId: world.orphan.id, reason: "TICKET-1" }),
     ],
-    ["an unknown user", () => ({ userId: "u-nope", reason: "TICKET-1" })],
+    [
+      "an unknown user",
+      () => ({ userId: testId("u-nope"), reason: "TICKET-1" }),
+    ],
   ])("%s emits nothing", async (_label, input) => {
     const { userId, reason } = input();
 

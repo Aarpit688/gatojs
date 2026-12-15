@@ -38,14 +38,15 @@ import {
 } from "@/test/integration/database";
 import { getJobsOverviewQuery } from "../../queries/jobs-overview-query";
 import { devtoolsJobsOverview } from "../devtools-overview";
+import { testId } from "@/test/ids";
 
 const redisUrl = process.env.INTEGRATION_REDIS_URL;
 const PRUNE = "jobs.outbox-prune";
 const PURGE = "jobs.purge-organization";
 
 const ADMIN = {
-  userId: "admin-1",
-  organizationId: "org-1",
+  userId: testId("admin-1"),
+  organizationId: testId("org-1"),
   orgRole: "owner",
   userRole: "admin",
   serviceMode: false,
@@ -199,7 +200,7 @@ describe.skipIf(!redisUrl)(
 
       const result = await devtoolsJobsOverview({
         serviceModeConfirmed: true,
-        organizationId: "org-2",
+        organizationId: testId("org-2"),
       });
 
       expect(result).toMatchObject({
@@ -214,7 +215,7 @@ describe.skipIf(!redisUrl)(
 
       const result = await devtoolsJobsOverview({
         serviceModeConfirmed: true,
-        organizationId: "org-1",
+        organizationId: testId("org-1"),
       });
 
       expect(result).toMatchObject({

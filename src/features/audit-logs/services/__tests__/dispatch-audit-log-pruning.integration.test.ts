@@ -9,11 +9,15 @@ import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { createOrganization, resetDatabase } from "@/test/integration/database";
 import { dispatchAuditLogPruning } from "../jobs/dispatch-audit-log-pruning";
+import { testId } from "@/test/ids";
 
 beforeEach(async () => {
   await resetDatabase();
   enqueueJob.mockReset();
-  enqueueJob.mockResolvedValue({ outboxId: "outbox-1", duplicate: false });
+  enqueueJob.mockResolvedValue({
+    outboxId: testId("outbox-1"),
+    duplicate: false,
+  });
 });
 
 afterAll(async () => {

@@ -52,6 +52,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { testId } from "@/test/ids";
 
 const ORIGIN = "http://localhost:3000";
 const BLOCKED_MESSAGE =
@@ -382,7 +383,7 @@ describe("a blocked path with no session", () => {
       const response = await call("POST", path, null, {
         currentPassword: "old-password-1",
         newPassword: "new-password-1",
-        organizationId: "org-x",
+        organizationId: testId("org-x"),
       });
 
       expect(response.status).toBe(401);

@@ -25,6 +25,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { testId } from "@/test/ids";
 
 const PANEL_ONLY_BODY = {
   code: "ADMIN_PANEL_ONLY",
@@ -431,7 +432,7 @@ describe("impersonateUser with an unknown user inside the scope", () => {
       withImpersonationStart("TICKET-1", () =>
         auth.api.impersonateUser({
           headers: world.superadminHeaders,
-          body: { userId: "no-such-user" },
+          body: { userId: testId("no-such-user") },
         }),
       ),
     );

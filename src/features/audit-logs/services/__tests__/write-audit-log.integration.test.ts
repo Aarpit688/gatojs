@@ -7,6 +7,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { writeAuditLog } from "../write-audit-log";
+import { testId } from "@/test/ids";
 
 let world: {
   alice: { id: string };
@@ -240,7 +241,7 @@ describe("writeAuditLog na prawdziwej bazie", () => {
   it("zapis dla nieistniejącej organizacji rzuca błąd i nic nie zapisuje", async () => {
     await expect(
       writeAuditLog({
-        organizationId: "nie-istnieje",
+        organizationId: testId("nie-istnieje"),
         actorUserId: world.alice.id,
         action: "x.y",
         entityType: "x",

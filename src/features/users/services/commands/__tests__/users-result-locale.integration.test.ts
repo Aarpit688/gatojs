@@ -99,6 +99,7 @@ import {
 import { banUserCommand } from "../ban-user-command";
 import { unbanUserCommand } from "../unban-user-command";
 import { FAILURES, SERVICE_MODE_RESULTS } from "./account-command-fixtures";
+import { testId } from "@/test/ids";
 
 type Ids = { id: string };
 
@@ -276,7 +277,7 @@ const SCENARIOS: Scenario[] = [
     failure: FAILURES.userNotFound,
     run: () =>
       as(world.adminHeaders, () =>
-        banUserCommand({ userId: "no-such-user", reason: "fraud" }),
+        banUserCommand({ userId: testId("no-such-user"), reason: "fraud" }),
       ),
   },
   {

@@ -27,6 +27,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { testId } from "@/test/ids";
 
 const branded = defineEmail({
   id: "test.branded",
@@ -76,7 +77,7 @@ describe("loadOrganizationName on a real database", () => {
   });
 
   it("returns null for an unknown id", async () => {
-    expect(await loadOrganizationName("nope")).toBeNull();
+    expect(await loadOrganizationName(testId("nope"))).toBeNull();
   });
 
   it("is not refused by the tenant guard inside an organization scope", async () => {

@@ -72,6 +72,7 @@ import { banUserCommand } from "../ban-user-command";
 import { unbanUserCommand } from "../unban-user-command";
 import { FAILURES, MESSAGES } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
+import { testId } from "@/test/ids";
 
 type Ids = { id: string };
 
@@ -720,8 +721,10 @@ describe("applyBan and applyUnban predicates on real rows", () => {
   });
 
   it("an unknown user id matches nothing", async () => {
-    expect(await ban("no-such-user")).toBe("lost-write");
-    expect(await applyUnban({ userId: "no-such-user", now: NOW })).toBe(false);
+    expect(await ban(testId("no-such-user"))).toBe("lost-write");
+    expect(await applyUnban({ userId: testId("no-such-user"), now: NOW })).toBe(
+      false,
+    );
   });
 
   it.each(["superadmin", "user,superadmin", "admin,superadmin"])(

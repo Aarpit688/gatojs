@@ -21,6 +21,7 @@ import {
   runOrganizationSetup,
   type ModuleSetupEntry,
 } from "../setup";
+import { testId } from "@/test/ids";
 
 const EARLIER = new Date("2026-03-01T08:00:00.000Z");
 
@@ -287,11 +288,11 @@ describe("missingOrganizationSetups and runMissingOrganizationSetups on two orga
   it("an unknown organization throws OrganizationSetupError", async () => {
     await expect(
       missingOrganizationSetups({
-        organizationId: "org-x",
+        organizationId: testId("org-x"),
         modules: [notesEntry()],
       }),
     ).rejects.toThrow(
-      new OrganizationSetupError("Organization org-x not found"),
+      new OrganizationSetupError(`Organization ${testId("org-x")} not found`),
     );
   });
 });

@@ -20,6 +20,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { createOrganization, resetDatabase } from "@/test/integration/database";
 import { withoutStorageScope } from "@/features/storage/api";
 import { dispatchOrphanCleanup } from "../dispatch-orphan-cleanup";
+import { testId } from "@/test/ids";
 
 const DELETED_ID = "deletedorg00000000000001";
 const settings = {
@@ -48,7 +49,10 @@ async function exists(key: string): Promise<boolean> {
 beforeEach(async () => {
   await resetDatabase();
   enqueueJob.mockReset();
-  enqueueJob.mockResolvedValue({ outboxId: "outbox-1", duplicate: false });
+  enqueueJob.mockResolvedValue({
+    outboxId: testId("outbox-1"),
+    duplicate: false,
+  });
   await rm(storageRoot, { recursive: true, force: true });
   orgA = await createOrganization({
     name: "Org A",

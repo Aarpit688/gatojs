@@ -6,6 +6,7 @@ import type { JobEnvelope } from "@/shared/lib/jobs";
 import { consumerConnection } from "../connection";
 import { purgeOrganizationJobs } from "../purge-organization";
 import { redisClientListFilter } from "@/test/integration/redis-url";
+import { testId } from "@/test/ids";
 
 const redisUrl = process.env.INTEGRATION_REDIS_URL;
 
@@ -91,26 +92,26 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
 
   it("removes the organization's waiting, delayed and prioritized jobs and keeps the other organization's", async () => {
     const alpha = queueIn(ALPHA);
-    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
-    await alpha.add("job", envelope("org-a"), {
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
+    await alpha.add("job", envelope(testId("org-a")), {
       jobId: "a-delayed",
       delay: FAR_FUTURE_MS,
     });
-    await alpha.add("job", envelope("org-a"), {
+    await alpha.add("job", envelope(testId("org-a")), {
       jobId: "a-prioritized",
       priority: 3,
     });
-    await alpha.add("job", envelope("org-b"), { jobId: "b-waiting" });
-    await alpha.add("job", envelope("org-b"), {
+    await alpha.add("job", envelope(testId("org-b")), { jobId: "b-waiting" });
+    await alpha.add("job", envelope(testId("org-b")), {
       jobId: "b-delayed",
       delay: FAR_FUTURE_MS,
     });
-    await alpha.add("job", envelope("org-b"), {
+    await alpha.add("job", envelope(testId("org-b")), {
       jobId: "b-prioritized",
       priority: 3,
     });
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     expect(await stateOf(alpha, "a-waiting")).toBe("missing");
     expect(await stateOf(alpha, "a-delayed")).toBe("missing");
@@ -123,11 +124,11 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
   it("purges every queue under the prefix", async () => {
     const queuesByName = [queueIn(ALPHA), queueIn(BETA), queueIn(GAMMA)];
     for (const queue of queuesByName) {
-      await queue.add("job", envelope("org-a"), { jobId: "a-job" });
-      await queue.add("job", envelope("org-b"), { jobId: "b-job" });
+      await queue.add("job", envelope(testId("org-a")), { jobId: "a-job" });
+      await queue.add("job", envelope(testId("org-b")), { jobId: "b-job" });
     }
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     for (const queue of queuesByName) {
       expect(await stateOf(queue, "a-job")).toBe("missing");
@@ -137,11 +138,11 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
 
   it("leaves the organization's active jobs running", async () => {
     const alpha = queueIn(ALPHA);
-    await alpha.add("job", envelope("org-a"), { jobId: "a-active" });
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-active" });
     const activeId = await activate(alpha);
-    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     expect(activeId).toBe("a-active");
     expect(await stateOf(alpha, "a-active")).toBe("active");
@@ -150,11 +151,11 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
 
   it("leaves another organization's active jobs running", async () => {
     const alpha = queueIn(ALPHA);
-    await alpha.add("job", envelope("org-b"), { jobId: "b-active" });
+    await alpha.add("job", envelope(testId("org-b")), { jobId: "b-active" });
     await activate(alpha);
-    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     expect(await stateOf(alpha, "b-active")).toBe("active");
     expect(await stateOf(alpha, "a-waiting")).toBe("missing");
@@ -163,12 +164,16 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
   it("leaves system jobs, even one whose payload names the removed organization", async () => {
     const alpha = queueIn(ALPHA);
     await alpha.add("job", envelope(null, {}), { jobId: "system-plain" });
-    await alpha.add("job", envelope(null, { removedOrganizationId: "org-a" }), {
-      jobId: "system-purge",
-    });
-    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
+    await alpha.add(
+      "job",
+      envelope(null, { removedOrganizationId: testId("org-a") }),
+      {
+        jobId: "system-purge",
+      },
+    );
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     expect(await stateOf(alpha, "system-plain")).toBe("waiting");
     expect(await stateOf(alpha, "system-purge")).toBe("waiting");
@@ -180,10 +185,10 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
     const extended = queueIn(ALPHA, `${prefix}x`);
     const unrelated = queueIn(ALPHA, `jobs_${randomUUID().slice(0, 8)}_test`);
     for (const queue of [mine, extended, unrelated]) {
-      await queue.add("job", envelope("org-a"), { jobId: "a-waiting" });
+      await queue.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
     }
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     expect(await stateOf(mine, "a-waiting")).toBe("missing");
     expect(await stateOf(extended, "a-waiting")).toBe("waiting");
@@ -194,12 +199,12 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
     const alpha = queueIn(ALPHA);
     const bulk = Array.from({ length: 1200 }, (_unused, index) => ({
       name: "job",
-      data: envelope(index % 2 === 0 ? "org-a" : "org-b"),
+      data: envelope(index % 2 === 0 ? testId("org-a") : testId("org-b")),
       opts: { jobId: `job-${index}` },
     }));
     await alpha.addBulk(bulk);
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     const counts = await alpha.getJobCounts("waiting");
     expect(counts.waiting).toBe(600);
@@ -211,10 +216,10 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
 
   it("keeps non-queue keys under the prefix such as worker heartbeats", async () => {
     const alpha = queueIn(ALPHA);
-    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
     await client.set(`${prefix}:workers:host-1`, "alive");
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     expect(await client.get(`${prefix}:workers:host-1`)).toBe("alive");
     await client.del(`${prefix}:workers:host-1`);
@@ -229,10 +234,10 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
     });
     workers.push(worker);
     const settled = [
-      ["a-completed", "org-a", "complete"],
-      ["a-failed", "org-a", "fail"],
-      ["b-completed", "org-b", "complete"],
-      ["b-failed", "org-b", "fail"],
+      ["a-completed", testId("org-a"), "complete"],
+      ["a-failed", testId("org-a"), "fail"],
+      ["b-completed", testId("org-b"), "complete"],
+      ["b-failed", testId("org-b"), "fail"],
     ] as const;
     for (const [jobId, organizationId, outcome] of settled) {
       await alpha.add("job", envelope(organizationId), { jobId });
@@ -244,13 +249,13 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
         await job?.moveToFailed(new Error("boom"), token, false);
       }
     }
-    await alpha.add("job", envelope("org-a"), { jobId: "a-lost-lock" });
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-lost-lock" });
     const lostToken = "token-lost";
     await worker.getNextJob(lostToken);
     await client.del(`${prefix}:${ALPHA}:a-lost-lock:lock`);
-    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     expect(await stateOf(alpha, "a-completed")).toBe("completed");
     expect(await stateOf(alpha, "a-failed")).toBe("failed");
@@ -262,7 +267,7 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
 
   it("releases the Redis connection it opened once the purge is done", async () => {
     const alpha = queueIn(ALPHA);
-    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
     const connectedClients = async () => {
       const list = (await client.client("LIST")) as string;
       return list
@@ -272,7 +277,7 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
     };
     const before = await connectedClients();
 
-    await purge("org-a");
+    await purge(testId("org-a"));
 
     await vi.waitFor(
       async () => expect(await connectedClients()).toBe(before),
@@ -281,16 +286,16 @@ describe.skipIf(!redisUrl)("purgeOrganizationJobs on real Redis", () => {
   });
 
   it("resolves when the prefix has no queues", async () => {
-    await expect(purge("org-a")).resolves.toBeUndefined();
+    await expect(purge(testId("org-a"))).resolves.toBeUndefined();
   });
 
   it("is safe to run twice", async () => {
     const alpha = queueIn(ALPHA);
-    await alpha.add("job", envelope("org-a"), { jobId: "a-waiting" });
-    await alpha.add("job", envelope("org-b"), { jobId: "b-waiting" });
+    await alpha.add("job", envelope(testId("org-a")), { jobId: "a-waiting" });
+    await alpha.add("job", envelope(testId("org-b")), { jobId: "b-waiting" });
 
-    await purge("org-a");
-    await purge("org-a");
+    await purge(testId("org-a"));
+    await purge(testId("org-a"));
 
     expect(await stateOf(alpha, "a-waiting")).toBe("missing");
     expect(await stateOf(alpha, "b-waiting")).toBe("waiting");
