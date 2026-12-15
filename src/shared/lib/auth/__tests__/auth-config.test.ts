@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BetterAuthOptions } from "better-auth";
 
 const { mockPrisma, mockEnv, mockSendEmail } = vi.hoisted(() => ({
   mockPrisma: {
@@ -1306,5 +1307,21 @@ describe("plugin admin: wywołanie z request bez headers", () => {
 
     expect(error).toMatchObject({ statusCode: 403 });
     expectNoUserWrites();
+  });
+});
+
+describe("database ids: better-auth leaves them to the uuid column default", () => {
+  it('passes advanced.database.generateId "uuid" to betterAuth', () => {
+    const options: BetterAuthOptions = auth.options;
+
+    expect(options.advanced?.database?.generateId).toBe("uuid");
+  });
+
+  it("generates its own non-stored ids, like the synthetic duplicate sign-up user, as UUIDv4", async () => {
+    const context = await auth.$context;
+
+    expect(context.generateId({ model: "user" })).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
   });
 });

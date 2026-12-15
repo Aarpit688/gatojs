@@ -166,6 +166,22 @@ afterAll(async () => {
 });
 
 describe("klucze API na prawdziwej bazie", () => {
+  it("create stores the key under a UUIDv7 id", async () => {
+    await signInAs(world.alice, world.orgA);
+
+    const result = await createApiKeyCommand(VALID_INPUT);
+
+    expect(result.success).toBe(true);
+    expect(result.data?.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    const row = await prisma.apiKey.findUniqueOrThrow({
+      where: { id: result.data?.id ?? "", organizationId: world.orgA.id },
+      select: { id: true },
+    });
+    expect(row.id).toBe(result.data?.id);
+  });
+
   it("create zapisuje hash HMAC-SHA256 z pieprzem, bez plaintextu, w organizacji aktywnej", async () => {
     await signInAs(world.alice, world.orgA);
 
