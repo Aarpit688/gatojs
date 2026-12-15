@@ -152,4 +152,36 @@ describe("createEmailTranslator", () => {
       "Missing email message reports.emails.weekly.subject (en)",
     );
   });
+
+  it("throws MailOptionsError instead of stepping into a string value", () => {
+    const t = createEmailTranslator({
+      id: "auth.password-reset",
+      locale: "en",
+      messages,
+    });
+
+    expect(() => t("subject.0")).toThrow(
+      expect.objectContaining({
+        name: "MailOptionsError",
+        message:
+          "Missing email message auth.emails.password-reset.subject.0 (en)",
+      }),
+    );
+  });
+
+  it("throws MailOptionsError instead of a TypeError for a null node on the path", () => {
+    const t = createEmailTranslator({
+      id: "auth.password-reset",
+      locale: "en",
+      messages: { auth: { emails: null } },
+    });
+
+    expect(() => t("subject")).toThrow(
+      expect.objectContaining({
+        name: "MailOptionsError",
+        message:
+          "Missing email message auth.emails.password-reset.subject (en)",
+      }),
+    );
+  });
 });
