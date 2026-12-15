@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { newId } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { logger } from "@/shared/lib/logger";
@@ -94,7 +94,7 @@ export async function createUpload(
     throw error;
   }
 
-  const id = randomUUID();
+  const id = newId();
   const scope = organizationScope(context);
   const key = storageKey(scope, purpose.key, `${id}.${prepared.extension}`);
   try {
