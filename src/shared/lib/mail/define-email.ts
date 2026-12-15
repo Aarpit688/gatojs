@@ -7,10 +7,16 @@ const EMAIL_ID = /^[a-z0-9-]+\.[a-z0-9-]+$/;
 
 export type EmailMessages<M> = Partial<Record<Locale, M>> & { en: M };
 
+export type EmailTranslator = (
+  key: string,
+  values?: Record<string, string | number>,
+) => string;
+
 export type EmailContext<S extends z.ZodType, M = undefined> = {
   locale: Locale;
   props: z.output<S>;
   messages: M;
+  t: EmailTranslator;
   organizationName: string | null;
 };
 

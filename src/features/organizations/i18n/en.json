@@ -62,5 +62,15 @@
     "timezone-failed": "Could not change the time zone",
     "timezone-denied": "You do not have permission to change the organization settings",
     "timezone-invalid": "Invalid time zone"
+  },
+  "emails": {
+    "invitation": {
+      "subject": "Invitation to {organizationName}",
+      "greeting": "Hi,",
+      "body": "You have been invited to the organization {organizationName}.",
+      "body-with-inviter": "{inviterName} invites you to the organization {organizationName}.",
+      "button": "Accept invitation",
+      "footer": "If you did not expect this message, ignore it."
+    }
   }
 }

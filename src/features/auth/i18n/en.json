@@ -54,5 +54,14 @@
   "error-current-password-required": "Enter your current password",
   "errors": {
     "password-change-failed": "Could not change the password. Check your current password."
+  },
+  "emails": {
+    "password-reset": {
+      "subject": "Reset your password",
+      "intro": "We received a request to reset the password for your account.",
+      "instruction": "Click the button below to set a new password:",
+      "button": "Reset password",
+      "footer": "If you did not ask for a password reset, ignore this message. The link expires in 48 hours."
+    }
   }
 }

@@ -96,5 +96,24 @@
   "impersonate-dialog-title": "Zaloguj jako {name}",
   "impersonate-reason-label": "Powód (np. numer zgłoszenia)",
   "impersonate-submit": "Zaloguj",
-  "blocked-hint": "Niedostępne, gdy działasz jako inny użytkownik"
+  "blocked-hint": "Niedostępne, gdy działasz jako inny użytkownik",
+  "emails": {
+    "welcome": {
+      "subject": "Witamy w {projectName}",
+      "greeting": "Cześć,",
+      "greeting-with-name": "Cześć {name},",
+      "body": "Utworzono dla Ciebie konto w {projectName}. Aby dokończyć zakładanie konta, ustaw swoje hasło:",
+      "button": "Ustaw hasło",
+      "footer": "Jeśli nie spodziewałeś się tej wiadomości, zignoruj ją. Link jest ważny przez 48 godzin."
+    },
+    "impersonation-notice": {
+      "subject-service-team": "Ktoś z zespołu wsparcia otworzył Twoje konto",
+      "subject-administrator": "Administrator Twojej organizacji otworzył Twoje konto",
+      "actor-service-team": "Zespół wsparcia",
+      "actor-administrator": "Administrator Twojej organizacji",
+      "signed-in": "{actor} zalogował się na Twoje konto {startedAt} w organizacji {organization}.",
+      "session-end": "Sesja potrwa najdłużej do {latestEndAt}.",
+      "contact": "Jeśli się tego nie spodziewałeś, skontaktuj się z {contact}."
+    }
+  }
 }
