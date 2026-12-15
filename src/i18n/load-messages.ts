@@ -17,7 +17,9 @@ function projectOverridesLoader(): OverridesLoader | null {
   return serverRegistry.projectMessageOverrides;
 }
 
-let checkedOverrides: Promise<Partial<Record<string, Messages>>> | undefined;
+type CheckedOverrides = Partial<Record<string, Messages>>;
+
+let checkedOverrides: Promise<CheckedOverrides> | undefined;
 
 async function loadBaseMessages(locale: Locale): Promise<Messages> {
   const { coreMessages, moduleMessages } = serverRegistry;
@@ -33,9 +35,7 @@ async function loadBaseMessages(locale: Locale): Promise<Messages> {
   return mergeMessages(core, modules);
 }
 
-async function loadCheckedOverrides(): Promise<
-  Partial<Record<string, Messages>>
-> {
+async function loadCheckedOverrides(): Promise<CheckedOverrides> {
   const loadOverrides = projectOverridesLoader();
   if (loadOverrides === null) {
     return {};
@@ -57,14 +57,31 @@ async function loadCheckedOverrides(): Promise<
       `Invalid message overrides in ${OVERRIDES_FILE}:\n${problems.join("\n")}`,
     );
   }
-  return overrides as Partial<Record<string, Messages>>;
+  return overrides as CheckedOverrides;
+}
+
+function sharedCheckedOverrides(): Promise<CheckedOverrides> {
+  if (checkedOverrides !== undefined) {
+    return checkedOverrides;
+  }
+  // WHY: only the dev server sees edits to src/gato.messages.ts; a built app keeps
+  // the first valid overrides, whatever TARGET_ENV it runs in.
+  const keepForProcess = process.env.NODE_ENV !== "development";
+  const pending = loadCheckedOverrides();
+  checkedOverrides = pending;
+  const forget = () => {
+    if (checkedOverrides === pending) {
+      checkedOverrides = undefined;
+    }
+  };
+  pending.then(keepForProcess ? undefined : forget, forget);
+  return pending;
 }
 
 export async function loadMessages(locale: Locale): Promise<Messages> {
-  checkedOverrides ??= loadCheckedOverrides();
   const [base, overrides] = await Promise.all([
     loadBaseMessages(locale),
-    checkedOverrides,
+    sharedCheckedOverrides(),
   ]);
   return applyMessageOverrides(base, overrides[locale]);
 }

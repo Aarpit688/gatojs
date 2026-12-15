@@ -4,26 +4,34 @@ type MessageElement = ReturnType<IntlMessageFormat["getAst"]>[number];
 
 const LITERAL_TYPE = 0;
 const POUND_TYPE = 7;
+const TAG_TYPE = 8;
 
-function collectArguments(
+type MessagePlaceholders = {
+  arguments: Set<string>;
+  tags: Set<string>;
+};
+
+function collectPlaceholders(
   elements: readonly MessageElement[],
-  names: Set<string>,
+  found: MessagePlaceholders,
 ): void {
   for (const element of elements) {
-    if (
+    if (element.type === TAG_TYPE) {
+      found.tags.add(element.value);
+    } else if (
       element.type !== LITERAL_TYPE &&
       element.type !== POUND_TYPE &&
       "value" in element
     ) {
-      names.add(element.value);
+      found.arguments.add(element.value);
     }
     if ("options" in element) {
       for (const option of Object.values(element.options)) {
-        collectArguments(option.value, names);
+        collectPlaceholders(option.value, found);
       }
     }
     if ("children" in element) {
-      collectArguments(element.children, names);
+      collectPlaceholders(element.children, found);
     }
   }
 }
@@ -39,12 +47,28 @@ function parse(message: string): MessageElement[] | null {
   }
 }
 
-export function messageArguments(message: string): string[] | null {
+function placeholdersOf(message: string): MessagePlaceholders | null {
   const ast = parse(message);
   if (ast === null) {
     return null;
   }
-  const names = new Set<string>();
-  collectArguments(ast, names);
-  return [...names].sort();
+  const found: MessagePlaceholders = { arguments: new Set(), tags: new Set() };
+  collectPlaceholders(ast, found);
+  return found;
+}
+
+export function messageArguments(message: string): string[] | null {
+  const found = placeholdersOf(message);
+  return found === null ? null : [...found.arguments].sort();
+}
+
+export function messagePlaceholders(message: string): string[] | null {
+  const found = placeholdersOf(message);
+  if (found === null) {
+    return null;
+  }
+  return [
+    ...[...found.arguments].sort().map((name) => `{${name}}`),
+    ...[...found.tags].sort().map((name) => `<${name}>`),
+  ];
 }

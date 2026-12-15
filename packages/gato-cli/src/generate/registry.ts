@@ -191,28 +191,48 @@ export function renderMessagesType(
   features: RegistryModule[],
   locales: readonly string[],
 ): string {
-  const locale = locales[0];
-  const withMessages = features.filter((m) => m.locales.includes(locale));
-  const typeName = (m: RegistryModule) => identifier(m.name, "");
+  const suffix = (locale: string) =>
+    `${locale.charAt(0).toUpperCase()}${locale.slice(1)}`;
   const property = (m: RegistryModule) =>
     isIdentifier(m.name) ? m.name : `"${m.name}"`;
+  const perLocale = locales.map((locale) => ({
+    locale,
+    core: `core${suffix(locale)}`,
+    features: features
+      .filter((m) => m.locales.includes(locale))
+      .map((m) => ({
+        module: m,
+        typeName: identifier(m.name, suffix(locale)),
+      })),
+  }));
+  const localeType = ({
+    locale,
+    core,
+    features: withMessages,
+  }: (typeof perLocale)[number]) =>
+    withMessages.length === 0
+      ? [`  ${locale}: typeof ${core};`]
+      : [
+          `  ${locale}: typeof ${core} & {`,
+          ...withMessages.map(
+            ({ module, typeName }) =>
+              `    ${property(module)}: typeof ${typeName};`,
+          ),
+          "  };",
+        ];
   return [
     generatedHeader(),
-    `import type core from "@/app/messages/${locale}.json";`,
-    ...withMessages.map(
-      (m) =>
-        `import type ${typeName(m)} from "@/features/${m.name}/i18n/${locale}.json";`,
-    ),
+    ...perLocale.flatMap(({ locale, core, features: withMessages }) => [
+      `import type ${core} from "@/app/messages/${locale}.json";`,
+      ...withMessages.map(
+        ({ module, typeName }) =>
+          `import type ${typeName} from "@/features/${module.name}/i18n/${locale}.json";`,
+      ),
+    ]),
     "",
-    ...(withMessages.length === 0
-      ? ["export type GatoMessages = typeof core;"]
-      : [
-          "export type GatoMessages = typeof core & {",
-          ...withMessages.map(
-            (m) => `  ${property(m)}: typeof ${typeName(m)};`,
-          ),
-          "};",
-        ]),
+    "export type GatoMessages = {",
+    ...perLocale.flatMap(localeType),
+    "};",
     "",
   ].join("\n");
 }

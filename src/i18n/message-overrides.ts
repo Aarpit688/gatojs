@@ -1,14 +1,14 @@
 import type { Locale } from "./config";
-import { messageArguments } from "./message-format";
+import { messagePlaceholders } from "./message-format";
 import type { GatoMessages } from "./messages.generated";
 
 export type MessageOverridesFor<T> = {
   [K in keyof T]?: T[K] extends string ? string : MessageOverridesFor<T[K]>;
 };
 
-export type MessageOverrides = Partial<
-  Record<Locale, MessageOverridesFor<GatoMessages>>
->;
+export type MessageOverrides = {
+  [L in Locale]?: MessageOverridesFor<GatoMessages[L]>;
+};
 
 export class MessageOverrideError extends Error {
   name = "MessageOverrideError";
@@ -30,10 +30,8 @@ function sortedKeys(value: Messages): string[] {
   return Object.keys(value).sort();
 }
 
-function placeholders(names: readonly string[]): string {
-  return names.length === 0
-    ? "none"
-    : names.map((name) => `{${name}}`).join(", ");
+function placeholderList(tokens: readonly string[]): string {
+  return tokens.length === 0 ? "none" : tokens.join(", ");
 }
 
 function messageProblems(
@@ -44,16 +42,16 @@ function messageProblems(
   if (typeof override !== "string") {
     return [`${path}: must be a string`];
   }
-  const used = messageArguments(override);
+  const used = messagePlaceholders(override);
   if (used === null) {
     return [`${path}: not a valid ICU message`];
   }
-  const allowed = messageArguments(original) ?? [];
+  const allowed = messagePlaceholders(original) ?? [];
   return used
-    .filter((name) => !allowed.includes(name))
+    .filter((token) => !allowed.includes(token))
     .map(
-      (name) =>
-        `${path}: unknown placeholder {${name}}; allowed: ${placeholders(allowed)}`,
+      (token) =>
+        `${path}: unknown placeholder ${token}; allowed: ${placeholderList(allowed)}`,
     );
 }
 
