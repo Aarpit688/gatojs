@@ -43,9 +43,6 @@ export const ONE_TIME_ID_KEY_NAMES = ["invitationid", "invitationids"] as const;
 
 function endsWithIdWord(key: string): boolean {
   const words = key.split(KEY_WORD_BOUNDARY);
-  if (words.length < 2) {
-    return false;
-  }
   const last = words[words.length - 1].toLowerCase();
   return last === "id" || last === "ids";
 }
