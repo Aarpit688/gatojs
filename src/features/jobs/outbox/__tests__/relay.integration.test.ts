@@ -14,6 +14,7 @@ import {
   type QueueAddOptions,
   type QueueAdder,
 } from "../relay";
+import { testId } from "@/test/ids";
 
 const RENDER = "jobs-test.render";
 const MAIL = "jobs-test.mail";
@@ -78,7 +79,7 @@ function storedEnvelope(
   return {
     v: 1,
     organizationId,
-    actorUserId: "user-1",
+    actorUserId: testId("user-1"),
     serviceMode: false,
     cause: null,
     trace,
@@ -91,7 +92,7 @@ function addedEnvelope(organizationId: string, n: number): JobEnvelope {
   return {
     v: 1,
     organizationId,
-    actorUserId: "user-1",
+    actorUserId: testId("user-1"),
     serviceMode: false,
     cause: null,
     trace: null,

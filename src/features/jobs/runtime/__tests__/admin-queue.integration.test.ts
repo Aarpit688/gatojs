@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { JobEnvelope } from "@/shared/lib/jobs";
 import { consumerConnection } from "../connection";
 import { listFailedJobs, queueCounts, retryFailedJob } from "../admin-queue";
+import { testId } from "@/test/ids";
 
 const redisUrl = process.env.INTEGRATION_REDIS_URL;
 
@@ -122,7 +123,7 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
         alpha,
         workerFor(alpha),
         "f-1",
-        envelope("org-a", { failedReportedAt: FAILED_AT }),
+        envelope(testId("org-a"), { failedReportedAt: FAILED_AT }),
       );
       expect(await stateOf(alpha, "f-1")).toBe("failed");
 
@@ -138,13 +139,13 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
         alpha,
         workerFor(alpha),
         "f-1",
-        envelope("org-a", { failedReportedAt: FAILED_AT }),
+        envelope(testId("org-a"), { failedReportedAt: FAILED_AT }),
       );
       expect((await envelopeOf(alpha, "f-1")).failedReportedAt).toBe(FAILED_AT);
 
       await retryFailedJob(options(), ALPHA, "f-1");
 
-      expect(await envelopeOf(alpha, "f-1")).toEqual(envelope("org-a"));
+      expect(await envelopeOf(alpha, "f-1")).toEqual(envelope(testId("org-a")));
     });
 
     it("refuses a completed job as not-failed and leaves it completed", async () => {
@@ -153,7 +154,7 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
         alpha,
         workerFor(alpha),
         "c-1",
-        envelope("org-a", { failedReportedAt: FAILED_AT }),
+        envelope(testId("org-a"), { failedReportedAt: FAILED_AT }),
       );
 
       const result = await retryFailedJob(options(), ALPHA, "c-1");
@@ -165,7 +166,7 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
 
     it("refuses a waiting job as not-failed", async () => {
       const alpha = queueIn(ALPHA);
-      await alpha.add("job", envelope("org-a"), { jobId: "w-1" });
+      await alpha.add("job", envelope(testId("org-a")), { jobId: "w-1" });
 
       const result = await retryFailedJob(options(), ALPHA, "w-1");
 
@@ -194,8 +195,18 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
     it("retries only the named job's queue when two queues share a job id", async () => {
       const alpha = queueIn(ALPHA);
       const beta = queueIn(BETA);
-      await addAndFail(alpha, workerFor(alpha), "same-id", envelope("org-a"));
-      await addAndFail(beta, workerFor(beta), "same-id", envelope("org-b"));
+      await addAndFail(
+        alpha,
+        workerFor(alpha),
+        "same-id",
+        envelope(testId("org-a")),
+      );
+      await addAndFail(
+        beta,
+        workerFor(beta),
+        "same-id",
+        envelope(testId("org-b")),
+      );
 
       const result = await retryFailedJob(options(), BETA, "same-id");
 
@@ -218,7 +229,7 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
           even ? alpha : beta,
           even ? alphaWorker : betaWorker,
           id,
-          envelope("org-a", { payload: { token: "secret" } }),
+          envelope(testId("org-a"), { payload: { token: "secret" } }),
           `failed-${id}`,
         );
         await new Promise((resolve) => setTimeout(resolve, 3));
@@ -242,7 +253,7 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
         job: BETA,
         jobId: "j-59",
         failedReason: "failed-j-59",
-        organizationId: "org-a",
+        organizationId: testId("org-a"),
         attemptsMade: 1,
       });
       expect(records[1]?.job).toBe(ALPHA);
@@ -281,7 +292,12 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
 
     it("gives finishedOn as an epoch millisecond number", async () => {
       const alpha = queueIn(ALPHA);
-      await addAndFail(alpha, workerFor(alpha), "f-1", envelope("org-a"));
+      await addAndFail(
+        alpha,
+        workerFor(alpha),
+        "f-1",
+        envelope(testId("org-a")),
+      );
 
       const [record] = await listFailedJobs(options(), [ALPHA], 10);
 
@@ -307,8 +323,8 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
     it("does not list waiting or completed jobs", async () => {
       const alpha = queueIn(ALPHA);
       const worker = workerFor(alpha);
-      await addAndComplete(alpha, worker, "c-1", envelope("org-a"));
-      await alpha.add("job", envelope("org-a"), { jobId: "w-1" });
+      await addAndComplete(alpha, worker, "c-1", envelope(testId("org-a")));
+      await alpha.add("job", envelope(testId("org-a")), { jobId: "w-1" });
 
       expect(await listFailedJobs(options(), [ALPHA], 50)).toEqual([]);
     });
@@ -317,9 +333,14 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
   describe("queueCounts", () => {
     it("counts waiting and failed jobs of one name and zeroes a name with no content", async () => {
       const alpha = queueIn(ALPHA);
-      await addAndFail(alpha, workerFor(alpha), "f-1", envelope("org-a"));
-      await alpha.add("job", envelope("org-a"), { jobId: "w-1" });
-      await alpha.add("job", envelope("org-a"), { jobId: "w-2" });
+      await addAndFail(
+        alpha,
+        workerFor(alpha),
+        "f-1",
+        envelope(testId("org-a")),
+      );
+      await alpha.add("job", envelope(testId("org-a")), { jobId: "w-1" });
+      await alpha.add("job", envelope(testId("org-a")), { jobId: "w-2" });
 
       const counts = await queueCounts(options(), [ALPHA, BETA]);
 
@@ -332,16 +353,16 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
     it("maps active, delayed and completed counts to their own fields", async () => {
       const gamma = queueIn(GAMMA);
       const worker = workerFor(gamma);
-      await addAndComplete(gamma, worker, "c-1", envelope("org-a"));
-      await addAndComplete(gamma, worker, "c-2", envelope("org-a"));
-      await addAndComplete(gamma, worker, "c-3", envelope("org-a"));
-      await gamma.add("job", envelope("org-a"), { jobId: "a-1" });
+      await addAndComplete(gamma, worker, "c-1", envelope(testId("org-a")));
+      await addAndComplete(gamma, worker, "c-2", envelope(testId("org-a")));
+      await addAndComplete(gamma, worker, "c-3", envelope(testId("org-a")));
+      await gamma.add("job", envelope(testId("org-a")), { jobId: "a-1" });
       await worker.getNextJob(`token-${randomUUID()}`);
-      await gamma.add("job", envelope("org-a"), {
+      await gamma.add("job", envelope(testId("org-a")), {
         jobId: "d-1",
         delay: FAR_FUTURE_MS,
       });
-      await gamma.add("job", envelope("org-a"), {
+      await gamma.add("job", envelope(testId("org-a")), {
         jobId: "d-2",
         delay: FAR_FUTURE_MS,
       });
@@ -355,7 +376,7 @@ describe.skipIf(!redisUrl)("admin queue seam on real Redis", () => {
 
     it("ignores queues under another prefix", async () => {
       const alpha = queueIn(ALPHA);
-      await alpha.add("job", envelope("org-a"), { jobId: "w-1" });
+      await alpha.add("job", envelope(testId("org-a")), { jobId: "w-1" });
 
       const counts = await queueCounts(
         { ...options(), prefix: `${prefix}_other` },

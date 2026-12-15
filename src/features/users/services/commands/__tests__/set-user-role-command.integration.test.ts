@@ -61,6 +61,7 @@ import { banUserCommand } from "../ban-user-command";
 import { setUserRoleCommand } from "../set-user-role-command";
 import { FAILURES } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
+import { testId } from "@/test/ids";
 
 type Ids = { id: string };
 
@@ -581,7 +582,11 @@ describe("users.set-role: negative cases on real Postgres", () => {
   });
 
   it("an unknown user id is reported as not found", async () => {
-    const result = await setRole(world.adminHeaders, "ghost-id", "admin");
+    const result = await setRole(
+      world.adminHeaders,
+      testId("ghost-id"),
+      "admin",
+    );
 
     expect(result).toEqual(FAILURES.userNotFound.pl);
   });

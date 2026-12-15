@@ -71,6 +71,7 @@ import { revokeUserSessionsCommand } from "../revoke-user-sessions-command";
 import { sendPasswordResetCommand } from "../send-password-reset-command";
 import { FAILURES, SERVICE_MODE_RESULT } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
+import { testId } from "@/test/ids";
 
 type Ids = { id: string };
 
@@ -307,7 +308,7 @@ describe("users.revoke-sessions on real Postgres", () => {
 
   it("an unknown user id is not found and nothing is emitted", async () => {
     const result = await as(world.adminHeaders, () =>
-      revokeUserSessionsCommand({ userId: "ghost" }),
+      revokeUserSessionsCommand({ userId: testId("ghost") }),
     );
 
     expect(result).toEqual(FAILURES.userNotFound.pl);

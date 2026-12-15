@@ -19,6 +19,7 @@ import {
   readActiveOrganizationId,
   resetDatabase,
 } from "@/test/integration/database";
+import { testId } from "@/test/ids";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -228,7 +229,7 @@ describe("accepting an invitation on real better-auth", () => {
     await expect(
       auth.api.acceptInvitation({
         headers: world.inviteeHeaders,
-        body: { invitationId: "does-not-exist" },
+        body: { invitationId: testId("does-not-exist") },
       }),
     ).rejects.toThrow();
 
