@@ -61,19 +61,19 @@ import { JobFailure } from "@/shared/lib/jobs";
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { dispatchOrphanCleanup } from "../dispatch-orphan-cleanup";
 
-const ALIVE = "aliveorg000000000000001";
-const ALIVE_TWO = "aliveorg000000000000002";
-const GONE = "goneorg0000000000000001";
-const GONE_TWO = "goneorg0000000000000002";
-const GONE_THREE = "goneorg0000000000000003";
-const LONG_ENOUGH_20 = "aaaaaaaaaaaaaaaaaaaa";
-const TOO_SHORT_19 = "aaaaaaaaaaaaaaaaaaa";
-const LONG_ENOUGH_32 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-const TOO_LONG_33 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-const UPPER_CASE = "ABCDEFGHIJKLMNOPQRSTUVWXY";
-const VALID_THEN_JUNK = "cccccccccccccccccccc-tail";
-const JUNK_THEN_VALID = "_cccccccccccccccccccc";
-const WITH_HYPHENS = "goneorg-0000000000000001";
+const ALIVE = "01a27925-0900-7000-8000-00000000a001";
+const ALIVE_TWO = "01a27925-0900-7000-8000-00000000a002";
+const GONE = "01a27925-0900-7000-8000-00000000d001";
+const GONE_TWO = "01a27925-0900-7000-8000-00000000d002";
+const GONE_THREE = "01a27925-0900-7000-8000-00000000d003";
+const LOWER_CASE_V7 = "01a27925-0900-7000-8000-000000000000";
+const UPPER_CASE_V7 = "01A27925-0900-7000-8000-000000000001";
+const CUID = "clx0d9k2b0000abcd12345678";
+const TEST_ID_V8 = "87590a0b-b019-8fe3-a98a-a0a463001a0d";
+const UUID_V4 = "3f1c2b4a-9d8e-4c7b-a6f5-0e1d2c3b4a59";
+const UUID_THEN_JUNK = "01a27925-0900-7000-8000-000000000000-tail";
+const JUNK_THEN_UUID = "_01a27925-0900-7000-8000-000000000000";
+const UUID_WITHOUT_HYPHENS = "01a2792509007000800000000000d001";
 const OLD = new Date("2026-01-01T00:00:00.000Z");
 
 const settings = {
@@ -186,13 +186,13 @@ describe("dispatchOrphanCleanup purge of deleted organizations", () => {
     seedObject(GONE);
     seedObject(GONE, "sub/b.txt");
     seedObject("not-an-id");
-    seedObject(UPPER_CASE);
+    seedObject(UPPER_CASE_V7);
 
     await dispatch();
 
     expect(fake.keys()).toEqual([
-      `orgs/${UPPER_CASE}/a.txt`,
-      `orgs/${ALIVE}/a.txt`,
+      "orgs/01A27925-0900-7000-8000-000000000001/a.txt",
+      "orgs/01a27925-0900-7000-8000-00000000a001/a.txt",
       "orgs/not-an-id/a.txt",
     ]);
   });
@@ -210,36 +210,64 @@ describe("dispatchOrphanCleanup purge of deleted organizations", () => {
     expect(fake.keys()).toEqual([]);
   });
 
-  it("considers ids of 20 and 32 characters and ignores 19 and 33", async () => {
+  it("treats only lower-case UUID prefixes as organization ids", async () => {
     addOrganization(ALIVE);
-    seedObject(TOO_SHORT_19);
-    seedObject(LONG_ENOUGH_20);
-    seedObject(LONG_ENOUGH_32);
-    seedObject(TOO_LONG_33);
+    seedObject(LOWER_CASE_V7);
+    seedObject(CUID);
+    seedObject("not-an-id");
+    seedObject(UPPER_CASE_V7);
 
     await dispatch();
 
     expect(fake.keys()).toEqual([
-      `orgs/${TOO_SHORT_19}/a.txt`,
-      `orgs/${TOO_LONG_33}/a.txt`,
+      "orgs/01A27925-0900-7000-8000-000000000001/a.txt",
+      "orgs/clx0d9k2b0000abcd12345678/a.txt",
+      "orgs/not-an-id/a.txt",
+    ]);
+    expect(fake.deletedKeys).toEqual([
+      "orgs/01a27925-0900-7000-8000-000000000000/a.txt",
     ]);
   });
 
-  it("ignores ids with characters outside lowercase letters and digits", async () => {
+  it("counts exactly one organization id from the mixed listing against the limit", async () => {
     addOrganization(ALIVE);
-    seedObject(VALID_THEN_JUNK);
-    seedObject(JUNK_THEN_VALID);
-    seedObject(WITH_HYPHENS);
-    seedObject(UPPER_CASE);
+    seedObject(LOWER_CASE_V7);
+    seedObject(CUID);
+    seedObject("not-an-id");
+    seedObject(UPPER_CASE_V7);
+
+    await dispatch({ maxOrganizationsPerRun: 1 });
+
+    expect(fake.deletedKeys).toEqual([
+      "orgs/01a27925-0900-7000-8000-000000000000/a.txt",
+    ]);
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("purges prefixes of any UUID version, including test ids and v4", async () => {
+    addOrganization(ALIVE);
+    seedObject(TEST_ID_V8);
+    seedObject(UUID_V4);
+
+    await dispatch();
+
+    expect(fake.keys()).toEqual([]);
+  });
+
+  it("ignores prefixes that only contain a UUID or drop its hyphens", async () => {
+    addOrganization(ALIVE);
+    seedObject(UUID_THEN_JUNK);
+    seedObject(JUNK_THEN_UUID);
+    seedObject(UUID_WITHOUT_HYPHENS);
 
     await dispatch();
 
     expect(fake.keys()).toEqual([
-      `orgs/${UPPER_CASE}/a.txt`,
-      `orgs/${JUNK_THEN_VALID}/a.txt`,
-      `orgs/${VALID_THEN_JUNK}/a.txt`,
-      `orgs/${WITH_HYPHENS}/a.txt`,
+      "orgs/01a27925-0900-7000-8000-000000000000-tail/a.txt",
+      "orgs/01a2792509007000800000000000d001/a.txt",
+      "orgs/_01a27925-0900-7000-8000-000000000000/a.txt",
     ]);
+    expect(fake.deletedKeys).toEqual([]);
   });
 
   it("leaves the objects of a deleted organization when purging is disabled but still enqueues jobs", async () => {
@@ -377,12 +405,14 @@ describe("dispatchOrphanCleanup circuit breaker", () => {
     addOrganization(ALIVE);
     seedObject(GONE);
     seedObject("not-an-id");
-    seedObject(UPPER_CASE);
+    seedObject(UPPER_CASE_V7);
+    seedObject(CUID);
 
     await dispatch({ maxOrganizationsPerRun: 1 });
 
     expect(fake.keys()).toEqual([
-      `orgs/${UPPER_CASE}/a.txt`,
+      "orgs/01A27925-0900-7000-8000-000000000001/a.txt",
+      "orgs/clx0d9k2b0000abcd12345678/a.txt",
       "orgs/not-an-id/a.txt",
     ]);
   });

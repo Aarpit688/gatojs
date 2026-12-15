@@ -22,7 +22,10 @@ import { withoutStorageScope } from "@/features/storage/api";
 import { dispatchOrphanCleanup } from "../dispatch-orphan-cleanup";
 import { testId } from "@/test/ids";
 
-const DELETED_ID = "deletedorg00000000000001";
+const DELETED_ID = testId("deleted-organization-1");
+const DELETED_ID_TWO = testId("deleted-organization-2");
+const DELETED_ID_THREE = testId("deleted-organization-3");
+const CUID = "clx0d9k2b0000abcd12345678";
 const settings = {
   graceHours: 48,
   maxObjectsPerRun: 500,
@@ -143,9 +146,9 @@ describe("dispatchOrphanCleanup with Postgres and local storage", () => {
   });
 
   it("deletes nothing and fails without retry when deleted prefixes exceed the limit", async () => {
-    await put("orgs/deletedorg00000000000001/a.txt");
-    await put("orgs/deletedorg00000000000002/a.txt");
-    await put("orgs/deletedorg00000000000003/a.txt");
+    await put(`orgs/${DELETED_ID}/a.txt`);
+    await put(`orgs/${DELETED_ID_TWO}/a.txt`);
+    await put(`orgs/${DELETED_ID_THREE}/a.txt`);
 
     await expect(
       dispatchOrphanCleanup(
@@ -154,7 +157,27 @@ describe("dispatchOrphanCleanup with Postgres and local storage", () => {
       ),
     ).rejects.toMatchObject({ name: "JobFailure", retryable: false });
 
-    expect(await exists("orgs/deletedorg00000000000001/a.txt")).toBe(true);
-    expect(await exists("orgs/deletedorg00000000000003/a.txt")).toBe(true);
+    expect(await exists(`orgs/${DELETED_ID}/a.txt`)).toBe(true);
+    expect(await exists(`orgs/${DELETED_ID_THREE}/a.txt`)).toBe(true);
+  });
+
+  it("deletes the editor image of a deleted organization and keeps non-id prefixes without a database error", async () => {
+    await put(`orgs/${DELETED_ID}/editor-image/a.jpg`);
+    await put("orgs/not-an-id/editor-image/a.jpg");
+    await put(`orgs/${CUID}/editor-image/a.jpg`);
+    await put("orgs/01A27925-0900-7000-8000-000000000001/editor-image/a.jpg");
+
+    await expect(
+      dispatchOrphanCleanup(settings, createTestJobContext()),
+    ).resolves.toBeUndefined();
+
+    expect(await exists(`orgs/${DELETED_ID}/editor-image/a.jpg`)).toBe(false);
+    expect(await exists("orgs/not-an-id/editor-image/a.jpg")).toBe(true);
+    expect(await exists(`orgs/${CUID}/editor-image/a.jpg`)).toBe(true);
+    expect(
+      await exists(
+        "orgs/01A27925-0900-7000-8000-000000000001/editor-image/a.jpg",
+      ),
+    ).toBe(true);
   });
 });
