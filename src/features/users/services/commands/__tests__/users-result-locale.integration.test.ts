@@ -9,10 +9,11 @@ const { headerStore, requestState } = vi.hoisted(() => ({
   requestState: { path: "/users", rejectTranslations: false },
 }));
 
-vi.mock("@/server-registry.generated", async () => {
+vi.mock("@/server-registry.generated", async (importOriginal) => {
   const { AsyncLocalStorage } = await import("node:async_hooks");
   headerStore.current = new AsyncLocalStorage<Headers>();
   return {
+    ...(await importOriginal<typeof import("@/server-registry.generated")>()),
     gatoConfig: {},
     env: (await import("@gatojs/env")).createEnv([]),
     authPlugins: [],

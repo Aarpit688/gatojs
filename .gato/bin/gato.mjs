@@ -21205,6 +21205,10 @@ var SLOTS_MODULE = "@/shared/lib/modules/slots";
 var COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 var COMMANDS_MODULE = "@/shared/lib/commands/define-command";
 var DATA_MODULES_IMPORT = 'import { modules } from "@/modules.data.generated";';
+var LOCALE_TYPE_IMPORT = 'import type { Locale } from "@/i18n/config";';
+var MESSAGE_LOADER_TYPE = "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };";
+var PROJECT_MESSAGES_LOADER = 'export const projectMessageOverrides = () => import("@/gato.messages");';
+var NO_PROJECT_MESSAGES = "export const projectMessageOverrides = null;";
 function entry(module, value) {
   return `{ module: "${module.name}", value: ${value} }`;
 }
@@ -21250,6 +21254,77 @@ function usedHelpers(uses) {
   ];
   return order.filter((helper) => uses[helper]);
 }
+function hasConfiguredLocale(module, locales) {
+  return module.locales.some((locale) => locales.includes(locale));
+}
+function isIdentifier(name) {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
+}
+function messageBlock(modules, locales, hasGatoMessages) {
+  const withMessages = modules.filter((m) => hasConfiguredLocale(m, locales));
+  return [
+    MESSAGE_LOADER_TYPE,
+    "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {",
+    ...locales.map(
+      (locale) => `  ${locale}: () => import("@/app/messages/${locale}.json").then((m) => m.default),`
+    ),
+    "};",
+    "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
+    ...locales.flatMap((locale) => {
+      const loaders = modules.filter((m) => m.locales.includes(locale)).map(
+        (m) => entry(
+          m,
+          `{ key: "${m.name}", load: () => import("@/features/${m.name}/i18n/${locale}.json").then((m) => m.default) }`
+        )
+      );
+      return loaders.length === 0 ? [`  ${locale}: [],`] : [
+        `  ${locale}: enabledEntries<MessageLoader>([`,
+        ...loaders.map((l) => `    ${l},`),
+        "  ], gatoConfig),"
+      ];
+    }),
+    "};",
+    `export const messageNamespaces = ${array2(withMessages.map((m) => `"${m.name}"`))} as const;`,
+    hasGatoMessages ? PROJECT_MESSAGES_LOADER : NO_PROJECT_MESSAGES
+  ];
+}
+function renderMessagesType(features, locales) {
+  const suffix = (locale) => `${locale.charAt(0).toUpperCase()}${locale.slice(1)}`;
+  const property = (m) => isIdentifier(m.name) ? m.name : `"${m.name}"`;
+  const perLocale = locales.map((locale) => ({
+    locale,
+    core: `core${suffix(locale)}`,
+    features: features.filter((m) => m.locales.includes(locale)).map((m) => ({
+      module: m,
+      typeName: identifier(m.name, suffix(locale))
+    }))
+  }));
+  const localeType = ({
+    locale,
+    core,
+    features: withMessages
+  }) => withMessages.length === 0 ? [`  ${locale}: typeof ${core};`] : [
+    `  ${locale}: typeof ${core} & {`,
+    ...withMessages.map(
+      ({ module, typeName }) => `    ${property(module)}: typeof ${typeName};`
+    ),
+    "  };"
+  ];
+  return [
+    generatedHeader(),
+    ...perLocale.flatMap(({ locale, core, features: withMessages }) => [
+      `import type ${core} from "@/app/messages/${locale}.json";`,
+      ...withMessages.map(
+        ({ module, typeName }) => `import type ${typeName} from "@/features/${module.name}/i18n/${locale}.json";`
+      )
+    ]),
+    "",
+    "export type GatoMessages = {",
+    ...perLocale.flatMap(localeType),
+    "};",
+    ""
+  ].join("\n");
+}
 function renderLocales(locales) {
   return `${generatedHeader()}
 export const locales = ${array2(locales.map((l) => `"${l}"`))} as const;
@@ -21277,15 +21352,9 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   const moduleImports = withModule.map(
     (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
   );
-  const loadersByLocale = locales.map((locale) => ({
-    locale,
-    loaders: modules.filter((m) => m.locales.includes(locale)).map(
-      (m) => entry(
-        m,
-        `{ key: "${m.name}", load: () => import("@/features/${m.name}/i18n/${locale}.json").then((m) => m.default) }`
-      )
-    )
-  }));
+  const hasMessageLoaders = modules.some(
+    (m) => hasConfiguredLocale(m, locales)
+  );
   const dataImports = configImports(
     options,
     usedHelpers({
@@ -21311,7 +21380,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     options,
     usedHelpers({
       applyGatoConfig: false,
-      enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0,
+      enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
       enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0,
       gatoBrandingOf: false
     })
@@ -21319,6 +21388,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
   const serverRegistry = [
     header,
     serverRegistryImports.config,
+    LOCALE_TYPE_IMPORT,
     'import { createEnv } from "@gatojs/env";',
     ...serverRegistryImports.helpers,
     `import { commandHookRegistry } from "${COMMANDS_MODULE}";`,
@@ -21404,41 +21474,20 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
         (m) => entry(m, identifier(m.name, "MailAttachmentSources"))
       )
     ),
+    ...messageBlock(modules, locales, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas);",
     ""
   ].join("\n");
-  const serverImports = configImports(
-    options,
-    usedHelpers({
-      applyGatoConfig: false,
-      enabledEntries: loadersByLocale.some(({ loaders }) => loaders.length > 0),
-      enabledModuleEntries: false,
-      gatoBrandingOf: false
-    })
-  );
+  const serverImports = configImports(options, []);
   const server = [
     header,
     serverImports.config,
-    'import type { Locale } from "@/i18n/config";',
-    ...serverImports.helpers,
     `import { slotRegistry } from "${SLOTS_MODULE}";`,
     ...withSlots.map(slotsImport),
     ...withClientSlots.map(clientSlotsImport),
     "",
     'export * from "@/server-registry.generated";',
     `export const moduleSlots = slotRegistry({ slots: ${namespaceEntries(withSlots, "Slots")}, clientSlots: ${namespaceEntries(withClientSlots, "ClientSlots")} }, gatoConfig);`,
-    "",
-    "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
-    "",
-    "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
-    ...loadersByLocale.flatMap(
-      ({ locale, loaders }) => loaders.length === 0 ? [`  ${locale}: [],`] : [
-        `  ${locale}: enabledEntries<MessageLoader>([`,
-        ...loaders.map((l) => `    ${l},`),
-        "  ], gatoConfig),"
-      ]
-    ),
-    "};",
     ""
   ].join("\n");
   const clientImports = configImports(
@@ -21831,8 +21880,10 @@ var CLIENT_REGISTRY = "src/modules.client.generated.ts";
 var PACKAGE_JSON = "package.json";
 var DEVTOOLS_FILE = "src/devtools.generated.ts";
 var LOCALES_FILE = "src/i18n/locales.generated.ts";
+var MESSAGES_TYPE_FILE = "src/i18n/messages.generated.ts";
 var GATO_CONFIG_FILE = "src/gato.config.ts";
 var GATO_COMPONENTS_FILE = "src/gato.components.ts";
+var GATO_MESSAGES_FILE = "src/gato.messages.ts";
 var GENERATED_FILES = [
   DATA_REGISTRY,
   SERVER_ONLY_REGISTRY,
@@ -21840,6 +21891,7 @@ var GENERATED_FILES = [
   CLIENT_REGISTRY,
   DEVTOOLS_FILE,
   LOCALES_FILE,
+  MESSAGES_TYPE_FILE,
   EXTENSION_POINTS_TS,
   EXTENSION_POINTS_MD
 ];
@@ -21922,7 +21974,8 @@ async function generate(projectDir) {
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry2 = renderRegistry(features, state.locales, {
     hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE)),
-    hasGatoComponents: await exists(join6(projectDir, GATO_COMPONENTS_FILE))
+    hasGatoComponents: await exists(join6(projectDir, GATO_COMPONENTS_FILE)),
+    hasGatoMessages: await exists(join6(projectDir, GATO_MESSAGES_FILE))
   });
   const catalog = await readExtensionPoints(projectDir, features);
   const pending = [];
@@ -21933,6 +21986,7 @@ async function generate(projectDir) {
     [CLIENT_REGISTRY, registry2.client],
     [DEVTOOLS_FILE, registry2.devtools],
     [LOCALES_FILE, renderLocales(state.locales)],
+    [MESSAGES_TYPE_FILE, renderMessagesType(features, state.locales)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)]
   ]) {
