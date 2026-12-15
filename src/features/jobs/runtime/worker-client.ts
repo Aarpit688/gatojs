@@ -1,11 +1,12 @@
 import type { Logger } from "@gatojs/observability";
-import { Queue, type Worker } from "bullmq";
+import { Queue, type Job, type Worker } from "bullmq";
 import type { Redis } from "ioredis";
 import {
   redisClient,
   throttledErrorLogger,
   type RedisConnection,
 } from "./connection";
+import { envelopeSchema } from "@/shared/lib/jobs";
 import { isFinalFailure, type FailedReporter } from "./failed-report";
 
 async function applyGlobalConcurrency(
@@ -69,6 +70,33 @@ export function workerTimingOptions(
   };
 }
 
+function logFailedAttempt(
+  log: Logger,
+  job: string,
+  failed: Job | undefined,
+  error: Error,
+): void {
+  if (failed === undefined) {
+    log.warn("job attempt failed", { job, error: error.name });
+    return;
+  }
+  const final = isFinalFailure(failed);
+  const envelope = envelopeSchema.safeParse(failed.data);
+  const attributes = {
+    job,
+    jobId: failed.id,
+    attempt: failed.attemptsMade,
+    final,
+    organizationId: envelope.success ? envelope.data.organizationId : null,
+    error: error.name,
+  };
+  if (final) {
+    log.error("job attempt failed", attributes);
+    return;
+  }
+  log.warn("job attempt failed", attributes);
+}
+
 export function attachWorkerListeners(
   worker: Worker,
   options: {
@@ -82,7 +110,8 @@ export function attachWorkerListeners(
     log.error(message, { ...attributes, job }),
   );
   worker.on("error", logError);
-  worker.on("failed", (failed) => {
+  worker.on("failed", (failed, error) => {
+    logFailedAttempt(log, job, failed, error);
     if (
       reporter !== undefined &&
       failed !== undefined &&

@@ -158,7 +158,7 @@ dc --profile tools run --rm tools npm run admin:create -- --email admin@example.
 
 `tools` is the `builder` stage of the `Dockerfile`, which has `tsx` and `scripts/`; the `runner` image the app runs
 does not. The first run of the profile builds that stage (it is cached from the app build). Without `--password` the
-password is generated and printed once. `--role superadmin` creates a service account
+password is generated and printed once, only to a terminal; without one pass `--password` or `ADMIN_PASSWORD`. `--role superadmin` creates a service account
 ([Auth and roles](https://docs.gatojs.com/concepts/auth-and-roles)). Then sign in at `APP_URL`.
 
 ## Mail
