@@ -39,7 +39,8 @@ vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/shared/lib/mail/organization-branding", () => ({
   loadOrganizationName: vi.fn(async () => "Acme"),
 }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
+  ...(await import("@/test/message-registry")).messageRegistry(),
   get moduleJobs() {
     return registry.moduleJobs;
   },

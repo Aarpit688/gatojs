@@ -40,7 +40,8 @@ vi.mock("@/shared/lib/logger", () => ({
 }));
 vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
+  ...(await import("@/test/message-registry")).messageRegistry(),
   get moduleJobs() {
     return runtimes.modules;
   },

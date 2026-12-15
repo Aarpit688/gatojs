@@ -20,7 +20,8 @@ vi.mock("@/env", () => ({
     return registry.config;
   },
 }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
+  ...(await import("@/test/message-registry")).messageRegistry(),
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
