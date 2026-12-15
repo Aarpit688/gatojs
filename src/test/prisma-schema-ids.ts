@@ -119,11 +119,29 @@ function foreignKeyViolations(
   });
 }
 
+const UNRELATED_ID_COLUMNS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["Session", ["activeOrganizationId", "impersonatedBy"]],
+  ["AuditLog", ["impersonatedBy"]],
+]);
+
+function unrelatedIdColumnViolations(model: PrismaModel): string[] {
+  const columns = UNRELATED_ID_COLUMNS.get(model.name) ?? [];
+  return model.fields
+    .filter(
+      (field) =>
+        columns.includes(field.name) && !UUID_ATTRIBUTE.test(field.attributes),
+    )
+    .map(
+      (field) => `${model.path}: ${model.name}.${field.name} must be @db.Uuid`,
+    );
+}
+
 export function findIdViolations(files: PrismaSchemaFile[]): string[] {
   const models = parseModels(files);
   const modelsByName = new Map(models.map((model) => [model.name, model]));
   return models.flatMap((model) => [
     ...idViolation(model),
     ...foreignKeyViolations(model, modelsByName),
+    ...unrelatedIdColumnViolations(model),
   ]);
 }
