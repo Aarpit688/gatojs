@@ -1,7 +1,7 @@
 model ApiKey {
-  id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @map("organization_id")
-  createdById    String?   @map("created_by_id")
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  createdById    String?   @map("created_by_id") @db.Uuid
   name           String
   displayPrefix  String    @map("display_prefix")
   hashedKey      String    @unique @map("hashed_key")
