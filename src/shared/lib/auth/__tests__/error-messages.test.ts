@@ -113,6 +113,14 @@ describe("authErrorMessageKey", () => {
     expect(authErrorMessageKey(error)).toBeNull();
   });
 
+  it.each([
+    [{ code: ["SIGNUP_DISABLED"] }],
+    [{ code: 42 }],
+    [{ code: { toString: () => "SIGNUP_DISABLED" } }],
+  ])("returns null for a non-string code %j arriving at runtime", (error) => {
+    expect(authErrorMessageKey(error as never)).toBeNull();
+  });
+
   it("has no entry for the admin-access codes", () => {
     for (const code of [
       "SUPERADMIN_GRANT_FORBIDDEN",
