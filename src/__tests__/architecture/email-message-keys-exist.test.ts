@@ -184,6 +184,145 @@ describe("findMissingEmailMessageKeys", () => {
     ).toEqual([]);
   });
 
+  it("reports a single-quoted key missing in a locale", () => {
+    const messages = {
+      en: { auth: { emails: { "password-reset": { intro: "Hello" } } } },
+      pl: { auth: { emails: { "password-reset": {} } } },
+    };
+
+    expect(
+      findMissingEmailMessageKeys({
+        files: [
+          {
+            path: "password-reset.tsx",
+            source: `const r = ({ t }) => t('intro');\n`,
+            id: "auth.password-reset",
+          },
+        ],
+        messages,
+        locales: ["en", "pl"],
+      }),
+    ).toEqual([
+      "password-reset.tsx: missing pl message auth.emails.password-reset.intro",
+    ]);
+  });
+
+  it("reports a backtick key without a placeholder missing in a locale", () => {
+    const messages = {
+      en: { auth: { emails: { "password-reset": { subject: "Reset" } } } },
+      pl: { auth: { emails: { "password-reset": {} } } },
+    };
+
+    expect(
+      findMissingEmailMessageKeys({
+        files: [
+          {
+            path: "password-reset.tsx",
+            source: "const s = ({ t }) => t(`subject`);\n",
+            id: "auth.password-reset",
+          },
+        ],
+        messages,
+        locales: ["en", "pl"],
+      }),
+    ).toEqual([
+      "password-reset.tsx: missing pl message auth.emails.password-reset.subject",
+    ]);
+  });
+
+  it("reports every key missing when a locale has no messages entry", () => {
+    const messages = {
+      en: {
+        auth: {
+          emails: {
+            "password-reset": { subject: "Reset", intro: "Hello" },
+          },
+        },
+      },
+    };
+
+    expect(
+      findMissingEmailMessageKeys({
+        files: [passwordResetFile],
+        messages,
+        locales: ["en", "pl"],
+      }),
+    ).toEqual([
+      "password-reset.tsx: missing pl message auth.emails.password-reset.subject",
+      "password-reset.tsx: missing pl message auth.emails.password-reset.intro",
+    ]);
+  });
+
+  it("reports a template literal key when the locale has no group for the email", () => {
+    const messages = {
+      en: {
+        users: {
+          emails: {
+            "impersonation-notice": { "subject-administrator": "Signed in" },
+          },
+        },
+      },
+      pl: { users: { emails: {} } },
+    };
+
+    expect(
+      findMissingEmailMessageKeys({
+        files: [noticeFile],
+        messages,
+        locales: ["en", "pl"],
+      }),
+    ).toEqual([
+      "impersonation-notice.tsx: missing pl message users.emails.impersonation-notice.subject-*",
+    ]);
+  });
+
+  it("reports a template literal key when the locale group for the email is null", () => {
+    const messages = {
+      en: {
+        users: {
+          emails: {
+            "impersonation-notice": { "subject-administrator": "Signed in" },
+          },
+        },
+      },
+      pl: { users: { emails: { "impersonation-notice": null } } },
+    };
+
+    expect(
+      findMissingEmailMessageKeys({
+        files: [noticeFile],
+        messages,
+        locales: ["en", "pl"],
+      }),
+    ).toEqual([
+      "impersonation-notice.tsx: missing pl message users.emails.impersonation-notice.subject-*",
+    ]);
+  });
+
+  it("reports every key missing when the locale group for the email is null", () => {
+    const messages = {
+      en: {
+        auth: {
+          emails: {
+            "password-reset": { subject: "Reset", intro: "Hello" },
+          },
+        },
+      },
+      pl: { auth: { emails: { "password-reset": null } } },
+    };
+
+    expect(
+      findMissingEmailMessageKeys({
+        files: [passwordResetFile],
+        messages,
+        locales: ["en", "pl"],
+      }),
+    ).toEqual([
+      "password-reset.tsx: missing pl message auth.emails.password-reset.subject",
+      "password-reset.tsx: missing pl message auth.emails.password-reset.intro",
+    ]);
+  });
+
   it("reports a key missing when the module has no messages at all", () => {
     expect(
       findMissingEmailMessageKeys({
