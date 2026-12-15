@@ -35,7 +35,7 @@ function parseParams(raw: string): unknown {
 
 function createBaseClient(adapter: PrismaPg) {
   if (process.env.NODE_ENV !== "development") {
-    return new PrismaClient({ adapter });
+    return new PrismaClient({ adapter, errorFormat: "minimal" });
   }
   const base = new PrismaClient({
     adapter,

@@ -13,7 +13,7 @@ import {
   secretValuesFromEnv,
   type RedactOptions,
 } from "@/shared/lib/redaction/redact";
-import { isSensitiveKey } from "@/shared/lib/redaction/sensitive-keys";
+import { isRedactedKey } from "@/shared/lib/redaction/sensitive-keys";
 
 type LogRedactionState = { keys: readonly string[] };
 
@@ -63,7 +63,7 @@ function redactAttribute(
   value: unknown,
   options: RedactOptions,
 ): unknown {
-  if (isSensitiveKey(key, options.sensitiveKeys)) {
+  if (isRedactedKey(key, options.sensitiveKeys)) {
     return REDACTED;
   }
   return value instanceof Error

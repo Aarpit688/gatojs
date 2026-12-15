@@ -120,7 +120,7 @@ export async function deliverQueuedMail(
   if (config.provider === "console") {
     logger.info(CONSOLE_LINE, {
       toMasked: maskEmail(message.to),
-      subject: message.subject,
+      ...(env.TARGET_ENV === "production" ? {} : { subject: message.subject }),
       ...(message.templateId === undefined
         ? {}
         : { templateId: message.templateId }),

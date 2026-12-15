@@ -36,3 +36,38 @@ export function isSensitiveKey(
     (extraKeys?.some((extraKey) => contains(normalizeKey(extraKey))) ?? false)
   );
 }
+
+export const NON_SECRET_KEY_NAMES = ["purposekey"] as const;
+
+export const ONE_TIME_ID_KEY_NAMES = ["invitationid", "invitationids"] as const;
+
+function endsWithIdWord(key: string): boolean {
+  const words = key.split(KEY_WORD_BOUNDARY);
+  if (words.length < 2) {
+    return false;
+  }
+  const last = words[words.length - 1].toLowerCase();
+  return last === "id" || last === "ids";
+}
+
+export function isRedactedKey(
+  key: string,
+  extraKeys?: readonly string[],
+): boolean {
+  const normalized = normalizeKey(key);
+  if ((ONE_TIME_ID_KEY_NAMES as readonly string[]).includes(normalized)) {
+    return true;
+  }
+  if (
+    extraKeys?.some((extraKey) => normalized.includes(normalizeKey(extraKey)))
+  ) {
+    return true;
+  }
+  if (
+    endsWithIdWord(key) ||
+    (NON_SECRET_KEY_NAMES as readonly string[]).includes(normalized)
+  ) {
+    return false;
+  }
+  return isSensitiveKey(key);
+}
