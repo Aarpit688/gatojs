@@ -93,10 +93,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.69.0",
+      "version": "0.70.0",
       "manifest": {
         "name": "core",
-        "version": "0.69.0",
+        "version": "0.70.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -229,6 +229,7 @@
           "cmdk": "^1.1.1",
           "date-fns": "^4.1.0",
           "dotenv": "^17.3.1",
+          "intl-messageformat": "^12.2.1",
           "ioredis": "6.1.1",
           "lucide-react": "^0.577.0",
           "next": "16.5.0",

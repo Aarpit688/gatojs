@@ -2,6 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import authEn from "@/features/auth/i18n/en.json";
+import authPl from "@/features/auth/i18n/pl.json";
+
 const envMock = vi.hoisted(() => ({
   MAIL_PROVIDER: "console" as const,
   EMAIL_FROM: "Gato Project <noreply@example.com>",
@@ -13,7 +16,8 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/env", () => ({ env: envMock, gatoConfig: {} }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
+  ...(await import("@/test/message-registry")).messageRegistry(),
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
@@ -95,26 +99,22 @@ describe("template messages", () => {
     expect(template(messages).messages).toBe(messages);
   });
 
-  it("carries the password reset copy on the definition, unchanged", () => {
-    const messages = emails.passwordResetEmail.messages as unknown as Record<
-      "pl" | "en",
-      Record<string, string>
-    >;
+  it("keeps no inline copy on the core email definitions", () => {
+    expect(emails.passwordResetEmail.messages).toBeUndefined();
+    expect(emails.welcomeSetPasswordEmail.messages).toBeUndefined();
+    expect(emails.organizationInvitationEmail.messages).toBeUndefined();
+  });
 
-    expect(messages.en.subject).toBe("Reset your password");
-    expect(messages.en.button).toBe("Reset password");
-    expect(messages.pl.subject).toBe("Zresetuj hasło");
-    expect(messages.pl.footer).toBe(
+  it("keeps the password reset copy under auth.emails.password-reset in both locales", () => {
+    expect(authEn.emails["password-reset"].subject).toBe("Reset your password");
+    expect(authEn.emails["password-reset"].button).toBe("Reset password");
+    expect(authPl.emails["password-reset"].subject).toBe("Zresetuj hasło");
+    expect(authPl.emails["password-reset"].footer).toBe(
       "Jeśli nie prosiłeś o reset hasła, zignoruj tę wiadomość. Link wygaśnie za 48 godzin.",
     );
   });
 
-  it("carries messages on the other core templates", () => {
-    expect(emails.welcomeSetPasswordEmail.messages).toBeDefined();
-    expect(emails.organizationInvitationEmail.messages).toBeDefined();
-  });
-
-  it("renders the password reset subject from the definition messages", async () => {
+  it("renders the password reset subject from the auth module messages", async () => {
     await mail.sendEmail({
       template: emails.passwordResetEmail,
       to: "ann@example.com",

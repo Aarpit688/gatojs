@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
 import { PageHeader } from "@/shared/components/page-header";
+import type { AuthErrorLike } from "@/shared/lib/auth/error-messages";
+import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { ORG_ROLES } from "@/shared/lib/auth/roles";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +62,7 @@ export function OrganizationMembers({
 }: OrganizationMembersProps) {
   const t = useTranslations("organizations");
   const tCommon = useTranslations("common");
+  const authErrorMessage = useAuthErrorMessage();
   const router = useRouter();
   const canManage =
     currentRole === ORG_ROLES.OWNER || currentRole === ORG_ROLES.ADMIN;
@@ -77,14 +80,14 @@ export function OrganizationMembers({
 
   async function runMutation(
     id: string,
-    mutation: () => Promise<{ error: { message?: string } | null }>,
+    mutation: () => Promise<{ error: AuthErrorLike | null }>,
     successMessage: string,
   ) {
     setBusyId(id);
     try {
       const result = await mutation();
       if (result.error) {
-        toast.error(result.error.message ?? t("toast-generic-error"));
+        toast.error(authErrorMessage(result.error, t("toast-generic-error")));
         return;
       }
       toast.success(successMessage);
@@ -106,7 +109,7 @@ export function OrganizationMembers({
         role: inviteRole,
       });
       if (result.error) {
-        toast.error(result.error.message ?? t("toast-invite-error"));
+        toast.error(authErrorMessage(result.error, t("toast-invite-error")));
         return;
       }
       toast.success(t("toast-invited", { email }));

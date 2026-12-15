@@ -135,7 +135,10 @@ describe("orgRoleGuardPlugin: any other role is rejected with 400", () => {
       expect(error).toMatchObject({
         status: "BAD_REQUEST",
         statusCode: 400,
-        message: "Invalid organization role",
+        body: {
+          code: "INVALID_ORGANIZATION_ROLE",
+          message: "Invalid organization role",
+        },
       });
     }
   });

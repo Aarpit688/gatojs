@@ -41,6 +41,7 @@ function array(items: string[]): string {
 export type RenderRegistryOptions = {
   hasGatoConfig: boolean;
   hasGatoComponents?: boolean;
+  hasGatoMessages?: boolean;
 };
 
 const GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
@@ -53,6 +54,12 @@ const COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 const COMMANDS_MODULE = "@/shared/lib/commands/define-command";
 const DATA_MODULES_IMPORT =
   'import { modules } from "@/modules.data.generated";';
+const LOCALE_TYPE_IMPORT = 'import type { Locale } from "@/i18n/config";';
+const MESSAGE_LOADER_TYPE =
+  "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };";
+const PROJECT_MESSAGES_LOADER =
+  'export const projectMessageOverrides = () => import("@/gato.messages");';
+const NO_PROJECT_MESSAGES = "export const projectMessageOverrides = null;";
 
 type ConfigHelper =
   | "applyGatoConfig"
@@ -131,6 +138,105 @@ function usedHelpers(uses: Record<ConfigHelper, boolean>): ConfigHelper[] {
   return order.filter((helper) => uses[helper]);
 }
 
+function hasConfiguredLocale(
+  module: RegistryModule,
+  locales: readonly string[],
+): boolean {
+  return module.locales.some((locale) => locales.includes(locale));
+}
+
+function isIdentifier(name: string): boolean {
+  return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
+}
+
+function messageBlock(
+  modules: RegistryModule[],
+  locales: ("pl" | "en")[],
+  hasGatoMessages: boolean,
+): string[] {
+  const withMessages = modules.filter((m) => hasConfiguredLocale(m, locales));
+  return [
+    MESSAGE_LOADER_TYPE,
+    "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {",
+    ...locales.map(
+      (locale) =>
+        `  ${locale}: () => import("@/app/messages/${locale}.json").then((m) => m.default),`,
+    ),
+    "};",
+    "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
+    ...locales.flatMap((locale) => {
+      const loaders = modules
+        .filter((m) => m.locales.includes(locale))
+        .map((m) =>
+          entry(
+            m,
+            `{ key: "${m.name}", load: () => import("@/features/${m.name}/i18n/${locale}.json").then((m) => m.default) }`,
+          ),
+        );
+      return loaders.length === 0
+        ? [`  ${locale}: [],`]
+        : [
+            `  ${locale}: enabledEntries<MessageLoader>([`,
+            ...loaders.map((l) => `    ${l},`),
+            "  ], gatoConfig),",
+          ];
+    }),
+    "};",
+    `export const messageNamespaces = ${array(withMessages.map((m) => `"${m.name}"`))} as const;`,
+    hasGatoMessages ? PROJECT_MESSAGES_LOADER : NO_PROJECT_MESSAGES,
+  ];
+}
+
+export function renderMessagesType(
+  features: RegistryModule[],
+  locales: readonly string[],
+): string {
+  const suffix = (locale: string) =>
+    `${locale.charAt(0).toUpperCase()}${locale.slice(1)}`;
+  const property = (m: RegistryModule) =>
+    isIdentifier(m.name) ? m.name : `"${m.name}"`;
+  const perLocale = locales.map((locale) => ({
+    locale,
+    core: `core${suffix(locale)}`,
+    features: features
+      .filter((m) => m.locales.includes(locale))
+      .map((m) => ({
+        module: m,
+        typeName: identifier(m.name, suffix(locale)),
+      })),
+  }));
+  const localeType = ({
+    locale,
+    core,
+    features: withMessages,
+  }: (typeof perLocale)[number]) =>
+    withMessages.length === 0
+      ? [`  ${locale}: typeof ${core};`]
+      : [
+          `  ${locale}: typeof ${core} & {`,
+          ...withMessages.map(
+            ({ module, typeName }) =>
+              `    ${property(module)}: typeof ${typeName};`,
+          ),
+          "  };",
+        ];
+  return [
+    generatedHeader(),
+    ...perLocale.flatMap(({ locale, core, features: withMessages }) => [
+      `import type ${core} from "@/app/messages/${locale}.json";`,
+      ...withMessages.map(
+        ({ module, typeName }) =>
+          `import type ${typeName} from "@/features/${module.name}/i18n/${locale}.json";`,
+      ),
+    ]),
+    "",
+    "export type GatoMessages = {",
+    ...perLocale.flatMap(localeType),
+    "};",
+    "",
+  ].join("\n");
+}
+
 export function renderLocales(locales: ("pl" | "en")[]): string {
   return `${generatedHeader()}\nexport const locales = ${array(locales.map((l) => `"${l}"`))} as const;\n`;
 }
@@ -168,17 +274,9 @@ export function renderRegistry(
     (m) =>
       `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`,
   );
-  const loadersByLocale = locales.map((locale) => ({
-    locale,
-    loaders: modules
-      .filter((m) => m.locales.includes(locale))
-      .map((m) =>
-        entry(
-          m,
-          `{ key: "${m.name}", load: () => import("@/features/${m.name}/i18n/${locale}.json").then((m) => m.default) }`,
-        ),
-      ),
-  }));
+  const hasMessageLoaders = modules.some((m) =>
+    hasConfiguredLocale(m, locales),
+  );
 
   const dataImports = configImports(
     options,
@@ -212,7 +310,8 @@ export function renderRegistry(
         withAuth.length > 0 ||
         withAuditSink.length > 0 ||
         withLogSink.length > 0 ||
-        withJobRuntime.length > 0,
+        withJobRuntime.length > 0 ||
+        hasMessageLoaders,
       enabledModuleEntries:
         withSubscribers.length > 0 ||
         withSetup.length > 0 ||
@@ -224,6 +323,7 @@ export function renderRegistry(
   const serverRegistry = [
     header,
     serverRegistryImports.config,
+    LOCALE_TYPE_IMPORT,
     'import { createEnv } from "@gatojs/env";',
     ...serverRegistryImports.helpers,
     `import { commandHookRegistry } from "${COMMANDS_MODULE}";`,
@@ -320,45 +420,22 @@ export function renderRegistry(
         entry(m, identifier(m.name, "MailAttachmentSources")),
       ),
     ),
+    ...messageBlock(modules, locales, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas);",
     "",
   ].join("\n");
 
-  const serverImports = configImports(
-    options,
-    usedHelpers({
-      applyGatoConfig: false,
-      enabledEntries: loadersByLocale.some(({ loaders }) => loaders.length > 0),
-      enabledModuleEntries: false,
-      gatoBrandingOf: false,
-    }),
-  );
+  const serverImports = configImports(options, []);
 
   const server = [
     header,
     serverImports.config,
-    'import type { Locale } from "@/i18n/config";',
-    ...serverImports.helpers,
     `import { slotRegistry } from "${SLOTS_MODULE}";`,
     ...withSlots.map(slotsImport),
     ...withClientSlots.map(clientSlotsImport),
     "",
     'export * from "@/server-registry.generated";',
     `export const moduleSlots = slotRegistry({ slots: ${namespaceEntries(withSlots, "Slots")}, clientSlots: ${namespaceEntries(withClientSlots, "ClientSlots")} }, gatoConfig);`,
-    "",
-    "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
-    "",
-    "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
-    ...loadersByLocale.flatMap(({ locale, loaders }) =>
-      loaders.length === 0
-        ? [`  ${locale}: [],`]
-        : [
-            `  ${locale}: enabledEntries<MessageLoader>([`,
-            ...loaders.map((l) => `    ${l},`),
-            "  ], gatoConfig),",
-          ],
-    ),
-    "};",
     "",
   ].join("\n");
 

@@ -32,7 +32,8 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
 }));
 vi.mock("@/env", () => ({ env: envMock }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
+  ...(await import("@/test/message-registry")).messageRegistry(),
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],

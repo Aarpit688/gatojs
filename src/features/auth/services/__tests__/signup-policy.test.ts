@@ -5,7 +5,16 @@ describe("assertSignupAllowed", () => {
   it("odrzuca rejestrację bez zaproszenia gdy publiczna wyłączona", () => {
     expect(() =>
       assertSignupAllowed({ publicSignup: false, hasInvitation: false }),
-    ).toThrow("Rejestracja jest wyłączona");
+    ).toThrow(
+      expect.objectContaining({
+        status: "FORBIDDEN",
+        statusCode: 403,
+        body: expect.objectContaining({
+          code: "SIGNUP_DISABLED",
+          message: "Sign-up is disabled",
+        }),
+      }),
+    );
   });
 
   it.each([

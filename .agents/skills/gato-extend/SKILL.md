@@ -28,6 +28,7 @@ A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every
 | redact more fields in log entries                                                        | redact keys       | `logging.redactKeys` in src/gato.config.ts (data only; applies once `instrumentation.ts` or the worker has started)                                                                                                                                                                       |
 | logo                                                                                     | branding          | `branding.logo` in src/gato.config.ts                                                                                                                                                                                                                                                     |
 | replace a core email (reset, invitation, welcome, impersonation notice)                  | email template    | a file that default-exports `overrideEmail(original, { subject, render })` (same id), registered as `{ replace: () => import("...") }` under `modules.<key>.emails.<id>` in src/gato.config.ts; ids are in the "Email templates" section of `EXTENSION_POINTS.md`; no eject               |
+| change a message or an email's text (any locale)                                         | message override  | `defineMessageOverrides` in `src/gato.messages.ts` (default export), keyed by locale and message key; see "Change a message or email text" below; no eject of a JSON file                                                                                                                 |
 | restyle every email (logo, colors, footer)                                               | email branding    | `branding.email` in src/gato.config.ts; build your own templates with `EmailLayout` from `@/shared/lib/mail/layout`                                                                                                                                                                       |
 | colours and fonts                                                                        | seed file         | `src/theme.css` (project-owned after `create`)                                                                                                                                                                                                                                            |
 | project rules for agents                                                                 | companion file    | `AGENTS.project.md`                                                                                                                                                                                                                                                                       |
@@ -59,6 +60,29 @@ taking `{ entries, snapshot }`. Record with `devtoolsProbe.record("<x>.<kind>", 
   by the generated file that the production build replaces with a stub.
 - Record only what a developer needs; the sink redacts secrets by key and value but does not know your data.
 - The point is `experimental`; the catalog is the "Dev console tabs" section of `EXTENSION_POINTS.md`.
+
+## Change a message or email text
+
+Override copy from `src/gato.messages.ts`, a project file the server and the worker both import (plain data, no React):
+
+```ts
+import { defineMessageOverrides } from "@/i18n/message-overrides";
+
+export default defineMessageOverrides({
+  en: {
+    auth: {
+      "sign-in-title": "Welcome back",
+      emails: { "password-reset": { subject: "Reset your password" } },
+    },
+  },
+});
+```
+
+- Keys are the paths in `src/app/messages/{pl,en}.json` and `src/features/<module>/i18n/{pl,en}.json`; email copy is under `<module>.emails.<name>` (for example `auth.emails.password-reset.subject`, and `auth.emails.password-reset.intro` for the body). The list of keys is the "Messages" section of `EXTENSION_POINTS.md`; a typo fails `npm run typecheck`, and editors autocomplete the keys.
+- Values are ICU messages. An override may use only the placeholders and rich-text tags the original has; quote a literal apostrophe or brace with ICU quoting (`'{'`, `''`). A wrong key, locale, placeholder or syntax fails when messages load; a subject must not contain a line break.
+- Overrides of a module you disabled are ignored, not an error.
+- Never eject a JSON message file to change copy: an eject turns every later `gato update` into a three-way merge. A key renamed or removed by a GatoJS release is listed under "Message keys" in its release note and shows up as a `tsc` error in this file.
+- A replacement email (`overrideEmail`) gets the same copy through `t(key)` in its context.
 
 ## 3. None fits: eject and ask for a point
 

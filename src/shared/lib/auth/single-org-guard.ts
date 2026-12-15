@@ -29,7 +29,8 @@ export function requiresGlobalAdminInSingleOrg(
 export function assertGlobalAdmin(role: unknown): void {
   if (!isGlobalAdmin(role)) {
     throw new APIError("FORBIDDEN", {
-      message: "Zarządzanie organizacją wymaga roli administratora",
+      code: "ORGANIZATION_ADMIN_REQUIRED",
+      message: "Managing the organization requires the admin role",
     });
   }
 }

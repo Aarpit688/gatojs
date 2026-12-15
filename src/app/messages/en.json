@@ -24,6 +24,12 @@
       "title": "Page not found",
       "description": "The page you are looking for does not exist or has been moved.",
       "backHome": "Back to the home page"
+    },
+    "table": {
+      "rows-per-page": "Rows per page",
+      "previous": "Previous",
+      "next": "Next",
+      "range": "{from}–{to} of {total}"
     }
   },
   "errors": {
@@ -44,7 +50,7 @@
   "serviceMode": {
     "banner": "Service mode: {name}",
     "dialog-title": "Service mode",
-    "dialog-description": "You are changing data of organization {name} as Web Amigos service.",
+    "dialog-description": "You are changing data of organization {name} in service mode.",
     "dialog-cancel": "Cancel",
     "dialog-confirm": "Change"
   },
@@ -55,6 +61,24 @@
       "denied": "You do not have permission",
       "invalid-input": "Invalid data",
       "impersonation-blocked": "This action is not available while you act as another user. Return to your own account first."
+    },
+    "auth-errors": {
+      "signup-disabled": "Sign-up is disabled",
+      "invitation-invalid": "The invitation is invalid or has expired",
+      "app-not-configured": "The app is not set up yet. Contact the administrator.",
+      "organization-admin-required": "Managing the organization requires the admin role",
+      "user-already-exists": "An account with this email already exists",
+      "password-too-long": "The password is too long",
+      "organization-already-exists": "An organization with this name already exists",
+      "organization-create-forbidden": "You cannot create a new organization",
+      "already-member": "This person is already a member of the organization",
+      "already-invited": "This person has already been invited",
+      "invite-forbidden": "You cannot invite people to this organization",
+      "invitation-limit": "The invitation limit has been reached",
+      "membership-limit": "The organization member limit has been reached",
+      "member-remove-forbidden": "You cannot remove this member",
+      "last-owner": "You cannot leave the organization as its only owner",
+      "invalid-role": "Invalid organization role"
     }
   },
   "mail": {

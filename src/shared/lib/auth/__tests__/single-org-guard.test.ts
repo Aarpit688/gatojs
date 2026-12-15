@@ -278,12 +278,15 @@ describe("requiresGlobalAdminInSingleOrg", () => {
 
 describe("assertGlobalAdmin", () => {
   it.each([["user"], [undefined], [null], ["owner"], ["SuperAdmin"], ["root"]])(
-    "rola %j → 403 z komunikatem",
+    "role %j → 403 with the ORGANIZATION_ADMIN_REQUIRED code and message",
     (role) => {
       expect(() => assertGlobalAdmin(role)).toThrow(
         expect.objectContaining({
           statusCode: 403,
-          message: "Zarządzanie organizacją wymaga roli administratora",
+          body: expect.objectContaining({
+            code: "ORGANIZATION_ADMIN_REQUIRED",
+            message: "Managing the organization requires the admin role",
+          }),
         }),
       );
     },

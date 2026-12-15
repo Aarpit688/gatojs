@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
+import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ export function CreateOrganizationForm({
   onCreated,
 }: CreateOrganizationFormProps) {
   const t = useTranslations("organizations");
+  const authErrorMessage = useAuthErrorMessage();
   const router = useRouter();
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -35,7 +37,7 @@ export function CreateOrganizationForm({
         slug: slugifyOrganizationName(trimmed),
       });
       if (result.error) {
-        toast.error(result.error.message ?? t("toast-generic-error"));
+        toast.error(authErrorMessage(result.error, t("toast-generic-error")));
         return;
       }
       toast.success(t("toast-created"));

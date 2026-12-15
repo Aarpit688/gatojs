@@ -71,7 +71,7 @@ export function isImpersonationBlockedPath(
 
 const IMPERSONATION_BLOCKED_ERROR_BODY = {
   code: "IMPERSONATION_BLOCKED",
-  message: "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik",
+  message: "This action is not available while you act as another user",
 };
 
 export async function assertNotImpersonating(
