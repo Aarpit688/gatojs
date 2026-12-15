@@ -12,7 +12,11 @@ import {
   renderExtensionPointsMarkdown,
   renderExtensionPointsTs,
 } from "./extension-points.js";
-import { renderLocales, renderRegistry } from "./registry.js";
+import {
+  renderLocales,
+  renderMessagesType,
+  renderRegistry,
+} from "./registry.js";
 import type { RegistryModule } from "./registry.js";
 import { regionTargets, renderRegionTarget } from "./targets.js";
 
@@ -23,8 +27,10 @@ const CLIENT_REGISTRY = "src/modules.client.generated.ts";
 const PACKAGE_JSON = "package.json";
 const DEVTOOLS_FILE = "src/devtools.generated.ts";
 const LOCALES_FILE = "src/i18n/locales.generated.ts";
+const MESSAGES_TYPE_FILE = "src/i18n/messages.generated.ts";
 const GATO_CONFIG_FILE = "src/gato.config.ts";
 const GATO_COMPONENTS_FILE = "src/gato.components.ts";
+const GATO_MESSAGES_FILE = "src/gato.messages.ts";
 export const GENERATED_FILES: readonly string[] = [
   DATA_REGISTRY,
   SERVER_ONLY_REGISTRY,
@@ -32,6 +38,7 @@ export const GENERATED_FILES: readonly string[] = [
   CLIENT_REGISTRY,
   DEVTOOLS_FILE,
   LOCALES_FILE,
+  MESSAGES_TYPE_FILE,
   EXTENSION_POINTS_TS,
   EXTENSION_POINTS_MD,
 ];
@@ -133,6 +140,7 @@ export async function generate(
   const registry = renderRegistry(features, state.locales, {
     hasGatoConfig: await exists(join(projectDir, GATO_CONFIG_FILE)),
     hasGatoComponents: await exists(join(projectDir, GATO_COMPONENTS_FILE)),
+    hasGatoMessages: await exists(join(projectDir, GATO_MESSAGES_FILE)),
   });
   const catalog = await readExtensionPoints(projectDir, features);
 
@@ -144,6 +152,7 @@ export async function generate(
     [CLIENT_REGISTRY, registry.client],
     [DEVTOOLS_FILE, registry.devtools],
     [LOCALES_FILE, renderLocales(state.locales)],
+    [MESSAGES_TYPE_FILE, renderMessagesType(features, state.locales)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)],
   ] as const) {

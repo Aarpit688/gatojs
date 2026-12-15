@@ -24,6 +24,12 @@
       "title": "Nie znaleziono strony",
       "description": "Strona, której szukasz, nie istnieje albo została przeniesiona.",
       "backHome": "Wróć na stronę główną"
+    },
+    "table": {
+      "rows-per-page": "Wierszy na stronę",
+      "previous": "Poprzednia",
+      "next": "Następna",
+      "range": "{from}–{to} z {total}"
     }
   },
   "errors": {
@@ -44,7 +50,7 @@
   "serviceMode": {
     "banner": "Tryb serwisowy: {name}",
     "dialog-title": "Tryb serwisowy",
-    "dialog-description": "Zmieniasz dane organizacji {name} jako serwis Web Amigos.",
+    "dialog-description": "Zmieniasz dane organizacji {name} w trybie serwisowym.",
     "dialog-cancel": "Anuluj",
     "dialog-confirm": "Zmień"
   },
@@ -55,6 +61,24 @@
       "denied": "Brak uprawnień",
       "invalid-input": "Nieprawidłowe dane",
       "impersonation-blocked": "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta."
+    },
+    "auth-errors": {
+      "signup-disabled": "Rejestracja jest wyłączona",
+      "invitation-invalid": "Zaproszenie jest nieprawidłowe lub wygasło",
+      "app-not-configured": "Aplikacja nie jest jeszcze skonfigurowana. Skontaktuj się z administratorem.",
+      "organization-admin-required": "Zarządzanie organizacją wymaga roli administratora",
+      "user-already-exists": "Konto z tym adresem e-mail już istnieje",
+      "password-too-long": "Hasło jest za długie",
+      "organization-already-exists": "Organizacja o tej nazwie już istnieje",
+      "organization-create-forbidden": "Nie możesz utworzyć nowej organizacji",
+      "already-member": "Ta osoba jest już członkiem organizacji",
+      "already-invited": "Ta osoba ma już zaproszenie",
+      "invite-forbidden": "Nie możesz zapraszać do tej organizacji",
+      "invitation-limit": "Osiągnięto limit zaproszeń",
+      "membership-limit": "Osiągnięto limit członków organizacji",
+      "member-remove-forbidden": "Nie możesz usunąć tego członka",
+      "last-owner": "Nie możesz opuścić organizacji jako jedyny właściciel",
+      "invalid-role": "Nieprawidłowa rola w organizacji"
     }
   },
   "mail": {

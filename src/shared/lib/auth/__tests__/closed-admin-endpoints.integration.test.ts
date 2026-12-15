@@ -27,7 +27,10 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 
-const CLOSED_MESSAGE = "Ta akcja jest dostępna tylko w panelu użytkowników";
+const CLOSED_BODY = {
+  code: "ADMIN_PANEL_ONLY",
+  message: "This action is only available in the users panel",
+};
 
 type Ids = { id: string };
 
@@ -136,7 +139,7 @@ describe("closed admin endpoints on the real auth", () => {
       expect(error).toMatchObject({
         status: "FORBIDDEN",
         statusCode: 403,
-        body: { message: CLOSED_MESSAGE },
+        body: CLOSED_BODY,
       });
       await expectTargetUntouched();
     },
@@ -214,13 +217,13 @@ describe("closed admin endpoints on the real auth", () => {
     expect(response.sessions).toHaveLength(1);
   });
 
-  it("the admin plugin carries the neutral Polish banned user message", () => {
+  it("the admin plugin carries the neutral English banned user message", () => {
     const adminPlugin = auth.options.plugins?.find(
       (plugin) => plugin.id === "admin",
     ) as { options: { bannedUserMessage: string } } | undefined;
 
     expect(adminPlugin?.options.bannedUserMessage).toBe(
-      "Konto jest zawieszone. Skontaktuj się z administratorem.",
+      "This account is suspended. Contact the administrator.",
     );
   });
 });

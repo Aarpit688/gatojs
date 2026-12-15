@@ -539,6 +539,7 @@ describe("eventsPlugin: /organization/delete emits organizations.deleted", () =>
         {
           path: DELETE_ORG,
           event: "organizations.deleted",
+          organizationId: "org-a",
           error: boom,
         },
       ],
@@ -850,6 +851,7 @@ describe("eventsPlugin: a failing emit", () => {
         {
           path: "/organization/accept-invitation",
           event: "users.invitation-accepted",
+          organizationId: "org-invitation",
           error: boom,
         },
       ],
@@ -876,6 +878,7 @@ describe("eventsPlugin: a failing emit", () => {
     expect(mockLogger.error).toHaveBeenCalledWith("Auth event failed", {
       path: "/organization/accept-invitation",
       event: "users.invitation-accepted",
+      organizationId: "org-invitation",
       error: boom,
     });
   });
@@ -897,6 +900,7 @@ describe("eventsPlugin: a failing emit", () => {
         {
           path: "/organization/accept-invitation",
           event: "users.invitation-accepted",
+          organizationId: "org-invitation",
           error: first,
         },
       ],
@@ -905,6 +909,7 @@ describe("eventsPlugin: a failing emit", () => {
         {
           path: "/organization/accept-invitation",
           event: "organizations.member-added",
+          organizationId: "org-member",
           error: second,
         },
       ],
@@ -928,6 +933,7 @@ describe("eventsPlugin: a failing emit", () => {
         {
           path: "/organization/invite-member",
           event: "users.invited",
+          organizationId: "org-invitation",
           error: invalid,
         },
       ],

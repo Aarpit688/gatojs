@@ -22,6 +22,7 @@ import {
   type ResolvedAttachment,
 } from "./attachments";
 import { deliverMessage } from "./deliver";
+import { createEmailTranslator } from "./email-messages";
 import { pickMessages, type EmailDefinition } from "./define-email";
 import { MailOptionsError, MailPropsError, type MailErrorCode } from "./errors";
 import { firstLink } from "./first-link";
@@ -159,6 +160,13 @@ async function composeFromTemplate<S extends z.ZodType>(
     organizationId === undefined
       ? null
       : await loadOrganizationNameOrNull(organizationId);
+  // WHY: the server registry loads subscribers that import this file, so it is read lazily.
+  const { loadMessages } = await import("@/i18n/load-messages");
+  const t = createEmailTranslator({
+    id: original.id,
+    locale,
+    messages: await loadMessages(locale),
+  });
   const context = {
     locale,
     props: parsed.data as z.output<S>,
@@ -166,6 +174,7 @@ async function composeFromTemplate<S extends z.ZodType>(
       template.messages === undefined
         ? undefined
         : pickMessages(template.messages, locale),
+    t,
     organizationName,
   };
   const layout = await loadLayoutContext(locale, organizationName);
@@ -215,7 +224,7 @@ function logConsole(
 ): void {
   logger.info(CONSOLE_LINE, {
     toMasked: maskEmail(to),
-    subject: message.subject,
+    ...(targetEnv === "production" ? {} : { subject: message.subject }),
     ...(message.templateId === null ? {} : { templateId: message.templateId }),
     ...(targetEnv === "local" ? linkField(message.html) : {}),
   });
@@ -353,6 +362,9 @@ async function tryEnqueue(
     logger.error(QUEUE_ERROR_LINE, {
       toMasked: maskEmail(mail.to),
       ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      ...(mail.organizationId === null
+        ? {}
+        : { organizationId: mail.organizationId }),
       err: error instanceof Error ? error.name : "unknown",
     });
     return null;
@@ -384,6 +396,9 @@ async function resolveOrRefuse(
     logger.error(ATTACHMENT_READ_LINE, {
       toMasked: maskEmail(mail.to),
       ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      ...(mail.organizationId === null
+        ? {}
+        : { organizationId: mail.organizationId }),
       err: error instanceof Error ? error.name : "unknown",
     });
     return "mail.attachment-read-failed";
@@ -440,6 +455,9 @@ async function deliverDirectly(
     logger.error(FAILURE_LINE, {
       toMasked: maskEmail(mail.to),
       ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      ...(mail.organizationId === null
+        ? {}
+        : { organizationId: mail.organizationId }),
       err: redactAddress(error, mail.to),
     });
     observeMail({ ...mail, delivery, error: "mail.provider-failed" });

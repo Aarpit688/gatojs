@@ -71,7 +71,11 @@ describe("auth.api.signUpEmail", () => {
   it("zwraca 403 gdy publiczna rejestracja wyłączona i brak zaproszenia", async () => {
     await expect(
       auth.api.signUpEmail({ body: signupBody }),
-    ).rejects.toMatchObject({ statusCode: 403 });
+    ).rejects.toMatchObject({
+      status: "FORBIDDEN",
+      statusCode: 403,
+      body: { code: "SIGNUP_DISABLED", message: "Sign-up is disabled" },
+    });
     expect(mockPrisma.invitation.findFirst).not.toHaveBeenCalled();
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
@@ -80,9 +84,16 @@ describe("auth.api.signUpEmail", () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = true;
     mockPrisma.organization.findFirst.mockResolvedValue(null);
 
-    await expect(auth.api.signUpEmail({ body: signupBody })).rejects.toThrow(
-      "Aplikacja nie jest skonfigurowana: uruchom npm run admin:create",
-    );
+    await expect(
+      auth.api.signUpEmail({ body: signupBody }),
+    ).rejects.toMatchObject({
+      status: "INTERNAL_SERVER_ERROR",
+      statusCode: 500,
+      body: {
+        code: "APP_NOT_CONFIGURED",
+        message: "The app is not configured: run npm run admin:create",
+      },
+    });
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
     expect(mockPrisma.account.create).not.toHaveBeenCalled();
     expect(mockPrisma.member.create).not.toHaveBeenCalled();
@@ -180,7 +191,10 @@ describe("auth.api.signUpEmail", () => {
       auth.api.signUpEmail({
         body: { ...signupBody, invitationId: "inv-x" } as typeof signupBody,
       }),
-    ).rejects.toMatchObject({ statusCode: 403 });
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      body: { code: "SIGNUP_DISABLED", message: "Sign-up is disabled" },
+    });
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 

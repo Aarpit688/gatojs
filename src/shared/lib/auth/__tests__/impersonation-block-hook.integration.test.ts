@@ -55,7 +55,7 @@ import {
 
 const ORIGIN = "http://localhost:3000";
 const BLOCKED_MESSAGE =
-  "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik";
+  "This action is not available while you act as another user";
 
 type Method = "GET" | "POST";
 

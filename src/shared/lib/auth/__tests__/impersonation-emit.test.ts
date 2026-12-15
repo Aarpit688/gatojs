@@ -8,7 +8,7 @@ const { emitEvent, mockLogger, mockPrisma } = vi.hoisted(() => ({
     info: vi.fn(),
     debug: vi.fn(),
   },
-  mockPrisma: { member: { findFirst: vi.fn() } },
+  mockPrisma: { member: { findFirst: vi.fn(), count: vi.fn() } },
 }));
 
 vi.mock("@/shared/lib/events/emit-event", () => ({ emitEvent }));
@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   emitEvent.mockResolvedValue(undefined);
   mockPrisma.member.findFirst.mockResolvedValue(null);
+  mockPrisma.member.count.mockResolvedValue(0);
 });
 
 describe("recordImpersonation without an active organization", () => {
@@ -50,4 +51,33 @@ describe("recordImpersonation without an active organization", () => {
       );
     },
   );
+});
+
+describe("recordImpersonation started", () => {
+  it("logs ids only and keeps the reason out of every logged argument", async () => {
+    await recordImpersonation("started", session());
+
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      "[AUTH] impersonation started",
+      {
+        actorUserId: "u-super",
+        targetUserId: "u-target",
+        organizationId: "org-a",
+      },
+    );
+    expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(
+      "TICKET-42",
+    );
+    expect(JSON.stringify(mockLogger.error.mock.calls)).not.toContain(
+      "TICKET-42",
+    );
+  });
+
+  it("still passes the reason to the event payload", async () => {
+    await recordImpersonation("started", session());
+
+    expect(emitEvent).toHaveBeenCalledTimes(1);
+    const payload = emitEvent.mock.calls[0]?.[2];
+    expect(payload).toMatchObject({ reason: "TICKET-42" });
+  });
 });

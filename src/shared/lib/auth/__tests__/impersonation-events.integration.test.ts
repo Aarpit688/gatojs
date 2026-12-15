@@ -223,19 +223,19 @@ describe("impersonation start on the real auth, audit-logs disabled", () => {
     });
   });
 
-  it("the [AUTH] impersonation started line carries the reason", async () => {
+  it("the [AUTH] impersonation started line does not carry the reason", async () => {
     const info = vi.spyOn(logger, "info");
 
     await startAs(world.superadminHeaders, world.target.id);
 
     const lines = infoLines(info, "[AUTH] impersonation started");
     expect(lines).toHaveLength(1);
-    expect(lines[0]?.[1]).toMatchObject({
+    expect(lines[0]?.[1]).toEqual({
       actorUserId: world.superadmin.id,
       targetUserId: world.target.id,
       organizationId: world.orgA.id,
-      reason: "TICKET-42",
     });
+    expect(JSON.stringify(info.mock.calls)).not.toContain("TICKET-42");
   });
 
   it("later requests of the impersonation session do not emit again", async () => {

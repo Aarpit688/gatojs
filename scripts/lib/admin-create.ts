@@ -16,6 +16,7 @@ export type AdminCreateOptions = {
   name?: string;
   orgName?: string;
   yes: boolean;
+  interactive: boolean;
   confirm: (question: string) => Promise<boolean>;
 };
 
@@ -26,6 +27,9 @@ export type AdminCreateResult = {
   createdOrganization: boolean;
   generatedPassword: string | null;
 };
+
+export const NO_TERMINAL_PASSWORD_MESSAGE =
+  "No terminal to show a generated password: pass --password or set ADMIN_PASSWORD";
 
 export class AdminCreateError extends Error {
   constructor(
@@ -79,6 +83,9 @@ async function ensureUser(
 
   if (!existing) {
     const providedPassword = options.password?.trim() ? options.password : null;
+    if (providedPassword === null && !options.interactive) {
+      throw new AdminCreateError(NO_TERMINAL_PASSWORD_MESSAGE, null);
+    }
     const generatedPassword = providedPassword
       ? null
       : randomBytes(15).toString("base64url");

@@ -32,7 +32,8 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
 }));
 vi.mock("@/env", () => ({ env: envMock }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
+  ...(await import("@/test/message-registry")).messageRegistry(),
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
@@ -613,5 +614,60 @@ describe("users impersonation notice subscriber: missing data and formatting", (
     await subscriber.run(startedEvent());
     expect(capture.sent).toHaveLength(1);
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe("users impersonation notice subscriber: log lines carry the organization", () => {
+  it("a session that does not match logs the session id and the organization id", async () => {
+    await subscriber.run(
+      startedEvent({ sessionId: "s-1", sessionUserId: "u-admin" }),
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      "Impersonation notice skipped: session does not match",
+      { sessionId: "s-1", organizationId: "org-acme" },
+    );
+  });
+
+  it("a target without an email logs the session id and the organization id", async () => {
+    await subscriber.run(
+      startedEvent({ sessionId: "s-2", targetUserId: "u-nomail" }),
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      "Impersonation notice skipped: the user has no email",
+      { sessionId: "s-2", organizationId: "org-acme" },
+    );
+  });
+
+  it("a provider failure logs the session id, the code and the organization id", async () => {
+    capture.restore();
+    capture = (await import("@/shared/lib/mail/testing")).captureMail({
+      fail: "mail.provider-failed",
+    });
+
+    await subscriber.run(startedEvent({ sessionId: "s-3" }));
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith("Impersonation notice was not sent", {
+      sessionId: "s-3",
+      code: "mail.provider-failed",
+      organizationId: "org-acme",
+    });
+  });
+
+  it("a failing lookup logs the session id, the organization id and the error", async () => {
+    tables.failUserLookup = true;
+
+    await subscriber.run(startedEvent({ sessionId: "s-4" }));
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith("Impersonation notice failed", {
+      sessionId: "s-4",
+      organizationId: "org-acme",
+      err: expect.objectContaining({ message: "database is down" }),
+    });
   });
 });

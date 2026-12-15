@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakePrisma, type FakePrisma } from "@/test/fake-prisma";
 
-const { database } = vi.hoisted(() => ({
+const { database, mockLogger } = vi.hoisted(() => ({
   database: { prisma: null as unknown as Record<string, unknown> },
+  mockLogger: { error: vi.fn() },
 }));
 
 vi.mock("@/shared/lib/prisma", () => ({
@@ -11,7 +12,7 @@ vi.mock("@/shared/lib/prisma", () => ({
     { get: (_target, key: string) => database.prisma[key] },
   ),
 }));
-vi.mock("@/shared/lib/logger", () => ({ logger: { error: vi.fn() } }));
+vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 
 import { getDefaultActiveOrganizationId } from "../default-organization-query";
 
@@ -62,6 +63,7 @@ function seed() {
 
 describe("getDefaultActiveOrganizationId", () => {
   beforeEach(() => {
+    mockLogger.error.mockClear();
     seed();
   });
 
@@ -111,8 +113,14 @@ describe("getDefaultActiveOrganizationId", () => {
   });
 
   it("błąd bazy nie blokuje logowania → null", async () => {
-    prisma.member.findFirst.mockRejectedValueOnce(new Error("db down"));
+    const failure = new Error("db down");
+    prisma.member.findFirst.mockRejectedValueOnce(failure);
     await expect(getDefaultActiveOrganizationId("u1")).resolves.toBeNull();
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[AUTH] Failed to resolve active organization",
+      { userId: "u1", err: failure },
+    );
   });
 
   it("błąd bazy przy wyborze organizacji superadmina → null", async () => {

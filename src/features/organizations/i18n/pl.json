@@ -62,5 +62,15 @@
     "timezone-failed": "Nie udało się zmienić strefy czasowej",
     "timezone-denied": "Brak uprawnień do zmiany ustawień organizacji",
     "timezone-invalid": "Nieprawidłowa strefa czasowa"
+  },
+  "emails": {
+    "invitation": {
+      "subject": "Zaproszenie do {organizationName}",
+      "greeting": "Cześć,",
+      "body": "Zaproszono Cię do organizacji {organizationName}.",
+      "body-with-inviter": "{inviterName} zaprasza Cię do organizacji {organizationName}.",
+      "button": "Przyjmij zaproszenie",
+      "footer": "Jeśli nie spodziewałeś się tej wiadomości, zignoruj ją."
+    }
   }
 }

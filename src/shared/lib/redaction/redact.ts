@@ -1,5 +1,5 @@
 import { maskEmail } from "./mask-email";
-import { isSensitiveKey } from "./sensitive-keys";
+import { isRedactedKey, isSensitiveKey } from "./sensitive-keys";
 
 export const REDACTED = "[REDACTED]";
 
@@ -135,7 +135,7 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
     const record = Object.fromEntries(
       kept.map(([key, entry]) => [
         maskAddresses(key),
-        isSensitiveKey(key, options.sensitiveKeys)
+        isRedactedKey(key, options.sensitiveKeys)
           ? REDACTED
           : visitChild(entry),
       ]),

@@ -139,7 +139,6 @@ describe("logger redaction: JSON output", () => {
     "accessToken",
     "Authorization",
     "cookie",
-    "sessionId",
     "privateKey",
     "hashedKey",
     "client_secret",
@@ -151,6 +150,27 @@ describe("logger redaction: JSON output", () => {
     logger.info("m", { [key]: "value-1" });
 
     expect(firstLine(output)[key]).toBe("[REDACTED]");
+  });
+
+  it("keeps identifiers readable and redacts secret shapes", async () => {
+    stubProduction();
+    const output = spyOnOutputs();
+    const logger = await freshLogger();
+
+    logger.info("x", {
+      sessionId: "s-1",
+      apiKeyId: "k-1",
+      purposeKey: "avatar",
+      sessionToken: "abc",
+      invitationId: "inv-1",
+    });
+
+    const line = firstLine(output);
+    expect(line.sessionId).toBe("s-1");
+    expect(line.apiKeyId).toBe("k-1");
+    expect(line.purposeKey).toBe("avatar");
+    expect(line.sessionToken).toBe("[REDACTED]");
+    expect(line.invitationId).toBe("[REDACTED]");
   });
 
   it("redacts credentials in a connection string in the message", async () => {

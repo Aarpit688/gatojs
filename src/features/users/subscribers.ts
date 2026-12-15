@@ -1,4 +1,5 @@
 import { defaultLocale } from "@/i18n/config";
+import { MessageOverrideError } from "@/i18n/message-overrides";
 import { defineSubscribers, type EventOf } from "@/shared/lib/events";
 import { logger } from "@/shared/lib/logger";
 import { sendEmail } from "@/shared/lib/mail";
@@ -33,6 +34,7 @@ async function notifyTarget(event: StartedEvent) {
   if (!session || session.userId !== targetUserId || !session.impersonatedBy) {
     logger.warn("Impersonation notice skipped: session does not match", {
       sessionId,
+      organizationId: event.organizationId,
     });
     return;
   }
@@ -46,6 +48,7 @@ async function notifyTarget(event: StartedEvent) {
   if (!target.email) {
     logger.warn("Impersonation notice skipped: the user has no email", {
       sessionId,
+      organizationId: event.organizationId,
     });
     return;
   }
@@ -80,6 +83,7 @@ async function notifyTarget(event: StartedEvent) {
     logger.error("Impersonation notice was not sent", {
       sessionId,
       code: result.code,
+      organizationId: event.organizationId,
     });
   }
 }
@@ -98,7 +102,20 @@ async function handleStarted(event: StartedEvent) {
     try {
       await notifyTarget(event);
     } catch (error) {
-      logger.error("Impersonation notice failed", { sessionId, err: error });
+      if (error instanceof MessageOverrideError) {
+        logger.error("Impersonation notice failed: invalid message overrides", {
+          sessionId,
+          organizationId: event.organizationId,
+          code: "MESSAGE_OVERRIDES_INVALID",
+          err: error,
+        });
+        return;
+      }
+      logger.error("Impersonation notice failed", {
+        sessionId,
+        organizationId: event.organizationId,
+        err: error,
+      });
     }
   });
 }

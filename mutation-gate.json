@@ -58,13 +58,6 @@
       "reason": "log only: the log text and payload are not a contract"
     },
     {
-      "file": "src/features/organizations/services/queries/default-organization-query.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{\n      err: error,\n    }",
-      "replacement": "{}",
-      "reason": "log only: the log text and payload are not a contract"
-    },
-    {
       "file": "src/features/organizations/services/queries/organization-queries.ts",
       "mutator": "ObjectLiteral",
       "original": "{ createdAt: \"asc\" }",
@@ -84,20 +77,6 @@
       "original": "{ createdAt: \"desc\" }",
       "replacement": "{}",
       "reason": "UI list display order; the spec does not define an order"
-    },
-    {
-      "file": "src/features/organizations/services/signup-membership.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{\n    message: \"Zaproszenie jest nieprawidłowe lub wygasło\",\n  }",
-      "replacement": "{}",
-      "reason": "message only: the test checks the error status/type, the message text is not a contract"
-    },
-    {
-      "file": "src/features/organizations/services/signup-membership.ts",
-      "mutator": "StringLiteral",
-      "original": "\"Zaproszenie jest nieprawidłowe lub wygasło\"",
-      "replacement": "\"\"",
-      "reason": "message only: the test checks the error status/type, the message text is not a contract"
     },
     {
       "file": "src/features/users/services/commands/impersonation-commands.ts",
@@ -170,13 +149,6 @@
       "reason": "equivalent: unreachable fallback, resetPasswordTokenExpiresIn is set in auth/index.ts"
     },
     {
-      "file": "src/shared/lib/auth/admin-access.ts",
-      "mutator": "StringLiteral",
-      "original": "\"Rolę superadmin może nadać tylko superadmin\"",
-      "replacement": "\"\"",
-      "reason": "message only: the test checks status 403, the message text is not a contract"
-    },
-    {
       "file": "src/shared/lib/auth/admin-guard.ts",
       "mutator": "StringLiteral",
       "original": "\"\"",
@@ -217,13 +189,6 @@
       "original": "\"Failed to update API key lastUsedAt\"",
       "replacement": "\"\"",
       "reason": "log only: text of the warning about a failed lastUsedAt update"
-    },
-    {
-      "file": "src/features/api-keys/services/authenticate-api-key.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{\n        apiKeyId,\n        error: error instanceof Error ? error.message : String(error),\n      }",
-      "replacement": "{}",
-      "reason": "log only: context of the warning about a failed lastUsedAt update; authentication behaves the same"
     },
     {
       "file": "src/shared/lib/tenant-scope/tenant-scope.ts",

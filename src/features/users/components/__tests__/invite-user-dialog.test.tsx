@@ -205,7 +205,7 @@ describe("InviteUserDialog", () => {
       const confirmation = await findServiceModeDialog();
       expect(
         confirmation.getByText(
-          "Zmieniasz dane organizacji Acme Sp. z o.o. jako serwis Web Amigos.",
+          "Zmieniasz dane organizacji Acme Sp. z o.o. w trybie serwisowym.",
         ),
       ).toBeInTheDocument();
       expect(mockInviteUserCommand).not.toHaveBeenCalled();

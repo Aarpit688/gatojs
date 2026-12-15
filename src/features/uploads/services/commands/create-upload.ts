@@ -100,7 +100,11 @@ export async function createUpload(
   try {
     await putObject(scope, key, prepared.bytes, prepared.mimeType);
   } catch (error) {
-    logger.error("upload putObject failed", { err: error });
+    logger.error("upload putObject failed", {
+      organizationId: context.organizationId,
+      uploadId: id,
+      err: error,
+    });
     return failure(500, "storage_failed");
   }
 
@@ -119,9 +123,18 @@ export async function createUpload(
       },
     });
   } catch (error) {
-    logger.error("upload record create failed", { err: error });
+    logger.error("upload record create failed", {
+      organizationId: context.organizationId,
+      uploadId: id,
+      err: error,
+    });
     await deleteObject(scope, key).catch((cleanupError: unknown) => {
-      logger.error("upload rollback failed", { err: cleanupError, key });
+      logger.error("upload rollback failed", {
+        organizationId: context.organizationId,
+        uploadId: id,
+        key,
+        err: cleanupError,
+      });
     });
     return failure(500, "storage_failed");
   }

@@ -114,6 +114,144 @@ describe("attachWorkerListeners", () => {
   });
 });
 
+function billingSetup() {
+  const emitter = new EventEmitter();
+  const log = recordingLogger();
+  const reported: FailedJob[] = [];
+  attachWorkerListeners(emitter as unknown as Worker, {
+    job: "billing.sync",
+    log,
+    reporter: {
+      report: async (job) => {
+        reported.push(job);
+        return true;
+      },
+    },
+  });
+  return { emitter, log, reported };
+}
+
+function billingJob(overrides: Partial<FailedJob> = {}): FailedJob {
+  return failedJob({
+    id: "42",
+    name: "billing.sync",
+    attemptsMade: 1,
+    finishedOn: undefined,
+    data: {
+      v: 1,
+      organizationId: "org-a",
+      actorUserId: null,
+      serviceMode: false,
+      cause: null,
+      trace: null,
+      failedReportedAt: null,
+      payload: {},
+    },
+    ...overrides,
+  });
+}
+
+describe("attachWorkerListeners: every failed attempt is logged", () => {
+  it("logs a retried attempt at warn with the error name only and does not report it", () => {
+    const { emitter, log, reported } = billingSetup();
+
+    emitter.emit("failed", billingJob(), new TypeError("card 4242 declined"));
+
+    expect(log.entries).toStrictEqual([
+      {
+        level: "warn",
+        message: "job attempt failed",
+        attributes: {
+          job: "billing.sync",
+          jobId: "42",
+          attempt: 1,
+          final: false,
+          organizationId: "org-a",
+          error: "TypeError",
+        },
+      },
+    ]);
+    expect(JSON.stringify(log.entries)).not.toContain("4242");
+    expect(reported).toStrictEqual([]);
+  });
+
+  it("logs the last attempt at error and reports it once", () => {
+    const { emitter, log, reported } = billingSetup();
+    const job = billingJob({ attemptsMade: 3, finishedOn: 1_765_800_000_000 });
+
+    emitter.emit("failed", job, new TypeError("card 4242 declined"));
+
+    expect(log.entries).toStrictEqual([
+      {
+        level: "error",
+        message: "job attempt failed",
+        attributes: {
+          job: "billing.sync",
+          jobId: "42",
+          attempt: 3,
+          final: true,
+          organizationId: "org-a",
+          error: "TypeError",
+        },
+      },
+    ]);
+    expect(JSON.stringify(log.entries)).not.toContain("4242");
+    expect(reported).toStrictEqual([job]);
+  });
+
+  it("logs organizationId null when the data is not an envelope", () => {
+    const { emitter, log } = billingSetup();
+
+    emitter.emit(
+      "failed",
+      billingJob({ data: { not: "an envelope" } }),
+      new Error("x"),
+    );
+
+    expect(log.entries).toStrictEqual([
+      {
+        level: "warn",
+        message: "job attempt failed",
+        attributes: {
+          job: "billing.sync",
+          jobId: "42",
+          attempt: 1,
+          final: false,
+          organizationId: null,
+          error: "Error",
+        },
+      },
+    ]);
+  });
+
+  it("logs a failed event without a job at warn with the job and error name", () => {
+    const { emitter, log, reported } = billingSetup();
+
+    emitter.emit("failed", undefined, new Error("x"));
+
+    expect(log.entries).toStrictEqual([
+      {
+        level: "warn",
+        message: "job attempt failed",
+        attributes: { job: "billing.sync", error: "Error" },
+      },
+    ]);
+    expect(reported).toStrictEqual([]);
+  });
+
+  it("never puts the payload in the log", () => {
+    const { emitter, log } = billingSetup();
+    const job = billingJob();
+    (job.data as { payload: Record<string, unknown> }).payload = {
+      note: "payload-secret-77",
+    };
+
+    emitter.emit("failed", job, new Error("x"));
+
+    expect(JSON.stringify(log.entries)).not.toContain("payload-secret-77");
+  });
+});
+
 describe("workerTimingOptions", () => {
   it("passes both overrides as BullMQ options", () => {
     expect(workerTimingOptions(1000, 500)).toStrictEqual({

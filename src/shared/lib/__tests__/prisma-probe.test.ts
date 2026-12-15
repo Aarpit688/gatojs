@@ -64,21 +64,23 @@ afterEach(() => {
 });
 
 describe("prisma client creation", () => {
-  it("creates the client with exactly the adapter in production", async () => {
+  it("creates the client with the adapter and minimal error format in production", async () => {
     await loadPrisma("production");
 
     expect(mocks.PrismaClient).toHaveBeenCalledTimes(1);
     expect(mocks.PrismaClient).toHaveBeenCalledWith({
       adapter: { adapterName: "pg" },
+      errorFormat: "minimal",
     });
     expect(mocks.baseClient.$on).not.toHaveBeenCalled();
   });
 
-  it("creates the client with exactly the adapter under test", async () => {
+  it("creates the client with the adapter and minimal error format under test", async () => {
     await loadPrisma("test");
 
     expect(mocks.PrismaClient).toHaveBeenCalledWith({
       adapter: { adapterName: "pg" },
+      errorFormat: "minimal",
     });
     expect(mocks.baseClient.$on).not.toHaveBeenCalled();
   });
@@ -86,6 +88,9 @@ describe("prisma client creation", () => {
   it("emits query events as events in development", async () => {
     await loadPrisma("development");
 
+    expect(mocks.PrismaClient.mock.calls[0]?.[0]).not.toHaveProperty(
+      "errorFormat",
+    );
     expect(mocks.PrismaClient).toHaveBeenCalledWith({
       adapter: { adapterName: "pg" },
       log: [{ emit: "event", level: "query" }],

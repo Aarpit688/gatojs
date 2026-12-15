@@ -36,6 +36,8 @@ export async function trackServiceModeEntry(session: {
     });
   } catch (error) {
     logger.error("[AUTH] Failed to track service mode entry", {
+      organizationId,
+      userId: session.userId,
       err: error,
     });
   }

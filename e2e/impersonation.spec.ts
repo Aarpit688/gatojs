@@ -261,9 +261,10 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
       return { status: response.status, body: await response.json() };
     }, userId);
     expect(result.status).toBe(403);
-    expect(result.body.message).toBe(
-      "Ta akcja jest dostępna tylko w panelu użytkowników",
-    );
+    expect(result.body).toMatchObject({
+      code: "ADMIN_PANEL_ONLY",
+      message: "This action is only available in the users panel",
+    });
   });
 
   test("6: an expired impersonation session lands on sign-in", async ({

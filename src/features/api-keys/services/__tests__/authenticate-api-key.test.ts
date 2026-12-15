@@ -301,5 +301,9 @@ describe("authenticateApiKey: kontekst i lastUsedAt", () => {
         mockLogger.warn.mock.calls.length + mockLogger.error.mock.calls.length;
       expect(logged).toBe(1);
     });
+    expect(mockLogger.warn).toHaveBeenCalledWith(
+      "Failed to update API key lastUsedAt",
+      { apiKeyId: "key-1", organizationId: "org-a", error: "write failed" },
+    );
   });
 });

@@ -94,7 +94,27 @@ const EMPTY_CONFIG_IMPORT =
 const SERVER_REGISTRY_HEAD = [
   HEADER,
   EMPTY_CONFIG_IMPORT,
+  'import type { Locale } from "@/i18n/config";',
   'import { createEnv } from "@gatojs/env";',
+];
+const MESSAGE_LOADER_TYPE =
+  "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };";
+const MESSAGES_OPEN =
+  "export const moduleMessages: Record<Locale, MessageLoader[]> = {";
+const CORE_MESSAGES_PL = [
+  "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {",
+  '  pl: () => import("@/app/messages/pl.json").then((m) => m.default),',
+  "};",
+];
+const OVERRIDES_NULL = "export const projectMessageOverrides = null;";
+const EMPTY_MESSAGE_BLOCK = [
+  MESSAGE_LOADER_TYPE,
+  ...CORE_MESSAGES_PL,
+  MESSAGES_OPEN,
+  "  pl: [],",
+  "};",
+  "export const messageNamespaces = [] as const;",
+  OVERRIDES_NULL,
 ];
 const COMMAND_HOOK_REGISTRY_IMPORT =
   'import { commandHookRegistry } from "@/shared/lib/commands/define-command";';
@@ -110,17 +130,10 @@ const ENV_EXPORT = "export const env = createEnv(moduleEnvSchemas);";
 const EMPTY_SERVER = [
   HEADER,
   EMPTY_CONFIG_IMPORT,
-  'import type { Locale } from "@/i18n/config";',
   'import { slotRegistry } from "@/shared/lib/modules/slots";',
   "",
   'export * from "@/server-registry.generated";',
   "export const moduleSlots = slotRegistry({ slots: [], clientSlots: [] }, gatoConfig);",
-  "",
-  "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
-  "",
-  "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
-  "  pl: [],",
-  "};",
   "",
 ].join("\n");
 
@@ -166,6 +179,15 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleCommandHooks = commandHookRegistry({ modules: [alphaModule], hooks: [] }, gatoConfig);",
         "export const moduleSetups: never[] = [];",
         ...EMPTY_JOB_LISTS,
+        MESSAGE_LOADER_TYPE,
+        ...CORE_MESSAGES_PL,
+        MESSAGES_OPEN,
+        "  pl: enabledEntries<MessageLoader>([",
+        '    { module: "gamma", value: { key: "gamma", load: () => import("@/features/gamma/i18n/pl.json").then((m) => m.default) } },',
+        "  ], gatoConfig),",
+        "};",
+        'export const messageNamespaces = ["gamma"] as const;',
+        OVERRIDES_NULL,
         ENV_EXPORT,
         "",
       ].join("\n"),
@@ -174,20 +196,10 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
       [
         HEADER,
         EMPTY_CONFIG_IMPORT,
-        'import type { Locale } from "@/i18n/config";',
-        'import { enabledEntries } from "@/shared/lib/modules/gato-config";',
         'import { slotRegistry } from "@/shared/lib/modules/slots";',
         "",
         'export * from "@/server-registry.generated";',
         "export const moduleSlots = slotRegistry({ slots: [], clientSlots: [] }, gatoConfig);",
-        "",
-        "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
-        "",
-        "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
-        "  pl: enabledEntries<MessageLoader>([",
-        '    { module: "gamma", value: { key: "gamma", load: () => import("@/features/gamma/i18n/pl.json").then((m) => m.default) } },',
-        "  ], gatoConfig),",
-        "};",
         "",
       ].join("\n"),
     );
@@ -351,6 +363,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleCommandHooks = commandHookRegistry({ modules: [], hooks: [] }, gatoConfig);",
         "export const moduleSetups: never[] = [];",
         ...EMPTY_JOB_LISTS,
+        ...EMPTY_MESSAGE_BLOCK,
         ENV_EXPORT,
         "",
       ].join("\n"),
@@ -386,6 +399,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleCommandHooks = commandHookRegistry({ modules: [], hooks: [] }, gatoConfig);",
         'export const moduleSetups = enabledModuleEntries([{ module: "alpha", version: "1.2.0", value: alphaSetup }], gatoConfig);',
         ...EMPTY_JOB_LISTS,
+        ...EMPTY_MESSAGE_BLOCK,
         ENV_EXPORT,
         "",
       ].join("\n"),
@@ -435,6 +449,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         'export const moduleSchedules = [{ module: "invoices", value: invoicesSchedules }];',
         'export const jobRuntimes = enabledEntries([{ module: "jobs", value: jobsJobRuntime }], gatoConfig);',
         "export const moduleMailAttachmentSources: never[] = [];",
+        ...EMPTY_MESSAGE_BLOCK,
         ENV_EXPORT,
         "",
       ].join("\n"),
@@ -568,7 +583,6 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
       [
         HEADER,
         EMPTY_CONFIG_IMPORT,
-        'import type { Locale } from "@/i18n/config";',
         'import { slotRegistry } from "@/shared/lib/modules/slots";',
         'import * as alphaSlots from "@/features/alpha/slots";',
         'import * as alphaClientSlots from "@/features/alpha/client-slots";',
@@ -576,12 +590,6 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "",
         'export * from "@/server-registry.generated";',
         'export const moduleSlots = slotRegistry({ slots: [{ module: "alpha", value: alphaSlots }], clientSlots: [{ module: "alpha", value: alphaClientSlots }, { module: "beta", value: betaClientSlots }] }, gatoConfig);',
-        "",
-        "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
-        "",
-        "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
-        "  pl: [],",
-        "};",
         "",
       ].join("\n"),
     );
@@ -649,6 +657,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         'export const moduleCommandHooks = commandHookRegistry({ modules: [alphaModule, gammaModule], hooks: [{ module: "alpha", value: alphaCommandHooks }, { module: "beta", value: betaCommandHooks }] }, gatoConfig);',
         "export const moduleSetups: never[] = [];",
         ...EMPTY_JOB_LISTS,
+        ...EMPTY_MESSAGE_BLOCK,
         ENV_EXPORT,
         "",
       ].join("\n"),
@@ -896,6 +905,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const moduleCommandHooks = commandHookRegistry({ modules: [], hooks: [] }, gatoConfig);",
         "export const moduleSetups: never[] = [];",
         ...EMPTY_JOB_LISTS,
+        ...EMPTY_MESSAGE_BLOCK,
         ENV_EXPORT,
         "",
       ].join("\n"),

@@ -240,7 +240,7 @@ describe("the emails catalog kind: EXTENSION_POINTS.md", () => {
     ]);
   });
 
-  it("orders the headings Mail, Email templates, Dev console tabs", () => {
+  it("orders the headings Email templates, Messages, Dev console tabs", () => {
     const headings = renderExtensionPointsMarkdown({
       ...EMPTY,
       emails: [PASSWORD_RESET],
@@ -248,8 +248,8 @@ describe("the emails catalog kind: EXTENSION_POINTS.md", () => {
       .split("\n")
       .filter((line) => line.startsWith("## "));
     expect(headings.slice(-3)).toEqual([
-      "## Mail",
       "## Email templates",
+      "## Messages",
       "## Dev console tabs",
     ]);
   });

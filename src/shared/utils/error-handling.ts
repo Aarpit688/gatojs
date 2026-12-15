@@ -46,7 +46,7 @@ export function handleCommandError(
     throw error;
   }
   if (error instanceof DomainError) {
-    logger.warn(fallbackLabel(fallback), { err: error });
+    logger.info(fallbackLabel(fallback), { err: error });
     return error.code === undefined
       ? { success: false, error: error.message }
       : { success: false, code: error.code, error: error.code };
