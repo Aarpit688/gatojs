@@ -1082,7 +1082,10 @@ describe("attachment read failure logging", () => {
   it("leaves the organization id out when the mail has none", async () => {
     read.mockRejectedValue(new TypeError("x"));
 
-    await sendRaw({ delivery: "direct", attachments: [REFERENCE] });
+    await sendRaw({
+      delivery: "direct",
+      attachments: [{ ...REFERENCE, organizationId: null }],
+    });
 
     expect(error).toHaveBeenCalledWith(FAILURE_LINE, {
       toMasked: "an*@example.com",

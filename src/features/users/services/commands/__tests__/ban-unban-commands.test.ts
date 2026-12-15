@@ -148,10 +148,12 @@ function writeCalls(): unknown[] {
   ];
 }
 
-function expectNothingHappened() {
+function expectNothingHappened(failureLabel?: string) {
   expect(writeCalls()).toEqual([]);
   expect(emitted).toEqual([]);
-  expect(mockLogger.info).not.toHaveBeenCalled();
+  expect(mockLogger.info.mock.calls.map(([message]) => message)).toEqual(
+    failureLabel === undefined ? [] : [failureLabel],
+  );
   expect(mockRevalidatePath).not.toHaveBeenCalled();
 }
 
@@ -901,6 +903,7 @@ type CommandCase = {
   inputFor: (userId: string) => unknown;
   eligible: typeof NOT_SUSPENDED_USER;
   eventName: string;
+  failureLabel: string;
 };
 
 const COMMANDS: CommandCase[] = [
@@ -910,6 +913,7 @@ const COMMANDS: CommandCase[] = [
     inputFor: (userId) => ({ ...BAN_INPUT, userId }),
     eligible: NOT_SUSPENDED_USER,
     eventName: "users.banned",
+    failureLabel: "users.ban-failed",
   },
   {
     name: "users.unban",
@@ -917,6 +921,7 @@ const COMMANDS: CommandCase[] = [
     inputFor: (userId) => ({ userId }),
     eligible: SUSPENDED_USER,
     eventName: "users.unbanned",
+    failureLabel: "users.unban-failed",
   },
 ];
 
@@ -1040,7 +1045,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
         expect(result).toEqual(FAILURES.denied[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-        expectNothingHappened();
+        expectNothingHappened(command.failureLabel);
         const refusals = mockLogger.warn.mock.calls.filter(
           ([message]) => message === "global admin access refused",
         );
@@ -1065,7 +1070,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
       expect(result).toEqual(FAILURES.impersonating[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-      expectNothingHappened();
+      expectNothingHappened(command.failureLabel);
     });
 
     it("an impersonated session of a non-admin is reported as impersonation, not as denied", async () => {
@@ -1092,7 +1097,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
         expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-        expectNothingHappened();
+        expectNothingHappened(command.failureLabel);
       },
     );
 
@@ -1125,7 +1130,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
 
         expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-        expectNothingHappened();
+        expectNothingHappened(command.failureLabel);
       },
     );
 
@@ -1136,7 +1141,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       });
 
       expect(result).toEqual(SERVICE_MODE_RESULT);
-      expectNothingHappened();
+      expectNothingHappened(command.failureLabel);
     });
   });
 
@@ -1149,7 +1154,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     });
 
     expect(stale).toEqual(SERVICE_MODE_RESULT);
-    expectNothingHappened();
+    expectNothingHappened(command.failureLabel);
   });
 
   describe.each(LOCALES)("invalid input under %s", (locale: Locale) => {
@@ -1195,7 +1200,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
           success: false,
           error: "Konto rozliczeniowe",
         });
-        expectNothingHappened();
+        expectNothingHappened(command.failureLabel);
       },
     );
   });
@@ -1307,6 +1312,6 @@ describe("users.unban: a before hook", () => {
     const result = await unbanUserCommand({ userId: "u1" });
 
     expect(result).toEqual({ success: false, error: "Konto rozliczeniowe" });
-    expectNothingHappened();
+    expectNothingHappened("users.unban-failed");
   });
 });

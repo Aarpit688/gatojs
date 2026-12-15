@@ -31,6 +31,9 @@ vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
 }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: { organization: { findFirst: async () => ({ name: "Org A" }) } },
+}));
 vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/server-registry.generated", () => ({
   moduleJobs: [],

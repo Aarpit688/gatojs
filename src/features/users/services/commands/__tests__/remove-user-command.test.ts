@@ -141,11 +141,13 @@ function writeCalls(): unknown[] {
   ];
 }
 
-function expectNothingHappened() {
+function expectNothingHappened(failureLabel?: string) {
   expect(mockRevalidatePath).not.toHaveBeenCalled();
   expect(writeCalls()).toEqual([]);
   expect(emitted).toEqual([]);
-  expect(mockLogger.info).not.toHaveBeenCalled();
+  expect(mockLogger.info.mock.calls.map(([message]) => message)).toEqual(
+    failureLabel === undefined ? [] : [failureLabel],
+  );
 }
 
 function accountActionLogs(): unknown[][] {
@@ -602,7 +604,7 @@ describe("users.remove: access and refusals", () => {
 
         expect(result).toEqual(FAILURES.denied[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-        expectNothingHappened();
+        expectNothingHappened("users.remove-failed");
       },
     );
 
@@ -613,7 +615,7 @@ describe("users.remove: access and refusals", () => {
 
       expect(result).toEqual(FAILURES.impersonating[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-      expectNothingHappened();
+      expectNothingHappened("users.remove-failed");
     });
   });
 
@@ -642,7 +644,7 @@ describe("users.remove: access and refusals", () => {
 
         expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
-        expectNothingHappened();
+        expectNothingHappened("users.remove-failed");
       },
     );
 
@@ -663,7 +665,7 @@ describe("users.remove: access and refusals", () => {
       );
 
       expect(result).toEqual(SERVICE_MODE_RESULT);
-      expectNothingHappened();
+      expectNothingHappened("users.remove-failed");
     });
 
     it("a confirmation that does not say it is confirmed is refused", async () => {
@@ -673,7 +675,7 @@ describe("users.remove: access and refusals", () => {
       );
 
       expect(result).toEqual(SERVICE_MODE_RESULT);
-      expectNothingHappened();
+      expectNothingHappened("users.remove-failed");
     });
   });
 
@@ -684,7 +686,7 @@ describe("users.remove: access and refusals", () => {
     );
 
     expect(result).toEqual(SERVICE_MODE_RESULT);
-    expectNothingHappened();
+    expectNothingHappened("users.remove-failed");
   });
 });
 
@@ -733,7 +735,7 @@ describe("users.remove: a before hook", () => {
       const result = await removeUserCommand({ userId: "u1" });
 
       expect(result).toEqual({ success: false, error: "Usuwanie zablokowane" });
-      expectNothingHappened();
+      expectNothingHappened("users.remove-failed");
     },
   );
 });
