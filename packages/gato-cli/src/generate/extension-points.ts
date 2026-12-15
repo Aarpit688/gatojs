@@ -360,8 +360,20 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
   ],
 ];
 
+const MESSAGES_SECTION: readonly [string, string] = [
+  "Messages",
+  "Override any message of core and modules per locale in `src/gato.messages.ts` with `defineMessageOverrides`; keys live in `src/app/messages/` and `src/features/<module>/i18n/`. Email copy is under `<module>.emails.<name>`.",
+];
+
 const MARKDOWN_INTRO =
   "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.agents/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `gatoFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
+
+function renderTextSection([heading, sentence]: readonly [
+  string,
+  string,
+]): string[] {
+  return [`## ${heading}`, "", sentence, ""];
+}
 
 function renderMarkdownTable(rows: CatalogRow[]): string[] {
   if (rows.length === 0) {
@@ -393,6 +405,7 @@ export function renderExtensionPointsMarkdown(
       "",
       ...renderMarkdownTable(catalog[kind]),
       "",
+      ...(kind === "emails" ? renderTextSection(MESSAGES_SECTION) : []),
     ]),
   ].join("\n");
 }
