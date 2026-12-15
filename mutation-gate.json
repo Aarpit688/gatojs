@@ -123,13 +123,6 @@
     {
       "file": "src/shared/lib/auth/org-context.ts",
       "mutator": "StringLiteral",
-      "original": "\"User is not a member of the active organization\"",
-      "replacement": "\"\"",
-      "reason": "message only: NoOrganizationError is detected with instanceof, not by name/message"
-    },
-    {
-      "file": "src/shared/lib/auth/org-context.ts",
-      "mutator": "StringLiteral",
       "original": "\"NoOrganizationError\"",
       "replacement": "\"\"",
       "reason": "message only: NoOrganizationError is detected with instanceof, not by name/message"
