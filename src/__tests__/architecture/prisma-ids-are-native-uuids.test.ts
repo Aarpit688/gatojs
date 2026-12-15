@@ -58,6 +58,85 @@ describe("every Prisma id is a native uuid with an explicit version", () => {
   });
 });
 
+function repositorySchemaWithout(
+  relative: string,
+  line: string,
+): { path: string; text: string }[] {
+  return repositorySchemaFiles().map((schema) => {
+    if (schema.path !== relative) {
+      return schema;
+    }
+    expect(schema.text).toContain(line);
+    return {
+      path: schema.path,
+      text: schema.text.replace(line, line.replace(" @db.Uuid", "")),
+    };
+  });
+}
+
+describe("id columns without a Prisma relation are native uuids", () => {
+  it("reports Session.impersonatedBy without @db.Uuid", () => {
+    expect(
+      findIdViolations(
+        repositorySchemaWithout(
+          "prisma/schema/auth.prisma",
+          'impersonatedBy       String?  @map("impersonated_by") @db.Uuid',
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/auth.prisma: Session.impersonatedBy must be @db.Uuid",
+    ]);
+  });
+
+  it("reports Session.activeOrganizationId without @db.Uuid", () => {
+    expect(
+      findIdViolations(
+        repositorySchemaWithout(
+          "prisma/schema/auth.prisma",
+          'activeOrganizationId String?  @map("active_organization_id") @db.Uuid',
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/auth.prisma: Session.activeOrganizationId must be @db.Uuid",
+    ]);
+  });
+
+  it("reports AuditLog.impersonatedBy without @db.Uuid", () => {
+    expect(
+      findIdViolations(
+        repositorySchemaWithout(
+          "prisma/schema/audit-logs.prisma",
+          'impersonatedBy String?      @map("impersonated_by") @db.Uuid',
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/audit-logs.prisma: AuditLog.impersonatedBy must be @db.Uuid",
+    ]);
+  });
+
+  it("reports Session.impersonatedBy declared as plain text in a minimal schema", () => {
+    expect(
+      findIdViolations(
+        file(
+          "model Session {\n  id String @id @default(uuid(4)) @db.Uuid\n  impersonatedBy String?\n}",
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/x.prisma: Session.impersonatedBy must be @db.Uuid",
+    ]);
+  });
+
+  it("accepts Session.impersonatedBy with @db.Uuid in a minimal schema", () => {
+    expect(
+      findIdViolations(
+        file(
+          "model Session {\n  id String @id @default(uuid(4)) @db.Uuid\n  impersonatedBy String? @db.Uuid\n}",
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("findIdViolations", () => {
   it("reports a cuid id on a GatoJS model with the uuid(7) message", () => {
     expect(
