@@ -1032,6 +1032,7 @@ describe("attachment read failure logging", () => {
     expect(error).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledWith(FAILURE_LINE, {
       toMasked: "an*@example.com",
+      organizationId: "org-a",
       err: "TypeError",
     });
   });
@@ -1047,6 +1048,7 @@ describe("attachment read failure logging", () => {
 
     expect(error).toHaveBeenCalledWith(FAILURE_LINE, {
       toMasked: "an*@example.com",
+      organizationId: "org-a",
       err: "unknown",
     });
   });
@@ -1072,7 +1074,19 @@ describe("attachment read failure logging", () => {
     expect(error).toHaveBeenCalledWith(FAILURE_LINE, {
       toMasked: "an*@example.com",
       templateId: "test.invoice",
+      organizationId: "org-a",
       err: "Error",
+    });
+  });
+
+  it("leaves the organization id out when the mail has none", async () => {
+    read.mockRejectedValue(new TypeError("x"));
+
+    await sendRaw({ delivery: "direct", attachments: [REFERENCE] });
+
+    expect(error).toHaveBeenCalledWith(FAILURE_LINE, {
+      toMasked: "an*@example.com",
+      err: "TypeError",
     });
   });
 });

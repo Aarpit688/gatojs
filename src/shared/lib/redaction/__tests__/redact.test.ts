@@ -197,7 +197,30 @@ describe("redact edge cases", () => {
   });
 });
 
+describe("redact identifier keys", () => {
+  it("keeps an identifier readable and redacts a secret", () => {
+    expect(redact({ sessionId: "s-1", token: "t" })).toEqual({
+      sessionId: "s-1",
+      token: "[REDACTED]",
+    });
+  });
+});
+
 describe("secretValuesFromEnv", () => {
+  it("keeps variables whose names look like identifiers", () => {
+    expect(
+      secretValuesFromEnv({
+        SESSION_ID: "abcdefgh12",
+        SMTP_PASS: "smtp-pass-value-1",
+      }),
+    ).toEqual(
+      new Map([
+        ["abcdefgh12", "SESSION_ID"],
+        ["smtp-pass-value-1", "SMTP_PASS"],
+      ]),
+    );
+  });
+
   it("keeps sensitive variables and DATABASE_URL with values of 8 characters or more", () => {
     expect(
       secretValuesFromEnv({

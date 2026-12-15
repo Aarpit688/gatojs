@@ -272,17 +272,19 @@ describe("acceptInvitationCommand", () => {
       },
     );
 
-    it("logs one warning carrying the invitation id when accepting rejects", async () => {
+    it("logs one warning without the invitation id when accepting rejects", async () => {
       mockAcceptInvitation.mockRejectedValue(new Error("INVITATION_EXPIRED"));
 
-      await acceptInvitationCommand({ invitationId: "inv-1" });
+      await acceptInvitationCommand({ invitationId: "inv-secret-1" });
 
       expect(mockLogger.warn).toHaveBeenCalledTimes(1);
-      expect(loggedText(mockLogger.warn.mock.calls)).toContain("inv-1");
+      expect(loggedText(mockLogger.warn.mock.calls)).not.toContain(
+        "inv-secret-1",
+      );
       expect(mockLogger.error).not.toHaveBeenCalled();
     });
 
-    it("logs the rejected accept with the exact message, invitation id and error", async () => {
+    it("logs the rejected accept with the exact message, user id and error", async () => {
       const failure = new Error("INVITATION_EXPIRED");
       mockAcceptInvitation.mockRejectedValue(failure);
 
@@ -291,11 +293,32 @@ describe("acceptInvitationCommand", () => {
       expect(mockLogger.warn).toHaveBeenCalledTimes(1);
       expect(mockLogger.warn).toHaveBeenCalledWith(
         "[ORG] Failed to accept invitation",
-        { invitationId: "inv-1", err: failure },
+        { userId: "user-1", err: failure },
       );
     });
 
-    it("logs the rejected activation with the exact message, organization id and error", async () => {
+    it("answers an APIError rejection as an invalid invitation and logs no invitation id", async () => {
+      const failure = new APIError("BAD_REQUEST", { message: "INVALID" });
+      mockAcceptInvitation.mockRejectedValue(failure);
+
+      const result = await acceptInvitationCommand({
+        invitationId: "inv-secret-1",
+      });
+
+      expect(result).toMatchObject({
+        success: false,
+        code: "organizations.invitation-invalid",
+      });
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        "[ORG] Failed to accept invitation",
+        { userId: "user-1", err: failure },
+      );
+      expect(loggedText(mockLogger.warn.mock.calls)).not.toContain(
+        "inv-secret-1",
+      );
+    });
+
+    it("logs the rejected activation with the exact message, organization id, user id and error", async () => {
       const failure = new Error("session store down");
       mockSetActiveOrganization.mockRejectedValue(failure);
 
@@ -304,7 +327,7 @@ describe("acceptInvitationCommand", () => {
       expect(mockLogger.error).toHaveBeenCalledTimes(1);
       expect(mockLogger.error).toHaveBeenCalledWith(
         "[ORG] Failed to set active organization",
-        { organizationId: "org-1", err: failure },
+        { organizationId: "org-1", userId: "user-1", err: failure },
       );
     });
 

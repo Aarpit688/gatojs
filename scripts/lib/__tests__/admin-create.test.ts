@@ -184,10 +184,18 @@ vi.mock("@/server-registry.generated", () => ({
 
 import {
   AdminCreateError,
-  adminCreate,
+  adminCreate as adminCreateWithTerminalChoice,
   slugifyOrgName,
   type AdminCreateOptions,
 } from "../admin-create";
+
+function adminCreate(
+  options: Omit<AdminCreateOptions, "interactive"> & {
+    interactive?: boolean;
+  },
+) {
+  return adminCreateWithTerminalChoice({ interactive: true, ...options });
+}
 
 const yes = { yes: true, confirm: async () => true };
 
@@ -1233,5 +1241,81 @@ describe("slugifyOrgName", () => {
   it("zwraca ascii, małe litery i myślniki", () => {
     expect(slugifyOrgName("  Łódź & Co.  ")).toBe("lodz-co");
     expect(slugifyOrgName("Gato Project")).toBe("gato-project");
+  });
+});
+
+describe("adminCreate: generated password needs a terminal", () => {
+  beforeEach(() => {
+    db.users.length = 0;
+    db.orgs.length = 0;
+    db.members.length = 0;
+    db.seq = 0;
+    mockAuth.api.createUser.mockClear();
+  });
+
+  it("refuses to generate a password without a terminal and creates nothing", async () => {
+    const error = await adminCreate({
+      email: "new@example.com",
+      yes: true,
+      interactive: false,
+      confirm: async () => true,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(AdminCreateError);
+    expect((error as AdminCreateError).message).toBe(
+      "No terminal to show a generated password: pass --password or set ADMIN_PASSWORD",
+    );
+    expect((error as AdminCreateError).generatedPassword).toBeNull();
+    expect(mockAuth.api.createUser).not.toHaveBeenCalled();
+    expect(db.users).toHaveLength(0);
+    expect(db.orgs).toHaveLength(0);
+  });
+
+  it("generates a 20 character password with a terminal", async () => {
+    const result = await adminCreate({
+      email: "new@example.com",
+      yes: true,
+      interactive: true,
+      confirm: async () => true,
+    });
+
+    expect(result.createdUser).toBe(true);
+    expect(result.generatedPassword).toMatch(/^[A-Za-z0-9_-]{20}$/);
+  });
+
+  it("creates the user without a terminal when a password is given", async () => {
+    const result = await adminCreate({
+      email: "new@example.com",
+      password: "S3cure-pass-1",
+      yes: true,
+      interactive: false,
+      confirm: async () => true,
+    });
+
+    expect(result.createdUser).toBe(true);
+    expect(result.generatedPassword).toBeNull();
+    expect(mockAuth.api.createUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves an existing user alone without a terminal", async () => {
+    await adminCreate({
+      email: "admin@example.com",
+      password: "S3cure-pass-1",
+      yes: true,
+      interactive: true,
+      confirm: async () => true,
+    });
+    mockAuth.api.createUser.mockClear();
+
+    const result = await adminCreate({
+      email: "admin@example.com",
+      yes: true,
+      interactive: false,
+      confirm: async () => true,
+    });
+
+    expect(result.createdUser).toBe(false);
+    expect(result.generatedPassword).toBeNull();
+    expect(mockAuth.api.createUser).not.toHaveBeenCalled();
   });
 });

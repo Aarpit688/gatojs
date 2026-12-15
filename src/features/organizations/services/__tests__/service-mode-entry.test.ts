@@ -183,13 +183,21 @@ describe("trackServiceModeEntry", () => {
       }),
     ).resolves.toBeUndefined();
 
-    expect(mockLogger.error).toHaveBeenCalled();
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[AUTH] Failed to track service mode entry",
+      {
+        organizationId: "org-1",
+        userId: "super-1",
+        err: expect.objectContaining({ message: "database down" }),
+      },
+    );
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
 
   it("awaria zapisu wpisu → funkcja kończy się bez wyjątku i błąd w logu", async () => {
     seed({});
-    mockTrackAudit.mockRejectedValue(new Error("sink down"));
+    const failure = new Error("sink down");
+    mockTrackAudit.mockRejectedValue(failure);
 
     await expect(
       trackServiceModeEntry({
@@ -198,6 +206,10 @@ describe("trackServiceModeEntry", () => {
       }),
     ).resolves.toBeUndefined();
 
-    expect(mockLogger.error).toHaveBeenCalled();
+    expect(mockLogger.error).toHaveBeenCalledTimes(1);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "[AUTH] Failed to track service mode entry",
+      { organizationId: "org-1", userId: "super-1", err: failure },
+    );
   });
 });

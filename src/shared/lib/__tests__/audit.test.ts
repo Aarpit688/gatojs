@@ -53,8 +53,9 @@ describe("trackAudit", () => {
   });
 
   it("sink rzuca → trackAudit nie rzuca, drugi sink wywołany, błąd zalogowany z akcją", async () => {
+    const failure = new Error("db down");
     const sinkA = vi.fn<AuditSink>(async () => {
-      throw new Error("db down");
+      throw failure;
     });
     const sinkB = vi.fn<AuditSink>(async () => undefined);
 
@@ -62,10 +63,11 @@ describe("trackAudit", () => {
 
     expect(sinkB).toHaveBeenCalledTimes(1);
     expect(mockLoggerError).toHaveBeenCalledTimes(1);
-    expect(mockLoggerError).toHaveBeenCalledWith(
-      "trackAudit failed",
-      expect.objectContaining({ action: "organization.entered" }),
-    );
+    expect(mockLoggerError).toHaveBeenCalledWith("trackAudit failed", {
+      action: "organization.entered",
+      organizationId: "o1",
+      error: failure,
+    });
   });
 
   it("drugi sink rzuca → pierwszy zdążył, błąd zalogowany raz", async () => {

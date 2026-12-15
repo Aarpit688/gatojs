@@ -67,7 +67,7 @@ describe("handleCommandError — błąd domenowy w eksporcie OpenTelemetry", () 
     vi.unstubAllEnvs();
   });
 
-  it('DomainError → zwraca jego komunikat i oddaje jeden wpis WARN z domyślnym komunikatem i err.type "DomainError"', async () => {
+  it('DomainError → zwraca jego komunikat i oddaje jeden wpis INFO z domyślnym komunikatem i err.type "DomainError"', async () => {
     const { result, records } = await handleKeyCreationError(
       new DomainError("Osiągnięto limit 10 aktywnych kluczy"),
     );
@@ -77,12 +77,12 @@ describe("handleCommandError — błąd domenowy w eksporcie OpenTelemetry", () 
       error: "Osiągnięto limit 10 aktywnych kluczy",
     });
     expect(records).toHaveLength(1);
-    expect(records[0].severityText).toBe("WARN");
+    expect(records[0].severityText).toBe("INFO");
     expect(records[0].body).toBe("Nie udało się utworzyć klucza API");
     expect(records[0].attributes["err.type"]).toBe("DomainError");
   });
 
-  it('podklasa DomainError bez własnego name → ten sam wpis WARN z err.type "DomainError", nie nazwą podklasy', async () => {
+  it('podklasa DomainError bez własnego name → ten sam wpis INFO z err.type "DomainError", nie nazwą podklasy', async () => {
     const { result, records } = await handleKeyCreationError(
       new KeyLimitError("Osiągnięto limit 10 aktywnych kluczy"),
     );
@@ -92,7 +92,7 @@ describe("handleCommandError — błąd domenowy w eksporcie OpenTelemetry", () 
       error: "Osiągnięto limit 10 aktywnych kluczy",
     });
     expect(records).toHaveLength(1);
-    expect(records[0].severityText).toBe("WARN");
+    expect(records[0].severityText).toBe("INFO");
     expect(records[0].body).toBe("Nie udało się utworzyć klucza API");
     expect(records[0].attributes["err.type"]).toBe("DomainError");
   });

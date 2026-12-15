@@ -427,8 +427,10 @@ describe("deleteUploadCommand", () => {
     expect(mockLogger.error).toHaveBeenCalledWith(
       "upload deleteObject failed",
       {
-        err: storageError,
+        organizationId: "org-1",
+        uploadId: UPLOAD_ID,
         key: "orgs/org-1/editor-image/own.jpg",
+        err: storageError,
       },
     );
   });
@@ -452,7 +454,7 @@ describe("deleteUploadCommand", () => {
       expect(mockLogger.error).toHaveBeenCalledTimes(1);
       expect(mockLogger.error).toHaveBeenCalledWith(
         "upload key rejected by storage scope",
-        { uploadId: UPLOAD_ID, err: rejection },
+        { organizationId: "org-1", uploadId: UPLOAD_ID, err: rejection },
       );
     },
   );

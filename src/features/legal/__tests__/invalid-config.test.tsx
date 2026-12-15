@@ -88,9 +88,19 @@ describe("legal module with an invalid project config", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("the banner slot logs the config error once as Invalid legal config", async () => {
-    await renderWithIntl(<BannerSlot locale="pl" />);
+  it("the banner slot logs the config error once per process as Invalid legal config and renders nothing both times", async () => {
+    vi.resetModules();
+    const { default: FreshSlot } =
+      await import("../components/cookie-banner-slot");
+    const FreshBannerSlot = FreshSlot as unknown as ComponentType<{
+      locale: string;
+    }>;
 
+    const first = await renderWithIntl(<FreshBannerSlot locale="pl" />);
+    const second = await renderWithIntl(<FreshBannerSlot locale="pl" />);
+
+    expect(first.container).toBeEmptyDOMElement();
+    expect(second.container).toBeEmptyDOMElement();
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(logger.error).toHaveBeenCalledWith("Invalid legal config", {
       error: expect.objectContaining({

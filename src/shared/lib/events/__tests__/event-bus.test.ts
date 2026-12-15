@@ -261,6 +261,8 @@ describe("createEventBus: a failing subscriber", () => {
     expect(mockLogger.error).toHaveBeenCalledWith("Event subscriber failed", {
       event: "users.invited",
       subscriber: "probe.a",
+      module: "probe",
+      organizationId: "org-a",
       error: boom,
     });
   });
@@ -292,6 +294,8 @@ describe("createEventBus: a failing subscriber", () => {
     expect(mockLogger.error).toHaveBeenCalledWith("Event subscriber failed", {
       event: "users.invited",
       subscriber: "probe.a",
+      module: "probe",
+      organizationId: "org-a",
       error: rejection,
     });
   });
@@ -320,11 +324,23 @@ describe("createEventBus: a failing subscriber", () => {
     expect(mockLogger.error.mock.calls).toEqual([
       [
         "Event subscriber failed",
-        { event: "users.invited", subscriber: "probe.a", error: first },
+        {
+          event: "users.invited",
+          subscriber: "probe.a",
+          module: "probe",
+          organizationId: "org-a",
+          error: first,
+        },
       ],
       [
         "Event subscriber failed",
-        { event: "users.invited", subscriber: "probe.b", error: second },
+        {
+          event: "users.invited",
+          subscriber: "probe.b",
+          module: "probe",
+          organizationId: "org-a",
+          error: second,
+        },
       ],
     ]);
   });
@@ -634,6 +650,8 @@ describe("createEventBus: the event cannot be changed or spoofed", () => {
       expect.objectContaining({
         event: "users.invited",
         subscriber: "probe.a",
+        module: "probe",
+        organizationId: "org-a",
       }),
     );
   });
@@ -1055,6 +1073,8 @@ describe("createEventBus: the payload is deep-frozen", () => {
         {
           event: "m.tagged",
           subscriber: "m.a-push",
+          module: "m",
+          organizationId: "org-a",
           error: expect.any(TypeError),
         },
       ],
@@ -1063,6 +1083,8 @@ describe("createEventBus: the payload is deep-frozen", () => {
         {
           event: "m.tagged",
           subscriber: "m.b-assign",
+          module: "m",
+          organizationId: "org-a",
           error: expect.any(TypeError),
         },
       ],
@@ -1320,6 +1342,7 @@ describe("createEventBus: nested emits are capped at depth 8", () => {
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
     expect(mockLogger.error).toHaveBeenCalledWith("Event depth exceeded", {
       event: "m.a",
+      organizationId: "org-a",
       error: expect.any(EventError),
     });
     const { error } = mockLogger.error.mock.calls[0][1] as { error: Error };
