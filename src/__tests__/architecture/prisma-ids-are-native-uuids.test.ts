@@ -307,6 +307,136 @@ describe("findIdViolations", () => {
     ).toEqual([]);
   });
 
+  it("accepts a text foreign key that references a non-id column", () => {
+    expect(
+      findIdViolations(
+        file(
+          "model Organization {\n  id String @id @default(uuid(4)) @db.Uuid\n  slug String @unique\n}\n\nmodel Note {\n  id String @id @default(uuid(7)) @db.Uuid\n  orgSlug String\n  organization Organization @relation(fields: [orgSlug], references: [slug])\n}",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("accepts a relation to a model with only a composite @@id", () => {
+    expect(
+      findIdViolations(
+        file(
+          "model Pair {\n  a String\n  b String\n\n  @@id([a, b])\n}\n\nmodel Note {\n  id String @id @default(uuid(7)) @db.Uuid\n  pairA String\n  pairB String\n  pair Pair @relation(fields: [pairA, pairB], references: [a, b])\n}",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("reports an Int id even with uuid(7) and @db.Uuid", () => {
+    expect(
+      findIdViolations(
+        file("model X {\n  id Int @id @default(uuid(7)) @db.Uuid\n}"),
+      ),
+    ).toEqual([
+      "prisma/schema/x.prisma: X.id must be String @id @default(uuid(7)) @db.Uuid",
+    ]);
+  });
+
+  it("reports a text foreign key with spaces inside the relation brackets", () => {
+    expect(
+      findIdViolations(
+        file(
+          `${VALID_ORGANIZATION}\n\nmodel Note {\n  id String @id @default(uuid(7)) @db.Uuid\n  organizationId String\n  organization Organization @relation(fields: [ organizationId ], references: [ id ])\n}`,
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/x.prisma: Note.organizationId references Organization.id and must be @db.Uuid",
+    ]);
+  });
+
+  it("reports a text foreign key in a named relation", () => {
+    expect(
+      findIdViolations(
+        file(
+          `${VALID_ORGANIZATION}\n\nmodel Note {\n  id String @id @default(uuid(7)) @db.Uuid\n  organizationId String\n  organization Organization @relation("NoteOrganization", fields: [organizationId], references: [id])\n}`,
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/x.prisma: Note.organizationId references Organization.id and must be @db.Uuid",
+    ]);
+  });
+
+  it("reports a text foreign key with no space after fields: and references:", () => {
+    expect(
+      findIdViolations(
+        file(
+          `${VALID_ORGANIZATION}\n\nmodel Note {\n  id String @id @default(uuid(7)) @db.Uuid\n  organizationId String\n  organization Organization @relation(fields:[organizationId], references:[id])\n}`,
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/x.prisma: Note.organizationId references Organization.id and must be @db.Uuid",
+    ]);
+  });
+
+  it("reads a model declared with two spaces before its name", () => {
+    expect(
+      findIdViolations(file("model  X {\n  id String @id @default(cuid())\n}")),
+    ).toEqual([
+      "prisma/schema/x.prisma: X.id must be String @id @default(uuid(7)) @db.Uuid",
+    ]);
+  });
+
+  it("reads a model declared with no space before its brace", () => {
+    expect(
+      findIdViolations(file("model X{\n  id String @id @default(cuid())\n}")),
+    ).toEqual([
+      "prisma/schema/x.prisma: X.id must be String @id @default(uuid(7)) @db.Uuid",
+    ]);
+  });
+
+  it("does not read a model declaration inside a comment", () => {
+    expect(
+      findIdViolations(
+        file(
+          "// model Legacy {\nmodel X {\n  id String @id @default(cuid())\n}",
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/x.prisma: X.id must be String @id @default(uuid(7)) @db.Uuid",
+    ]);
+  });
+
+  it("keeps reading a model past a brace inside a default value", () => {
+    expect(
+      findIdViolations(
+        file(
+          'model X {\n  meta Json @default("{}")\n  id String @id @default(cuid())\n}',
+        ),
+      ),
+    ).toEqual([
+      "prisma/schema/x.prisma: X.id must be String @id @default(uuid(7)) @db.Uuid",
+    ]);
+  });
+
+  it("finds @id written after another attribute", () => {
+    expect(
+      findIdViolations(file("model X {\n  id String @default(cuid()) @id\n}")),
+    ).toEqual([
+      "prisma/schema/x.prisma: X.id must be String @id @default(uuid(7)) @db.Uuid",
+    ]);
+  });
+
+  it("finds @id written as the last token of the line", () => {
+    expect(findIdViolations(file("model X {\n  id String @id\n}"))).toEqual([
+      "prisma/schema/x.prisma: X.id must be String @id @default(uuid(7)) @db.Uuid",
+    ]);
+  });
+
+  it("accepts @db.Uuid written before another attribute", () => {
+    expect(
+      findIdViolations(
+        file(
+          `${VALID_ORGANIZATION}\n\nmodel Note {\n  id String @id @db.Uuid @default(uuid(7))\n  organizationId String @db.Uuid @map("organization_id")\n  organization Organization @relation(fields: [organizationId], references: [id])\n}`,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
   test.prop([
     fc
       .stringMatching(/^[A-Z][A-Za-z0-9]{0,15}$/)
