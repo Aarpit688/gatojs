@@ -901,6 +901,10 @@ describe("renderExtensionPointsMarkdown", () => {
       "",
       "_None._",
       "",
+      "## Messages",
+      "",
+      "Override any message of core and modules per locale in `src/gato.messages.ts` with `defineMessageOverrides`; keys live in `src/app/messages/` and `src/features/<module>/i18n/`. Email copy is under `<module>.emails.<name>`.",
+      "",
       "## Dev console tabs",
       "",
       expect.stringMatching(/\S/),
@@ -1449,17 +1453,18 @@ describe("the Mail catalog kind", () => {
     ]);
   });
 
-  it("orders the headings Schedules, Mail, Dev console tabs and keeps Dev console tabs last", () => {
+  it("orders the headings Schedules, Mail, Email templates, Messages, Dev console tabs and keeps Dev console tabs last", () => {
     const headings = renderExtensionPointsMarkdown({
       ...EMPTY,
       mail: [MAIL_SEND],
     })
       .split("\n")
       .filter((line) => line.startsWith("## "));
-    expect(headings.slice(-4)).toEqual([
+    expect(headings.slice(-5)).toEqual([
       "## Schedules",
       "## Mail",
       "## Email templates",
+      "## Messages",
       "## Dev console tabs",
     ]);
   });

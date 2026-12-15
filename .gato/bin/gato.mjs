@@ -21841,7 +21841,14 @@ var MARKDOWN_SECTIONS = [
     "Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs."
   ]
 ];
+var MESSAGES_SECTION = [
+  "Messages",
+  "Override any message of core and modules per locale in `src/gato.messages.ts` with `defineMessageOverrides`; keys live in `src/app/messages/` and `src/features/<module>/i18n/`. Email copy is under `<module>.emails.<name>`."
+];
 var MARKDOWN_INTRO = "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.agents/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `gatoFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
+function renderTextSection([heading, sentence]) {
+  return [`## ${heading}`, "", sentence, ""];
+}
 function renderMarkdownTable(rows) {
   if (rows.length === 0) {
     return ["_None._"];
@@ -21867,7 +21874,8 @@ function renderExtensionPointsMarkdown(catalog) {
       sentence,
       "",
       ...renderMarkdownTable(catalog[kind]),
-      ""
+      "",
+      ...kind === "emails" ? renderTextSection(MESSAGES_SECTION) : []
     ])
   ].join("\n");
 }
@@ -27219,7 +27227,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.31.0"
+  version: "0.32.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
