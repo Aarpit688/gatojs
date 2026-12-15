@@ -168,7 +168,10 @@ export const auth = betterAuth({
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
         if (!session) {
-          throw new APIError("UNAUTHORIZED", { message: "Sesja wygasła" });
+          throw new APIError("UNAUTHORIZED", {
+            code: "SESSION_EXPIRED",
+            message: "Session expired",
+          });
         }
       }
       if (isGuardedAdminPath(ctx.path)) {
@@ -289,7 +292,7 @@ export const auth = betterAuth({
     admin({
       defaultRole: USER_ROLES.USER,
       bannedUserMessage:
-        "Konto jest zawieszone. Skontaktuj się z administratorem.",
+        "This account is suspended. Contact the administrator.",
       adminRoles: [USER_ROLES.ADMIN, USER_ROLES.SUPERADMIN],
       impersonationSessionDuration: env.IMPERSONATION_SESSION_SECONDS,
       ...createAdminRoles({ adminImpersonation: env.ADMIN_IMPERSONATION }),

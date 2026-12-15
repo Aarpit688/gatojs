@@ -9,6 +9,7 @@ export const CLIENT_SAFE_AUTH_MODULES = [
   "@/shared/lib/auth/permissions",
   "@/shared/lib/auth/safe-next-path",
   "@/shared/lib/auth/account-action-policy",
+  "@/shared/lib/auth/error-messages",
 ] as const;
 
 const GATO_CONFIG_FILE = "src/gato.config.ts";

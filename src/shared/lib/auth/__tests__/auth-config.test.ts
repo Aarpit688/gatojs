@@ -87,6 +87,11 @@ type StoredUser = {
   updatedAt: Date;
 };
 
+const CLOSED_BODY = {
+  code: "ADMIN_PANEL_ONLY",
+  message: "This action is only available in the users panel",
+};
+
 const PASSWORD = "password123";
 const CALLER_EMAIL = "caller@example.com";
 const INVITEE_EMAIL = "new@example.com";
@@ -751,7 +756,7 @@ describe("plugin admin: nadanie roli superadmin", () => {
 
     expect(error).toMatchObject({
       statusCode: 403,
-      body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
+      body: CLOSED_BODY,
     });
     expectNoUserWrites();
   });
@@ -772,7 +777,7 @@ describe("plugin admin: adminUpdateUser nie zmienia roli", () => {
 
       expect(error).toMatchObject({
         statusCode: 403,
-        body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
+        body: CLOSED_BODY,
       });
       expectNoUserWrites();
     },
@@ -780,8 +785,6 @@ describe("plugin admin: adminUpdateUser nie zmienia roli", () => {
 });
 
 describe("plugin admin: adminUpdateUser odmawia każdego pola role", () => {
-  const CLOSED = "Ta akcja jest dostępna tylko w panelu użytkowników";
-
   it.each([
     ["pusta tablica", []],
     ["pusty string", ""],
@@ -802,7 +805,7 @@ describe("plugin admin: adminUpdateUser odmawia każdego pola role", () => {
 
       expect(error).toMatchObject({
         statusCode: 403,
-        body: { message: CLOSED },
+        body: CLOSED_BODY,
       });
       expectNoUserWrites();
     },
@@ -839,7 +842,7 @@ describe("plugin admin: uprawnienia superadmina", () => {
 
     expect(error).toMatchObject({
       statusCode: 403,
-      body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
+      body: CLOSED_BODY,
     });
     expectNoUserWrites();
   });
@@ -886,7 +889,7 @@ describe("plugin admin: uprawnienia superadmina", () => {
 
     expect(error).toMatchObject({
       statusCode: 403,
-      body: { message: "Ta akcja jest dostępna tylko w panelu użytkowników" },
+      body: CLOSED_BODY,
     });
     expectNoUserWrites();
   });

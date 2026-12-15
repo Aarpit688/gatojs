@@ -5,7 +5,7 @@ import { joinOrganizationCommand } from "./commands/member-commands";
 import { createOrganizationWithOwnerCommand } from "./commands/organization-commands";
 
 export const NOT_CONFIGURED_MESSAGE =
-  "Aplikacja nie jest skonfigurowana: uruchom npm run admin:create";
+  "The app is not configured: run npm run admin:create";
 
 export type SignupMembership =
   | {
@@ -30,7 +30,8 @@ export interface ResolveSignupMembershipInput {
 
 function invalidInvitation(): APIError {
   return new APIError("FORBIDDEN", {
-    message: "Zaproszenie jest nieprawidłowe lub wygasło",
+    code: "INVITATION_INVALID",
+    message: "The invitation is invalid or has expired",
   });
 }
 
@@ -80,6 +81,7 @@ export async function resolveSignupMembership(
   });
   if (!organization) {
     throw new APIError("INTERNAL_SERVER_ERROR", {
+      code: "APP_NOT_CONFIGURED",
       message: NOT_CONFIGURED_MESSAGE,
     });
   }

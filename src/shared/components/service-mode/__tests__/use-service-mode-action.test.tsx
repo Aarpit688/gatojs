@@ -165,7 +165,7 @@ describe("useServiceModeAction", () => {
     const dialog = await findConfirmationDialog("Tryb serwisowy");
     expect(
       dialog.getByText(
-        "Zmieniasz dane organizacji Acme Sp. z o.o. jako serwis Web Amigos.",
+        "Zmieniasz dane organizacji Acme Sp. z o.o. w trybie serwisowym.",
       ),
     ).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Anuluj" })).toBeInTheDocument();
@@ -236,7 +236,7 @@ describe("useServiceModeAction", () => {
     const dialog = await findConfirmationDialog("Service mode");
     expect(
       dialog.getByText(
-        "You are changing data of organization Acme Sp. z o.o. as Web Amigos service.",
+        "You are changing data of organization Acme Sp. z o.o. in service mode.",
       ),
     ).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
@@ -336,7 +336,7 @@ describe("useServiceModeAction", () => {
       const dialog = await findConfirmationDialog("Tryb serwisowy");
       expect(
         dialog.getByText(
-          "Zmieniasz dane organizacji Beta jako serwis Web Amigos.",
+          "Zmieniasz dane organizacji Beta w trybie serwisowym.",
         ),
       ).toBeInTheDocument();
       await user.click(dialog.getByRole("button", { name: "Zmień" }));

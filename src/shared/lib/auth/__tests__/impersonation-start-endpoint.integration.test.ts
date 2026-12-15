@@ -26,9 +26,14 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 
-const PANEL_ONLY_MESSAGE = "Ta akcja jest dostępna tylko w panelu użytkowników";
-const NO_IMPERSONATION_MESSAGE =
-  "Brak uprawnień do podszycia się pod tego użytkownika";
+const PANEL_ONLY_BODY = {
+  code: "ADMIN_PANEL_ONLY",
+  message: "This action is only available in the users panel",
+};
+const NO_IMPERSONATION_BODY = {
+  code: "IMPERSONATION_FORBIDDEN",
+  message: "You cannot impersonate this user",
+};
 
 type Ids = { id: string };
 
@@ -144,7 +149,7 @@ describe("POST /admin/impersonate-user on the real auth", () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
-      message: PANEL_ONLY_MESSAGE,
+      ...PANEL_ONLY_BODY,
     });
     expect(await targetSessionRows()).toEqual([]);
   });
@@ -160,7 +165,7 @@ describe("POST /admin/impersonate-user on the real auth", () => {
     expect(error).toMatchObject({
       status: "FORBIDDEN",
       statusCode: 403,
-      body: { message: PANEL_ONLY_MESSAGE },
+      body: PANEL_ONLY_BODY,
     });
     expect(await targetSessionRows()).toEqual([]);
   });
@@ -172,7 +177,7 @@ describe("POST /admin/impersonate-user on the real auth", () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
-      message: PANEL_ONLY_MESSAGE,
+      ...PANEL_ONLY_BODY,
     });
     expect(await targetSessionRows()).toEqual([]);
   });
@@ -216,7 +221,7 @@ describe("POST /admin/impersonate-user on the real auth", () => {
     expect(error).toMatchObject({
       status: "FORBIDDEN",
       statusCode: 403,
-      body: { message: NO_IMPERSONATION_MESSAGE },
+      body: NO_IMPERSONATION_BODY,
     });
     expect(await targetSessionRows()).toEqual([]);
   });
@@ -257,7 +262,7 @@ describe("POST /admin/impersonate-user on the real auth", () => {
 
     expect(error).toMatchObject({
       status: "FORBIDDEN",
-      body: { message: PANEL_ONLY_MESSAGE },
+      body: PANEL_ONLY_BODY,
     });
     expect(await targetSessionRows()).toHaveLength(1);
   });
@@ -435,7 +440,7 @@ describe("impersonateUser with an unknown user inside the scope", () => {
     expect(error).toBeInstanceOf(APIError);
     expect(error).toMatchObject({
       statusCode: 403,
-      body: { message: "Brak uprawnień do podszycia się pod tego użytkownika" },
+      body: NO_IMPERSONATION_BODY,
     });
   });
 });

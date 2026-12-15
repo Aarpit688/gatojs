@@ -7,7 +7,10 @@ import {
 } from "../admin-access";
 import type { UserRole } from "../roles";
 
-const CLOSED_MESSAGE = "Ta akcja jest dostępna tylko w panelu użytkowników";
+const CLOSED_BODY = {
+  code: "ADMIN_PANEL_ONLY",
+  message: "This action is only available in the users panel",
+};
 
 const CLOSED_PATHS = [
   "/admin/ban-user",
@@ -93,7 +96,7 @@ describe("assertAdminActionAllowed: closed endpoints", () => {
       expect(error).toMatchObject({
         status: "FORBIDDEN",
         statusCode: 403,
-        body: { message: CLOSED_MESSAGE },
+        body: CLOSED_BODY,
       });
     },
   );
@@ -103,7 +106,7 @@ describe("assertAdminActionAllowed: closed endpoints", () => {
     (path) => {
       expect(caughtError(inputFor(path, "superadmin", "user"))).toMatchObject({
         statusCode: 403,
-        body: { message: CLOSED_MESSAGE },
+        body: CLOSED_BODY,
       });
     },
   );
@@ -112,7 +115,7 @@ describe("assertAdminActionAllowed: closed endpoints", () => {
     "%s: the closed message wins over the service-account message for an admin on a superadmin",
     (path) => {
       expect(caughtError(inputFor(path, "admin", "superadmin"))).toMatchObject({
-        body: { message: CLOSED_MESSAGE },
+        body: CLOSED_BODY,
       });
     },
   );
@@ -125,7 +128,7 @@ describe("assertAdminActionAllowed: closed endpoints", () => {
           ...inputFor(path, "superadmin", "user"),
           requestedRole: "superadmin",
         }),
-      ).toMatchObject({ body: { message: CLOSED_MESSAGE } });
+      ).toMatchObject({ body: CLOSED_BODY });
     },
   );
 
@@ -156,7 +159,10 @@ describe("assertAdminActionAllowed: endpoints that stay open", () => {
       caughtError(inputFor("/admin/impersonate-user", "admin", "user")),
     ).toMatchObject({
       statusCode: 403,
-      body: { message: "Brak uprawnień do podszycia się pod tego użytkownika" },
+      body: {
+        code: "IMPERSONATION_FORBIDDEN",
+        message: "You cannot impersonate this user",
+      },
     });
   });
 
@@ -164,7 +170,10 @@ describe("assertAdminActionAllowed: endpoints that stay open", () => {
     expect(
       caughtError(inputFor("/admin/update-user", "admin", "superadmin")),
     ).toMatchObject({
-      body: { message: "Konto serwisowe może zmieniać tylko superadmin" },
+      body: {
+        code: "SERVICE_ACCOUNT_PROTECTED",
+        message: "Only a superadmin can change a service account",
+      },
     });
   });
 });
@@ -180,7 +189,10 @@ describe("assertAdminActionAllowed: granting superadmin through a closed path", 
         }),
       ).toMatchObject({
         statusCode: 403,
-        body: { message: "Rolę superadmin może nadać tylko superadmin" },
+        body: {
+          code: "SUPERADMIN_GRANT_FORBIDDEN",
+          message: "Only a superadmin can grant the superadmin role",
+        },
       });
     },
   );
@@ -210,7 +222,7 @@ describe("assertAdminActionAllowed: /admin/update-user carrying a role", () => {
       expect(error).toMatchObject({
         status: "FORBIDDEN",
         statusCode: 403,
-        body: { message: CLOSED_MESSAGE },
+        body: CLOSED_BODY,
       });
     },
   );
