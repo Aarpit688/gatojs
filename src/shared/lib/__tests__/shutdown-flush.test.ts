@@ -264,10 +264,61 @@ describe("installShutdownFlush", () => {
     await settle();
 
     expect(stderrWrites).toEqual([
-      'shutdown flush step "flushLogSinks" failed: x\n',
+      'shutdown flush step "flushLogSinks" failed: Error\n',
     ]);
     expect(calls).toEqual(["flushTelemetry"]);
     expect(originalExit).toHaveBeenCalledTimes(1);
+    expect(originalExit).toHaveBeenCalledWith(143);
+  });
+
+  it("never prints the message of a failing step, only the error name", async () => {
+    const { target, originalExit } = createTarget();
+    installShutdownFlush({
+      steps: [
+        {
+          name: "flushLogSinks",
+          run: async () => {
+            throw new TypeError("push failed api_key=SECRET123");
+          },
+        },
+      ],
+      timeoutMs: 5000,
+      target,
+      env: {},
+    });
+
+    target.emit("SIGTERM");
+    callExit(target, 143);
+    await settle();
+
+    expect(stderrWrites).toEqual([
+      'shutdown flush step "flushLogSinks" failed: TypeError\n',
+    ]);
+    expect(stderrWrites.join("")).not.toContain("SECRET123");
+    expect(originalExit).toHaveBeenCalledWith(143);
+  });
+
+  it("prints failed: unknown for a step that rejects with a non-Error value", async () => {
+    const { target, originalExit } = createTarget();
+    installShutdownFlush({
+      steps: [
+        {
+          name: "flushLogSinks",
+          run: () => Promise.reject("api_key=SECRET123"),
+        },
+      ],
+      timeoutMs: 5000,
+      target,
+      env: {},
+    });
+
+    target.emit("SIGTERM");
+    callExit(target, 143);
+    await settle();
+
+    expect(stderrWrites).toEqual([
+      'shutdown flush step "flushLogSinks" failed: unknown\n',
+    ]);
     expect(originalExit).toHaveBeenCalledWith(143);
   });
 
