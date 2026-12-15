@@ -33,6 +33,7 @@ async function notifyTarget(event: StartedEvent) {
   if (!session || session.userId !== targetUserId || !session.impersonatedBy) {
     logger.warn("Impersonation notice skipped: session does not match", {
       sessionId,
+      organizationId: event.organizationId,
     });
     return;
   }
@@ -46,6 +47,7 @@ async function notifyTarget(event: StartedEvent) {
   if (!target.email) {
     logger.warn("Impersonation notice skipped: the user has no email", {
       sessionId,
+      organizationId: event.organizationId,
     });
     return;
   }
@@ -80,6 +82,7 @@ async function notifyTarget(event: StartedEvent) {
     logger.error("Impersonation notice was not sent", {
       sessionId,
       code: result.code,
+      organizationId: event.organizationId,
     });
   }
 }
@@ -98,7 +101,11 @@ async function handleStarted(event: StartedEvent) {
     try {
       await notifyTarget(event);
     } catch (error) {
-      logger.error("Impersonation notice failed", { sessionId, err: error });
+      logger.error("Impersonation notice failed", {
+        sessionId,
+        organizationId: event.organizationId,
+        err: error,
+      });
     }
   });
 }

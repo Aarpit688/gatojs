@@ -107,17 +107,19 @@ describe("databaseHooks.session.create.after for impersonation sessions", () => 
     });
   });
 
-  it("writes the [AUTH] impersonation started line with ids and reason", async () => {
+  it("writes the [AUTH] impersonation started line with ids and without the reason", async () => {
     await runAfter(impersonationSession());
 
     const lines = infoLines("[AUTH] impersonation started");
     expect(lines).toHaveLength(1);
-    expect(lines[0]?.[1]).toMatchObject({
+    expect(lines[0]?.[1]).toEqual({
       actorUserId: "u-super",
       targetUserId: "u-target",
       organizationId: "org-a",
-      reason: "TICKET-42",
     });
+    expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(
+      "TICKET-42",
+    );
   });
 
   it("keeps recording service mode entry for the session", async () => {

@@ -447,6 +447,36 @@ describe("sendEmail falls back to direct delivery", () => {
     expect(sendMail).not.toHaveBeenCalled();
   });
 
+  it("logs the queue failure with the organization id when the mail has one", async () => {
+    vi.spyOn(runtime!, "enqueue").mockRejectedValue(new Error("redis down"));
+
+    const result = await sendGreeting({
+      delivery: "queued",
+      organizationId: "org-a",
+    });
+
+    expect(result).toEqual({ ok: false, code: "mail.queue-failed" });
+    expect(error).toHaveBeenCalledWith("[MAIL] Failed to queue email", {
+      toMasked: "an*@example.com",
+      templateId: "test.greeting",
+      organizationId: "org-a",
+      err: "Error",
+    });
+  });
+
+  it("logs the queue failure without an organization id key when the mail has none", async () => {
+    vi.spyOn(runtime!, "enqueue").mockRejectedValue(new Error("redis down"));
+
+    await sendGreeting({ delivery: "queued" });
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0]?.[1]).toEqual({
+      toMasked: "an*@example.com",
+      templateId: "test.greeting",
+      err: "Error",
+    });
+  });
+
   it("delivers a 70,000 byte message directly with delivery auto", async () => {
     const result = await sendBig({ organizationId: "org-a" });
 
@@ -857,5 +887,52 @@ describe("mail error codes for queued delivery", () => {
     expect(en.mail.errors["queue-failed"]).not.toBe(
       pl.mail.errors["queue-failed"],
     );
+  });
+});
+
+describe("deliverQueuedMail through the console provider", () => {
+  const queuedLine = "[MAIL] mail provider is console, queued email not sent";
+  const message = {
+    to: "ann@example.com",
+    subject: "Hi",
+    html: "<p>Hi</p>",
+    text: "Hi",
+    templateId: "t.x",
+  };
+
+  it("omits the subject in TARGET_ENV=production", async () => {
+    envMock.MAIL_PROVIDER = "console";
+    envMock.TARGET_ENV = "production";
+
+    const outcome = await mail.deliverQueuedMail(message);
+
+    expect(outcome).toEqual({ ok: true });
+    expect(info).toHaveBeenCalledWith(queuedLine, {
+      toMasked: "an*@example.com",
+      templateId: "t.x",
+    });
+    expect(info.mock.calls[0]?.[1]).not.toHaveProperty("subject");
+  });
+
+  it("keeps the subject in TARGET_ENV=test", async () => {
+    envMock.MAIL_PROVIDER = "console";
+    envMock.TARGET_ENV = "test";
+
+    await mail.deliverQueuedMail(message);
+
+    expect(info).toHaveBeenCalledWith(queuedLine, {
+      toMasked: "an*@example.com",
+      subject: "Hi",
+      templateId: "t.x",
+    });
+  });
+
+  it("keeps the subject in TARGET_ENV=staging", async () => {
+    envMock.MAIL_PROVIDER = "console";
+    envMock.TARGET_ENV = "staging";
+
+    await mail.deliverQueuedMail(message);
+
+    expect(info.mock.calls[0]?.[1]).toHaveProperty("subject", "Hi");
   });
 });

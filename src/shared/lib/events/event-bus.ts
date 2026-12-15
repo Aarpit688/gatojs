@@ -300,6 +300,7 @@ export function createEventBus(input: EventBusInput): EventBus {
         recordEvent(emitted, "depth-exceeded", []);
         logger.error("Event depth exceeded", {
           event: name,
+          organizationId: event.organizationId,
           error: new EventError(
             `event depth exceeded ${MAX_EVENT_DEPTH}: ${name}`,
           ),
@@ -341,6 +342,8 @@ export function createEventBus(input: EventBusInput): EventBus {
           logger.error("Event subscriber failed", {
             event: name,
             subscriber: subscriber.id,
+            module,
+            organizationId: event.organizationId,
             error,
           });
         }

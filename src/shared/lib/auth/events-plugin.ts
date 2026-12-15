@@ -29,7 +29,12 @@ async function emitLogged(
   try {
     await emitEvent(emit.origin, emit.name, emit.payload);
   } catch (error) {
-    logger.error("Auth event failed", { path, event: emit.name, error });
+    logger.error("Auth event failed", {
+      path,
+      event: emit.name,
+      organizationId: emit.origin.organizationId,
+      error,
+    });
   }
 }
 

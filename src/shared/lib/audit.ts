@@ -45,7 +45,11 @@ export async function trackAudit(
     try {
       await sink(delivered);
     } catch (error) {
-      logger.error("trackAudit failed", { action: event.action, error });
+      logger.error("trackAudit failed", {
+        action: event.action,
+        organizationId: event.organizationId,
+        error,
+      });
     }
   }
 }

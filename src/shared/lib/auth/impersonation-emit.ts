@@ -34,10 +34,7 @@ function logPhase(phase: ImpersonationPhase, emit: ImpersonationEmit): void {
     });
     return;
   }
-  logger.info(`[AUTH] impersonation ${phase}`, {
-    ...common,
-    reason: "reason" in payload ? payload.reason : undefined,
-  });
+  logger.info(`[AUTH] impersonation ${phase}`, common);
 }
 
 export async function recordImpersonation(

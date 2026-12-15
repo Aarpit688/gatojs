@@ -31,6 +31,9 @@ vi.mock("nodemailer", () => ({ default: { createTransport } }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { info, error, warn, debug },
 }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: { organization: { findFirst: async () => ({ name: "Org A" }) } },
+}));
 vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/server-registry.generated", () => ({
   moduleJobs: [],
@@ -374,6 +377,34 @@ describe("sendEmail", () => {
       });
     });
 
+    it("adds the organization id to the failure line when the mail has one", async () => {
+      sendMail.mockRejectedValue(new Error("ECONNREFUSED"));
+
+      await mail.sendEmail({
+        template: fixtures.greeting,
+        ...ann,
+        organizationId: "org-a",
+      });
+
+      expect(error.mock.calls[0]).toEqual([
+        "[MAIL] Failed to send email",
+        {
+          toMasked: "an*@example.com",
+          templateId: "test.greeting",
+          organizationId: "org-a",
+          err: "ECONNREFUSED",
+        },
+      ]);
+    });
+
+    it("leaves the organization id out of the failure line when the mail has none", async () => {
+      sendMail.mockRejectedValue(new Error("ECONNREFUSED"));
+
+      await mail.sendEmail({ template: fixtures.greeting, ...ann });
+
+      expect(error.mock.calls[0]?.[1]).not.toHaveProperty("organizationId");
+    });
+
     it("logs exactly the masked recipient and the error with the failure of a raw message", async () => {
       sendMail.mockRejectedValue(new Error("ECONNREFUSED"));
 
@@ -589,6 +620,39 @@ describe("sendEmail", () => {
         templateId: "test.greeting",
       });
       expect(loggedText()).not.toContain("ann@example.com");
+    });
+
+    it("omits the subject in TARGET_ENV=production", async () => {
+      envMock.TARGET_ENV = "production";
+
+      await mail.sendEmail({
+        template: fixtures.greeting,
+        ...ann,
+        locale: "en",
+      });
+
+      expect(info).toHaveBeenCalledWith(consoleLine, {
+        toMasked: "an*@example.com",
+        templateId: "test.greeting",
+      });
+      expect(info.mock.calls[0]?.[1]).not.toHaveProperty("subject");
+      expect(loggedText()).not.toContain("Hello Ann");
+    });
+
+    it("keeps the subject in TARGET_ENV=staging", async () => {
+      envMock.TARGET_ENV = "staging";
+
+      await mail.sendEmail({
+        template: fixtures.greeting,
+        ...ann,
+        locale: "en",
+      });
+
+      expect(info).toHaveBeenCalledWith(consoleLine, {
+        toMasked: "an*@example.com",
+        subject: "Hello Ann",
+        templateId: "test.greeting",
+      });
     });
 
     it("omits the template id for a raw message", async () => {

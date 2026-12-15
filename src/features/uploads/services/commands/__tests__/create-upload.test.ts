@@ -13,6 +13,7 @@ const {
   mockRedirect,
   mockLoggerError,
   prepareFailure,
+  fixedUploadId,
   intlState,
 } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
@@ -27,6 +28,7 @@ const {
   }),
   mockLoggerError: vi.fn(),
   prepareFailure: { value: null as Error | null },
+  fixedUploadId: { value: null as string | null },
   intlState: {
     locale: "pl" as "pl" | "en",
     failTranslations: false,
@@ -50,6 +52,14 @@ vi.mock("../../prepare-upload-body", async (importOriginal) => {
   };
 });
 
+vi.mock("node:crypto", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:crypto")>();
+  const actualRandomUUID = actual.randomUUID;
+  return {
+    ...actual,
+    randomUUID: () => fixedUploadId.value ?? actualRandomUUID(),
+  };
+});
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next-intl/server", async () => {
@@ -177,6 +187,7 @@ function signIn(input: {
 const ORG_SCOPE_A = { kind: "organization", organizationId: "org-a" };
 
 beforeEach(() => {
+  fixedUploadId.value = null;
   intlState.failTranslations = false;
   prepareFailure.value = null;
   mockPutObject.mockResolvedValue(undefined);
@@ -559,6 +570,7 @@ describe("createUpload awarie zależności", () => {
   });
 
   it("zwraca 500 i loguje upload rollback failed z błędem sprzątania i kluczem, gdy padają zapis rekordu i usunięcie obiektu", async () => {
+    fixedUploadId.value = "u-0001";
     const cleanupError = new Error("s3 delete down");
     mockUploadCreate.mockRejectedValue(new Error("db down"));
     mockDeleteObject.mockRejectedValue(cleanupError);
@@ -571,6 +583,8 @@ describe("createUpload awarie zależności", () => {
     const key = mockPutObject.mock.calls[0]![1] as string;
     expect(key).toMatch(/^.+\.jpg$/);
     expect(mockLoggerError).toHaveBeenCalledWith("upload rollback failed", {
+      organizationId: "org-a",
+      uploadId: "u-0001",
       err: cleanupError,
       key,
     });
@@ -592,6 +606,7 @@ describe("createUpload awarie zależności", () => {
 
 describe("createUpload failure logging", () => {
   it("logs a failed putObject with the storage error", async () => {
+    fixedUploadId.value = "u-0001";
     const storageError = new Error("s3 down");
     mockPutObject.mockRejectedValue(storageError);
 
@@ -601,11 +616,14 @@ describe("createUpload failure logging", () => {
 
     expect(result).toEqual({ status: 500, body: { error: "storage_failed" } });
     expect(mockLoggerError).toHaveBeenCalledWith("upload putObject failed", {
+      organizationId: "org-a",
+      uploadId: "u-0001",
       err: storageError,
     });
   });
 
   it("logs a failed record create with the database error", async () => {
+    fixedUploadId.value = "u-0001";
     const databaseError = new Error("db down");
     mockUploadCreate.mockRejectedValue(databaseError);
 
@@ -616,7 +634,7 @@ describe("createUpload failure logging", () => {
     expect(result).toEqual({ status: 500, body: { error: "storage_failed" } });
     expect(mockLoggerError).toHaveBeenCalledWith(
       "upload record create failed",
-      { err: databaseError },
+      { organizationId: "org-a", uploadId: "u-0001", err: databaseError },
     );
   });
 });

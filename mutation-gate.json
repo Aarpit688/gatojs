@@ -58,13 +58,6 @@
       "reason": "log only: the log text and payload are not a contract"
     },
     {
-      "file": "src/features/organizations/services/queries/default-organization-query.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{\n      err: error,\n    }",
-      "replacement": "{}",
-      "reason": "log only: the log text and payload are not a contract"
-    },
-    {
       "file": "src/features/organizations/services/queries/organization-queries.ts",
       "mutator": "ObjectLiteral",
       "original": "{ createdAt: \"asc\" }",
@@ -217,13 +210,6 @@
       "original": "\"Failed to update API key lastUsedAt\"",
       "replacement": "\"\"",
       "reason": "log only: text of the warning about a failed lastUsedAt update"
-    },
-    {
-      "file": "src/features/api-keys/services/authenticate-api-key.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{\n        apiKeyId,\n        error: error instanceof Error ? error.message : String(error),\n      }",
-      "replacement": "{}",
-      "reason": "log only: context of the warning about a failed lastUsedAt update; authentication behaves the same"
     },
     {
       "file": "src/shared/lib/tenant-scope/tenant-scope.ts",

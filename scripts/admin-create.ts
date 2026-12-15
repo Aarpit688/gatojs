@@ -45,6 +45,7 @@ async function main(): Promise<void> {
       orgName: values["org-name"],
       role: values.role as AdminCreateOptions["role"],
       yes: values.yes,
+      interactive: process.stdout.isTTY === true,
       confirm,
     });
     console.log(

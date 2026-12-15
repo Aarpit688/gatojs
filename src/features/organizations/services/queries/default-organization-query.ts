@@ -17,6 +17,7 @@ export async function getDefaultActiveOrganizationId(
     return await oldestOrganizationForSuperadmin(userId);
   } catch (error) {
     logger.error("[AUTH] Failed to resolve active organization", {
+      userId,
       err: error,
     });
     return null;

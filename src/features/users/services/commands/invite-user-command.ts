@@ -113,7 +113,6 @@ async function discardInvitation(invitationId: string): Promise<void> {
     await prisma.invitation.delete({ where: { id: invitationId } });
   } catch (error) {
     logger.error("[USERS] Failed to discard invitation", {
-      invitationId,
       err: error,
     });
   }

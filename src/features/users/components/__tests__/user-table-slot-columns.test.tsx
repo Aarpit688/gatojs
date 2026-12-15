@@ -223,7 +223,7 @@ describe("buildContributedUserColumns: a contribution that is not a column", () 
     consoleError.mockRestore();
   });
 
-  it("a plain contribution (no header) gives no column and is logged with its id", () => {
+  it("a plain contribution (no header) gives no column and logs nothing", () => {
     const columns = buildContributedUserColumns(
       [
         columnContribution("crm.a", "col-a", labelled("a")),
@@ -235,13 +235,10 @@ describe("buildContributedUserColumns: a contribution that is not a column", () 
     );
 
     expect(columns.map((column) => column.id)).toEqual(["crm.a", "crm.b"]);
-    expect(consoleError).toHaveBeenCalledWith(
-      "Slot contribution is not a column:",
-      "crm.plain",
-    );
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
-  it("a contribution with an empty header gives no column", () => {
+  it("a contribution with an empty header gives no column and logs nothing", () => {
     const columns = buildContributedUserColumns(
       [columnContribution("crm.empty", "", labelled("empty"))],
       translate,
@@ -249,10 +246,7 @@ describe("buildContributedUserColumns: a contribution that is not a column", () 
     );
 
     expect(columns).toEqual([]);
-    expect(consoleError).toHaveBeenCalledWith(
-      "Slot contribution is not a column:",
-      "crm.empty",
-    );
+    expect(consoleError).not.toHaveBeenCalled();
   });
 });
 

@@ -44,12 +44,15 @@ const deleteUpload = defineCommand({
         error instanceof StorageScopeError
       ) {
         logger.error("upload key rejected by storage scope", {
+          organizationId: context.organizationId,
           err: error,
           uploadId: upload.id,
         });
         return failure("uploads.delete-failed");
       }
       logger.error("upload deleteObject failed", {
+        organizationId: context.organizationId,
+        uploadId: upload.id,
         err: error,
         key: upload.key,
       });

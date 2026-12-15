@@ -7,12 +7,13 @@ const { mockLogger } = vi.hoisted(() => ({
 
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 
-import { handleCommandError } from "@/shared/utils/error-handling";
+import { DomainError, handleCommandError } from "@/shared/utils/error-handling";
 import { ModuleDisabledError } from "@/shared/lib/modules/module-disabled-error";
 
 beforeEach(() => {
   mockLogger.warn.mockReset();
   mockLogger.error.mockReset();
+  mockLogger.info.mockReset();
 });
 
 describe("handleCommandError with ModuleDisabledError", () => {
@@ -30,6 +31,7 @@ describe("handleCommandError with ModuleDisabledError", () => {
 
     expect(mockLogger.warn).toHaveBeenCalledTimes(1);
     expect(mockLogger.error).not.toHaveBeenCalled();
+    expect(mockLogger.info).not.toHaveBeenCalled();
   });
 
   it("an unrelated error is still logged as an error", () => {
@@ -38,5 +40,39 @@ describe("handleCommandError with ModuleDisabledError", () => {
     expect(result).toEqual({ success: false, error: "Nie udało się" });
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
     expect(mockLogger.warn).not.toHaveBeenCalled();
+    expect(mockLogger.info).not.toHaveBeenCalled();
+  });
+
+  it("logs the unexpected error with the label and the error", () => {
+    const failure = new Error("db");
+
+    handleCommandError(failure, "x");
+
+    expect(mockLogger.error).toHaveBeenCalledWith("x", { err: failure });
+  });
+});
+
+describe("handleCommandError with a DomainError", () => {
+  it("returns the coded failure and logs once at info", () => {
+    const failure = new DomainError("Name taken", {
+      code: "organizations.name-taken",
+    });
+
+    const result = handleCommandError(failure, {
+      code: "organizations.update-failed",
+    });
+
+    expect(result).toEqual({
+      success: false,
+      code: "organizations.name-taken",
+      error: "organizations.name-taken",
+    });
+    expect(mockLogger.info).toHaveBeenCalledTimes(1);
+    expect(mockLogger.info).toHaveBeenCalledWith(
+      "organizations.update-failed",
+      { err: failure },
+    );
+    expect(mockLogger.warn).not.toHaveBeenCalled();
+    expect(mockLogger.error).not.toHaveBeenCalled();
   });
 });

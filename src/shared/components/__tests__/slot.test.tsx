@@ -136,8 +136,16 @@ vi.mock("@/modules.data.generated", async () => ({
   modules: (await import("@/modules.client.generated")).clientModules,
 }));
 
-import { logger } from "@/shared/lib/logger";
-import { Slot } from "../slot";
+let logger: typeof import("@/shared/lib/logger").logger;
+let Slot: typeof import("../slot").Slot;
+let probe: typeof import("@/shared/lib/devtools/probe");
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ logger } = await import("@/shared/lib/logger"));
+  ({ Slot } = await import("../slot"));
+  probe = await import("@/shared/lib/devtools/probe");
+});
 
 const MEMBER: AccessContext = {
   userRole: "user",
@@ -482,6 +490,102 @@ describe("Slot: a failing contribution does not take down the host", () => {
         contribution: "dashboard.y",
       }),
     );
+  });
+
+  it("logs a failed load once per slot and contribution across renders, and again for a new contribution", async () => {
+    const rejectingContribution = (id: string) =>
+      ({
+        slot: "dashboard.sections",
+        id,
+        priority: 1,
+        roles: undefined,
+        component: () => Promise.reject(new Error(id)),
+        module: "dashboard",
+        kind: "server",
+      }) as unknown as RegisteredContribution;
+    useRegistry([rejectingContribution("dashboard.boom")]);
+    const render1 = () =>
+      Slot({
+        id: "dashboard.sections",
+        context: { organizationId: "org-1" },
+        viewer: MEMBER,
+      });
+
+    await render1();
+    await render1();
+
+    expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(1);
+
+    useRegistry([
+      rejectingContribution("dashboard.boom"),
+      rejectingContribution("dashboard.other"),
+    ]);
+    await render1();
+
+    expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(logger.error)).toHaveBeenLastCalledWith(
+      "Slot contribution failed to load",
+      expect.objectContaining({
+        slot: "dashboard.sections",
+        contribution: "dashboard.other",
+      }),
+    );
+  });
+
+  it("logs the same contribution id once per slot, not once per id", async () => {
+    const rejectingIn = (slot: string) =>
+      ({
+        slot,
+        id: "dashboard.boom",
+        priority: 1,
+        roles: undefined,
+        component: () => Promise.reject(new Error("boom")),
+        module: "dashboard",
+        kind: "server",
+      }) as unknown as RegisteredContribution;
+    useRegistry([
+      rejectingIn("dashboard.sections"),
+      rejectingIn("account.sections"),
+    ]);
+
+    await Slot({
+      id: "dashboard.sections",
+      context: { organizationId: "org-1" },
+      viewer: MEMBER,
+    });
+    await Slot({
+      id: "account.sections",
+      context: { userId: "user-1" },
+      viewer: MEMBER,
+    });
+
+    expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps recording the devtools slot entry on every render", async () => {
+    const recorded: string[] = [];
+    probe.installDevtoolsSink(
+      {
+        record: (kind) => {
+          recorded.push(kind);
+        },
+      },
+      () => undefined,
+    );
+    useRegistry(rejectingRegistry);
+    const renderOnce = () =>
+      Slot({
+        id: "dashboard.sections",
+        context: { organizationId: "org-1" },
+        viewer: MEMBER,
+      });
+
+    await renderOnce();
+    await renderOnce();
+    probe.removeDevtoolsSink();
+
+    expect(recorded.filter((kind) => kind === "slot")).toHaveLength(2);
+    expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(1);
   });
 
   it("when every visible loader rejects and there is no fallback the slot renders nothing", async () => {

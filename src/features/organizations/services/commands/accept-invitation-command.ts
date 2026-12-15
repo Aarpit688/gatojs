@@ -38,19 +38,19 @@ async function acceptInvitation(
   const { invitationId } = parsed.data;
   let auth: typeof import("@/shared/lib/auth").auth;
   let requestHeaders: Headers;
-  let signedIn: boolean;
+  let userId: string | undefined;
   try {
     ({ auth } = await import("@/shared/lib/auth"));
     requestHeaders = await headers();
     const session = await auth.api.getSession({ headers: requestHeaders });
-    signedIn = Boolean(session?.user);
+    userId = session?.user?.id;
   } catch (error) {
     logger.error("[ORG] Failed to read the session for an invitation", {
       err: error,
     });
     return failure(ACCEPT_FAILED);
   }
-  if (!signedIn) {
+  if (userId === undefined) {
     return failure(SIGN_IN_REQUIRED);
   }
 
@@ -67,7 +67,7 @@ async function acceptInvitation(
     organizationId = acceptedOrganizationId;
   } catch (error) {
     logger.warn("[ORG] Failed to accept invitation", {
-      invitationId,
+      userId,
       err: error,
     });
     return failure(acceptFailureCode(error));
@@ -81,6 +81,7 @@ async function acceptInvitation(
   } catch (error) {
     logger.error("[ORG] Failed to set active organization", {
       organizationId,
+      userId,
       err: error,
     });
   }

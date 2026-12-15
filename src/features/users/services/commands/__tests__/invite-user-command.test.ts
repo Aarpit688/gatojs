@@ -425,7 +425,7 @@ describe("inviteUserCommand", () => {
     );
   });
 
-  it("returns the failure and logs the invitation id when discarding the invitation also fails", async () => {
+  it("returns the failure and logs no invitation id when discarding the invitation also fails", async () => {
     mockPrisma.user.findUnique.mockResolvedValueOnce(null);
     mockAuthApi.signUpEmail.mockRejectedValue(new Error("signup failed"));
     const deleteError = new Error("delete failed");
@@ -440,8 +440,9 @@ describe("inviteUserCommand", () => {
     });
     expect(mockLogger.error).toHaveBeenCalledWith(
       "[USERS] Failed to discard invitation",
-      { invitationId: "inv-1", err: deleteError },
+      { err: deleteError },
     );
+    expect(JSON.stringify(mockLogger.error.mock.calls)).not.toContain("inv-1");
   });
 
   it("a console provider delivery (id null) → brak ostrzeżenia", async () => {

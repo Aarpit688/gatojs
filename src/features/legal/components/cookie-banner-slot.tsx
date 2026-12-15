@@ -4,10 +4,20 @@ import { logger } from "@/shared/lib/logger";
 import { legalSettings } from "../legal-settings";
 import { CookieBanner } from "./cookie-banner";
 
+let invalidConfigReported = false;
+
+function reportInvalidConfigOnce(error: Error): void {
+  if (invalidConfigReported) {
+    return;
+  }
+  invalidConfigReported = true;
+  logger.error("Invalid legal config", { error });
+}
+
 const CookieBannerSlot: ComponentType<SlotContext<"app.root">> =
   function CookieBannerSlot() {
     if (legalSettings.error !== null) {
-      logger.error("Invalid legal config", { error: legalSettings.error });
+      reportInvalidConfigOnce(legalSettings.error);
       return null;
     }
     return <CookieBanner privacyHref="/privacy" />;
