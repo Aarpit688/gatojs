@@ -39,6 +39,7 @@ function touchLastUsedAt(apiKeyId: string, organizationId: string): void {
     .catch((error: unknown) => {
       logger.warn("Failed to update API key lastUsedAt", {
         apiKeyId,
+        organizationId,
         error: error instanceof Error ? error.message : String(error),
       });
     });

@@ -215,7 +215,7 @@ function logConsole(
 ): void {
   logger.info(CONSOLE_LINE, {
     toMasked: maskEmail(to),
-    subject: message.subject,
+    ...(targetEnv === "production" ? {} : { subject: message.subject }),
     ...(message.templateId === null ? {} : { templateId: message.templateId }),
     ...(targetEnv === "local" ? linkField(message.html) : {}),
   });
@@ -353,6 +353,9 @@ async function tryEnqueue(
     logger.error(QUEUE_ERROR_LINE, {
       toMasked: maskEmail(mail.to),
       ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      ...(mail.organizationId === null
+        ? {}
+        : { organizationId: mail.organizationId }),
       err: error instanceof Error ? error.name : "unknown",
     });
     return null;
@@ -384,6 +387,9 @@ async function resolveOrRefuse(
     logger.error(ATTACHMENT_READ_LINE, {
       toMasked: maskEmail(mail.to),
       ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      ...(mail.organizationId === null
+        ? {}
+        : { organizationId: mail.organizationId }),
       err: error instanceof Error ? error.name : "unknown",
     });
     return "mail.attachment-read-failed";
@@ -440,6 +446,9 @@ async function deliverDirectly(
     logger.error(FAILURE_LINE, {
       toMasked: maskEmail(mail.to),
       ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+      ...(mail.organizationId === null
+        ? {}
+        : { organizationId: mail.organizationId }),
       err: redactAddress(error, mail.to),
     });
     observeMail({ ...mail, delivery, error: "mail.provider-failed" });

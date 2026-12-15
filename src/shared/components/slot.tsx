@@ -23,6 +23,8 @@ export interface SlotProps<Id extends ServerSlotId> {
   fallback?: ReactNode;
 }
 
+const reportedLoadFailures = new Set<string>();
+
 interface LoadedContribution {
   id: string;
   Component: ComponentType<SlotComponentProps>;
@@ -54,11 +56,15 @@ export async function Slot<Id extends ServerSlotId>({
   const loaded = settled.flatMap((result, index): LoadedContribution[] => {
     const contributionId = contributions[index].id;
     if (result.status === "rejected") {
-      logger.error("Slot contribution failed to load", {
-        slot: id,
-        contribution: contributionId,
-        error: result.reason,
-      });
+      const failureKey = `${id}:${contributionId}`;
+      if (!reportedLoadFailures.has(failureKey)) {
+        reportedLoadFailures.add(failureKey);
+        logger.error("Slot contribution failed to load", {
+          slot: id,
+          contribution: contributionId,
+          error: result.reason,
+        });
+      }
       return [];
     }
     return [{ id: contributionId, Component: result.value.default }];
