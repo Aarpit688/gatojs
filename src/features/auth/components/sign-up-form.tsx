@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/routing";
+import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,7 @@ export function SignUpForm({ invitationId }: SignUpFormProps) {
   const router = useRouter();
   const t = useTranslations("auth");
   const te = useTranslations("errors");
+  const authErrorMessage = useAuthErrorMessage();
 
   const {
     register,
@@ -42,7 +44,7 @@ export function SignUpForm({ invitationId }: SignUpFormProps) {
       const result = await authClient.signUp.email(payload);
 
       if (result.error) {
-        toast.error(result.error.message || t("error-sign-up"));
+        toast.error(authErrorMessage(result.error, t("error-sign-up")));
         return;
       }
 

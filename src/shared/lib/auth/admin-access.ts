@@ -63,8 +63,8 @@ export function createAdminRoles(options: { adminImpersonation: boolean }) {
   };
 }
 
-function forbidden(message: string): never {
-  throw new APIError("FORBIDDEN", { message });
+function forbidden(code: string, message: string): never {
+  throw new APIError("FORBIDDEN", { code, message });
 }
 
 export function assertAdminActionAllowed(input: {
@@ -79,20 +79,29 @@ export function assertAdminActionAllowed(input: {
 }): void {
   const actorIsSuperadmin = input.actorRole === USER_ROLES.SUPERADMIN;
   if (!actorIsSuperadmin && input.requestedRole === USER_ROLES.SUPERADMIN) {
-    forbidden("Rolę superadmin może nadać tylko superadmin");
+    forbidden(
+      "SUPERADMIN_GRANT_FORBIDDEN",
+      "Only a superadmin can grant the superadmin role",
+    );
   }
   const changesRoleThroughUpdate =
     input.path === UPDATE_USER_PATH &&
     (input.requestedRole !== null || input.carriesRoleField === true);
   if (CLOSED_ADMIN_PATHS.includes(input.path) || changesRoleThroughUpdate) {
-    forbidden("Ta akcja jest dostępna tylko w panelu użytkowników");
+    forbidden(
+      "ADMIN_PANEL_ONLY",
+      "This action is only available in the users panel",
+    );
   }
   if (input.path === IMPERSONATE_PATH) {
     if (!input.impersonationStartOpen) {
-      forbidden("Ta akcja jest dostępna tylko w panelu użytkowników");
+      forbidden(
+        "ADMIN_PANEL_ONLY",
+        "This action is only available in the users panel",
+      );
     }
     if (input.sessionImpersonatedBy !== null) {
-      forbidden("Brak uprawnień do podszycia się pod tego użytkownika");
+      forbidden("IMPERSONATION_FORBIDDEN", "You cannot impersonate this user");
     }
     if (
       input.targetRole === null ||
@@ -102,7 +111,7 @@ export function assertAdminActionAllowed(input: {
         adminImpersonation: input.adminImpersonation,
       })
     ) {
-      forbidden("Brak uprawnień do podszycia się pod tego użytkownika");
+      forbidden("IMPERSONATION_FORBIDDEN", "You cannot impersonate this user");
     }
     return;
   }
@@ -110,9 +119,12 @@ export function assertAdminActionAllowed(input: {
     return;
   }
   if (input.targetRole === USER_ROLES.SUPERADMIN) {
-    forbidden("Konto serwisowe może zmieniać tylko superadmin");
+    forbidden(
+      "SERVICE_ACCOUNT_PROTECTED",
+      "Only a superadmin can change a service account",
+    );
   }
   if (input.targetRole === null && ADMIN_TARGET_PATHS.includes(input.path)) {
-    forbidden("Brak uprawnień do tego konta");
+    forbidden("ACCOUNT_FORBIDDEN", "You do not have access to this account");
   }
 }

@@ -23,6 +23,7 @@ export const orgRoleGuardPlugin = {
         handler: createAuthMiddleware(async (ctx) => {
           if (!isOrgRole(readBodyRole(ctx.body))) {
             throw new APIError("BAD_REQUEST", {
+              code: "INVALID_ORGANIZATION_ROLE",
               message: "Invalid organization role",
             });
           }
