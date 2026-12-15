@@ -14,7 +14,7 @@ async function expectForbidden(promise: Promise<void>) {
   await expect(promise).rejects.toMatchObject({
     status: "FORBIDDEN",
     statusCode: 403,
-    message: "Rejestracja jest wyłączona",
+    body: { code: "SIGNUP_DISABLED", message: "Sign-up is disabled" },
   });
 }
 

@@ -41,9 +41,14 @@ describe("resolveSignupMembership", () => {
         invitationId: null,
         userName: "Ala",
       }),
-    ).rejects.toThrow(
-      "Aplikacja nie jest skonfigurowana: uruchom npm run admin:create",
-    );
+    ).rejects.toMatchObject({
+      status: "INTERNAL_SERVER_ERROR",
+      statusCode: 500,
+      body: {
+        code: "APP_NOT_CONFIGURED",
+        message: "The app is not configured: run npm run admin:create",
+      },
+    });
   });
 
   it("MULTI_ORG=false dołącza do jedynej organizacji jako member", async () => {
@@ -133,7 +138,14 @@ describe("resolveSignupMembership", () => {
         userName: "Ala",
         email: "ala@example.com",
       }),
-    ).rejects.toMatchObject({ statusCode: 403 });
+    ).rejects.toMatchObject({
+      status: "FORBIDDEN",
+      statusCode: 403,
+      body: {
+        code: "INVITATION_INVALID",
+        message: "The invitation is invalid or has expired",
+      },
+    });
   });
 
   it("zaproszenie bez emaila → odrzuca bez zapytania do bazy", async () => {
@@ -143,7 +155,14 @@ describe("resolveSignupMembership", () => {
         invitationId: "inv-1",
         userName: "Ala",
       }),
-    ).rejects.toMatchObject({ statusCode: 403 });
+    ).rejects.toMatchObject({
+      status: "FORBIDDEN",
+      statusCode: 403,
+      body: {
+        code: "INVITATION_INVALID",
+        message: "The invitation is invalid or has expired",
+      },
+    });
     expect(mockPrisma.invitation.findFirst).not.toHaveBeenCalled();
   });
 });

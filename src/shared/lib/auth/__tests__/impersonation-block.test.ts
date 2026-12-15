@@ -10,7 +10,7 @@ import {
 } from "../impersonation-block";
 
 const BLOCKED_MESSAGE =
-  "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik";
+  "This action is not available while you act as another user";
 
 const IMPERSONATED = { session: { impersonatedBy: "u-super" } };
 const OWN_SESSION = { session: { impersonatedBy: null } };

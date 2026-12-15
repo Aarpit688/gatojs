@@ -97,13 +97,13 @@ describe("SignUpForm", () => {
     });
   });
 
-  it("pokazuje komunikat serwera gdy authClient zwraca error z message", async () => {
+  it("pokazuje przetłumaczony komunikat dla kodu błędu serwera, nie jego tekst", async () => {
     const user = userEvent.setup();
     mockSignUp.mockResolvedValue({
       data: null,
       error: {
-        message:
-          "Aplikacja nie jest skonfigurowana: uruchom npm run admin:create",
+        code: "APP_NOT_CONFIGURED",
+        message: "The app is not configured: run npm run admin:create",
         status: 500,
         statusText: "Internal Server Error",
       },
@@ -117,14 +117,14 @@ describe("SignUpForm", () => {
 
     await waitFor(() => {
       expect(mockToastError).toHaveBeenCalledWith(
-        "Aplikacja nie jest skonfigurowana: uruchom npm run admin:create",
+        "Aplikacja nie jest jeszcze skonfigurowana. Skontaktuj się z administratorem.",
       );
     });
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockToastSuccess).not.toHaveBeenCalled();
   });
 
-  it("pokazuje ogólny toast błędu gdy error nie ma message", async () => {
+  it("pokazuje ogólny toast błędu gdy error nie ma kodu ani message", async () => {
     const user = userEvent.setup();
     mockSignUp.mockResolvedValue({
       ...AUTH_ERROR,

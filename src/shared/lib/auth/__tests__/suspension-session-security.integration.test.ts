@@ -50,7 +50,10 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 
-const CLOSED_MESSAGE = "Ta akcja jest dostępna tylko w panelu użytkowników";
+const CLOSED_BODY = {
+  code: "ADMIN_PANEL_ONLY",
+  message: "This action is only available in the users panel",
+};
 const PASSWORD = "correct-horse-battery-1";
 
 let world: {
@@ -242,7 +245,7 @@ describe("direct admin endpoints", () => {
       });
 
       expect(response.status).toBe(403);
-      expect(await response.json()).toMatchObject({ message: CLOSED_MESSAGE });
+      expect(await response.json()).toMatchObject(CLOSED_BODY);
       expect(
         await prisma.user.findUniqueOrThrow({
           where: { id: world.u1.id },
@@ -265,7 +268,7 @@ describe("direct admin endpoints", () => {
 
     expect(error).toMatchObject({
       statusCode: 403,
-      body: { message: CLOSED_MESSAGE },
+      body: CLOSED_BODY,
     });
     expect(
       (await prisma.user.findUniqueOrThrow({ where: { id: world.u1.id } }))

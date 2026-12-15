@@ -344,7 +344,7 @@ describe("OrganizationTimezoneForm", () => {
       const dialog = await confirmationDialog();
       expect(
         dialog.getByText(
-          "You are changing data of organization Acme as Web Amigos service.",
+          "You are changing data of organization Acme in service mode.",
         ),
       ).toBeInTheDocument();
       expect(mockCommand).not.toHaveBeenCalled();
