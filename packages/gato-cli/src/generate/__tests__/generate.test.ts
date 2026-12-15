@@ -179,14 +179,14 @@ describe("generate", () => {
     );
   });
 
-  it("locales [pl] → plik języków i moduleMessages tylko z pl", async () => {
+  it("locales [pl] → plik języków i moduleMessages tylko z pl w rejestrze serwerowym", async () => {
     const dir = await copyFixture("minimal");
     await setState(dir, { locales: ["pl"] });
     await generate(dir);
     expect(await read(dir, "src/i18n/locales.generated.ts")).toBe(
       `${HEADER}\nexport const locales = ["pl"] as const;\n`,
     );
-    const reg = await read(dir, "src/modules.generated.ts");
+    const reg = await read(dir, "src/server-registry.generated.ts");
     expect(reg).not.toMatch(/^\s+en:/m);
     expect(reg).not.toContain("en.json");
     expect(reg).toContain(
@@ -202,7 +202,7 @@ describe("generate", () => {
     expect(await read(dir, "src/i18n/locales.generated.ts")).toBe(
       `${HEADER}\nexport const locales = ["pl", "en"] as const;\n`,
     );
-    const reg = await read(dir, "src/modules.generated.ts");
+    const reg = await read(dir, "src/server-registry.generated.ts");
     expect(reg).toMatch(/^ {2}en: enabledEntries<MessageLoader>\(\[/m);
     expect(reg).toContain('import("@/features/auth/i18n/en.json")');
   });
@@ -212,7 +212,7 @@ describe("generate", () => {
     await addDemoEnglish(dir);
     await setState(dir, { locales: ["pl"] });
     await generate(dir);
-    const reg = await read(dir, "src/modules.generated.ts");
+    const reg = await read(dir, "src/server-registry.generated.ts");
     expect(reg).not.toContain("en.json");
     expect(reg).toContain('import("@/features/demo/i18n/pl.json")');
     expect(await read(dir, "src/features/demo/i18n/en.json")).toBe(
@@ -230,9 +230,9 @@ describe("generate", () => {
     await generate(dir);
     await setState(dir, { locales: ["pl", "en"] });
     const { changed } = await generate(dir);
-    expect(changed).toContain("src/modules.generated.ts");
+    expect(changed).toContain("src/server-registry.generated.ts");
     expect(changed).toContain("src/i18n/locales.generated.ts");
-    expect(await read(dir, "src/modules.generated.ts")).toContain(
+    expect(await read(dir, "src/server-registry.generated.ts")).toContain(
       'import("@/features/demo/i18n/en.json")',
     );
   });
@@ -335,6 +335,7 @@ describe("generate", () => {
       [
         HEADER,
         EMPTY_CONFIG_IMPORT,
+        'import type { Locale } from "@/i18n/config";',
         'import { createEnv } from "@gatojs/env";',
         'import { enabledEntries } from "@/shared/lib/modules/gato-config";',
         'import { commandHookRegistry } from "@/shared/lib/commands/define-command";',
@@ -359,23 +360,11 @@ describe("generate", () => {
         "export const moduleSchedules: never[] = [];",
         "export const jobRuntimes: never[] = [];",
         "export const moduleMailAttachmentSources: never[] = [];",
-        "export const env = createEnv(moduleEnvSchemas);",
-        "",
-      ].join("\n"),
-    );
-    expect(await read(dir, "src/modules.generated.ts")).toBe(
-      [
-        HEADER,
-        EMPTY_CONFIG_IMPORT,
-        'import type { Locale } from "@/i18n/config";',
-        'import { enabledEntries } from "@/shared/lib/modules/gato-config";',
-        'import { slotRegistry } from "@/shared/lib/modules/slots";',
-        "",
-        'export * from "@/server-registry.generated";',
-        "export const moduleSlots = slotRegistry({ slots: [], clientSlots: [] }, gatoConfig);",
-        "",
         "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
-        "",
+        "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {",
+        '  pl: () => import("@/app/messages/pl.json").then((m) => m.default),',
+        '  en: () => import("@/app/messages/en.json").then((m) => m.default),',
+        "};",
         "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
         "  pl: enabledEntries<MessageLoader>([",
         '    { module: "auth", value: { key: "auth", load: () => import("@/features/auth/i18n/pl.json").then((m) => m.default) } },',
@@ -386,6 +375,20 @@ describe("generate", () => {
         '    { module: "auth", value: { key: "auth", load: () => import("@/features/auth/i18n/en.json").then((m) => m.default) } },',
         "  ], gatoConfig),",
         "};",
+        'export const messageNamespaces = ["auth", "demo", "notes"] as const;',
+        "export const projectMessageOverrides = null;",
+        "export const env = createEnv(moduleEnvSchemas);",
+        "",
+      ].join("\n"),
+    );
+    expect(await read(dir, "src/modules.generated.ts")).toBe(
+      [
+        HEADER,
+        EMPTY_CONFIG_IMPORT,
+        'import { slotRegistry } from "@/shared/lib/modules/slots";',
+        "",
+        'export * from "@/server-registry.generated";',
+        "export const moduleSlots = slotRegistry({ slots: [], clientSlots: [] }, gatoConfig);",
         "",
       ].join("\n"),
     );

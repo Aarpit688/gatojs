@@ -44,7 +44,7 @@ describe("renderRegistry: moduleMailAttachmentSources", () => {
     );
   });
 
-  it("places the list after jobRuntimes and before the env export", () => {
+  it("places the list after jobRuntimes and before the message block", () => {
     const { serverRegistry } = renderRegistry(
       [{ name: "storage", ...base, hasMailAttachments: true }],
       ["pl"],
@@ -55,7 +55,7 @@ describe("renderRegistry: moduleMailAttachmentSources", () => {
 
     expect(lines[at - 1]).toBe("export const jobRuntimes: never[] = [];");
     expect(lines[at + 1]).toBe(
-      "export const env = createEnv(moduleEnvSchemas);",
+      "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
     );
   });
 

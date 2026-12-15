@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 describe("the split generated registries", () => {
-  it("@/modules.generated exports the server registry lists plus moduleSlots and moduleMessages", async () => {
+  it("@/modules.generated exports the server registry lists plus moduleSlots", async () => {
     const registry = await import("@/modules.generated");
     expect(Object.keys(registry).sort()).toEqual([
       "auditSinks",
       "authPlugins",
+      "coreMessages",
       "env",
       "gatoConfig",
       "jobRuntimes",
       "logSinks",
+      "messageNamespaces",
       "moduleCommandHooks",
       "moduleEnvSchemas",
       "moduleEvents",
@@ -21,27 +23,32 @@ describe("the split generated registries", () => {
       "moduleSlots",
       "moduleSubscribers",
       "modules",
+      "projectMessageOverrides",
     ]);
   });
 
-  it("@/server-registry.generated exports the server lists and env, without slots or messages", async () => {
+  it("@/server-registry.generated exports the server lists, env and the message loaders, without slots", async () => {
     const registry = await import("@/server-registry.generated");
     expect(Object.keys(registry).sort()).toEqual([
       "auditSinks",
       "authPlugins",
+      "coreMessages",
       "env",
       "gatoConfig",
       "jobRuntimes",
       "logSinks",
+      "messageNamespaces",
       "moduleCommandHooks",
       "moduleEnvSchemas",
       "moduleEvents",
       "moduleJobs",
       "moduleMailAttachmentSources",
+      "moduleMessages",
       "moduleSchedules",
       "moduleSetups",
       "moduleSubscribers",
       "modules",
+      "projectMessageOverrides",
     ]);
   });
 
