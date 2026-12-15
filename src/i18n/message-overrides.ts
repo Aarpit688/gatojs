@@ -34,6 +34,8 @@ function placeholderList(tokens: readonly string[]): string {
   return tokens.length === 0 ? "none" : tokens.join(", ");
 }
 
+const EMAIL_SUBJECT_PATH = /\.emails\.[^.]+\.subject[^.]*$/;
+
 function messageProblems(
   original: string,
   override: unknown,
@@ -41,6 +43,9 @@ function messageProblems(
 ): string[] {
   if (typeof override !== "string") {
     return [`${path}: must be a string`];
+  }
+  if (EMAIL_SUBJECT_PATH.test(path) && /[\r\n]/.test(override)) {
+    return [`${path}: line breaks are not allowed in an email subject`];
   }
   const used = messagePlaceholders(override);
   if (used === null) {
