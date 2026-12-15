@@ -462,3 +462,104 @@ describe("messageOverrideProblems: rich-text tags", () => {
     ).toEqual([]);
   });
 });
+
+describe("messageOverrideProblems: line breaks in email subjects", () => {
+  const emailBase = {
+    auth: {
+      emails: {
+        "password-reset": {
+          subject: "Reset your password",
+          footer: "The link expires in 48 hours.",
+        },
+      },
+    },
+    users: {
+      emails: {
+        "impersonation-notice": {
+          "subject-administrator": "An administrator signed in",
+        },
+      },
+    },
+  };
+
+  function emailProblems(overrides: unknown): string[] {
+    return messageOverrideProblems({
+      base: { en: emailBase, pl: emailBase },
+      overrides,
+      knownNamespaces: ["auth", "users"],
+      locales,
+    });
+  }
+
+  it("rejects a line feed in an email subject override", () => {
+    expect(
+      emailProblems({
+        en: {
+          auth: {
+            emails: {
+              "password-reset": { subject: "A\nBcc: x@example.com" },
+            },
+          },
+        },
+      }),
+    ).toEqual([
+      "en.auth.emails.password-reset.subject: line breaks are not allowed in an email subject",
+    ]);
+  });
+
+  it("rejects a carriage return in an email subject override", () => {
+    expect(
+      emailProblems({
+        pl: {
+          auth: {
+            emails: { "password-reset": { subject: "A\rB" } },
+          },
+        },
+      }),
+    ).toEqual([
+      "pl.auth.emails.password-reset.subject: line breaks are not allowed in an email subject",
+    ]);
+  });
+
+  it("rejects a line break in a prefixed subject key", () => {
+    expect(
+      emailProblems({
+        en: {
+          users: {
+            emails: {
+              "impersonation-notice": { "subject-administrator": "A\nB" },
+            },
+          },
+        },
+      }),
+    ).toEqual([
+      "en.users.emails.impersonation-notice.subject-administrator: line breaks are not allowed in an email subject",
+    ]);
+  });
+
+  it("allows a line break in a non-subject email key", () => {
+    expect(
+      emailProblems({
+        en: {
+          auth: {
+            emails: { "password-reset": { footer: "Line one\nLine two" } },
+          },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("accepts a single-line subject override", () => {
+    expect(
+      emailProblems({
+        en: {
+          auth: {
+            emails: {
+              "password-reset": { subject: "Reset your Acme password" },
+            },
+          },
+        },
+      }),
+    ).toEqual([]);
+  });
+});

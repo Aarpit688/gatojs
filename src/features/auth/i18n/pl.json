@@ -54,5 +54,14 @@
   "error-current-password-required": "Podaj aktualne hasło",
   "errors": {
     "password-change-failed": "Nie udało się zmienić hasła. Sprawdź aktualne hasło."
+  },
+  "emails": {
+    "password-reset": {
+      "subject": "Zresetuj hasło",
+      "intro": "Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.",
+      "instruction": "Kliknij poniższy przycisk, aby ustawić nowe hasło:",
+      "button": "Zresetuj hasło",
+      "footer": "Jeśli nie prosiłeś o reset hasła, zignoruj tę wiadomość. Link wygaśnie za 48 godzin."
+    }
   }
 }

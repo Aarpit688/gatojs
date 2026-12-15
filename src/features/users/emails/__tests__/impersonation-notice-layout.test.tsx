@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import usersEn from "@/features/users/i18n/en.json";
+import usersPl from "@/features/users/i18n/pl.json";
+
 const envMock = vi.hoisted(() => ({
   MAIL_PROVIDER: "console" as const,
   EMAIL_FROM: "Gato Project <noreply@example.com>",
@@ -20,7 +23,8 @@ vi.mock("@/env", () => ({
     return registry.config;
   },
 }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
+  ...(await import("@/test/message-registry")).messageRegistry(),
   moduleJobs: [],
   moduleSchedules: [],
   jobRuntimes: [],
@@ -125,16 +129,15 @@ describe("impersonation notice on the shared layout", () => {
     expect(sent?.sensitive).toBe(false);
   });
 
-  it("carries the copy on the definition messages", () => {
-    const messages = template.messages as unknown as Record<
-      "pl" | "en",
-      Record<string, unknown>
-    >;
+  it("keeps no inline copy on the definition", () => {
+    expect(template.messages).toBeUndefined();
+  });
 
-    expect(messages.pl.serviceTeamSubject).toBe(
+  it("keeps the subject copy under users.emails.impersonation-notice in both locales", () => {
+    expect(usersPl.emails["impersonation-notice"]["subject-service-team"]).toBe(
       "Ktoś z zespołu wsparcia otworzył Twoje konto",
     );
-    expect(messages.en.serviceTeamSubject).toBe(
+    expect(usersEn.emails["impersonation-notice"]["subject-service-team"]).toBe(
       "The support team signed in to your account",
     );
   });

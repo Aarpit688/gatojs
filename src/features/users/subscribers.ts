@@ -1,4 +1,5 @@
 import { defaultLocale } from "@/i18n/config";
+import { MessageOverrideError } from "@/i18n/message-overrides";
 import { defineSubscribers, type EventOf } from "@/shared/lib/events";
 import { logger } from "@/shared/lib/logger";
 import { sendEmail } from "@/shared/lib/mail";
@@ -101,6 +102,15 @@ async function handleStarted(event: StartedEvent) {
     try {
       await notifyTarget(event);
     } catch (error) {
+      if (error instanceof MessageOverrideError) {
+        logger.error("Impersonation notice failed: invalid message overrides", {
+          sessionId,
+          organizationId: event.organizationId,
+          code: "MESSAGE_OVERRIDES_INVALID",
+          err: error,
+        });
+        return;
+      }
       logger.error("Impersonation notice failed", {
         sessionId,
         organizationId: event.organizationId,
