@@ -104,8 +104,19 @@ describe("applyMessageOverrides", () => {
     const result = applyMessageOverrides(baseEn, overrides);
 
     expect(result).toEqual(baseEn);
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
+
+  it("ignores a namespace override that is not an object", () => {
+    expect(applyMessageOverrides(baseEn, { auth: "x" })).toEqual(baseEn);
+  });
+
+  it("ignores a message override that is not a string", () => {
+    expect(
+      applyMessageOverrides(baseEn, { auth: { "sign-in-title": { a: "x" } } }),
+    ).toEqual(baseEn);
   });
 
   test.prop([plainText])(
@@ -285,6 +296,23 @@ describe("messageOverrideProblems", () => {
     ]);
   });
 
+  it("reports a locale given as a string", () => {
+    expect(problems({ en: "x" })).toEqual([
+      "en: must be an object of messages",
+    ]);
+  });
+
+  it("reports a key whose base value is not a string as unknown", () => {
+    expect(
+      messageOverrideProblems({
+        base: { en: { auth: { x: 5 } } },
+        overrides: { en: { auth: { x: "y" } } },
+        knownNamespaces: ["auth"],
+        locales: ["en"],
+      }),
+    ).toEqual(["en.auth.x: unknown message key"]);
+  });
+
   it.each([["x"], [null], [5], [["en"]]])(
     "rejects overrides that are not an object keyed by locale: %j",
     (overrides) => {
@@ -394,6 +422,30 @@ describe("messageOverrideProblems: rich-text tags", () => {
       ),
     ).toEqual([
       "en.legal.consent: unknown placeholder <link>; allowed: {link}",
+    ]);
+  });
+
+  it("reports any placeholder when the original has none", () => {
+    expect(tagProblems("Plain", "{x}")).toEqual([
+      "en.legal.consent: unknown placeholder {x}; allowed: none",
+    ]);
+  });
+
+  it("lists allowed arguments sorted", () => {
+    expect(tagProblems("{b} {a}", "{c}")).toEqual([
+      "en.legal.consent: unknown placeholder {c}; allowed: {a}, {b}",
+    ]);
+  });
+
+  it("lists allowed tags sorted", () => {
+    expect(tagProblems("<i>x</i> <b>y</b>", "<u>z</u>")).toEqual([
+      "en.legal.consent: unknown placeholder <u>; allowed: <b>, <i>",
+    ]);
+  });
+
+  it("allows nothing when the original does not parse", () => {
+    expect(tagProblems("Broken {", "{x}")).toEqual([
+      "en.legal.consent: unknown placeholder {x}; allowed: none",
     ]);
   });
 

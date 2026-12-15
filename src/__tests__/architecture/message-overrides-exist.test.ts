@@ -120,6 +120,20 @@ describe("checkMessageOverrides", () => {
     ]);
   });
 
+  it("accepts a module that has a message file for only some locales", async () => {
+    fs.rmSync(path.join(root, "src/features/widgets/i18n/en.json"));
+    writeOverrides({ pl: { widgets: { invited: "Witaj {email}" } } });
+
+    expect(await checkMessageOverrides(root, ["pl", "en"])).toEqual([]);
+  });
+
+  it("checks shared messages when the project has no features directory", async () => {
+    fs.rmSync(path.join(root, "src/features"), { recursive: true });
+    writeOverrides({ en: { common: { save: "Store" } } });
+
+    expect(await checkMessageOverrides(root, ["pl", "en"])).toEqual([]);
+  });
+
   it("reports an overrides file that does not export an object", async () => {
     write("src/gato.messages.ts", 'export default "x";\n');
 

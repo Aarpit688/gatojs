@@ -25,6 +25,10 @@ describe("messageArguments", () => {
     ).toEqual(["gender", "name"]);
   });
 
+  it("includes an argument nested inside a rich-text tag", () => {
+    expect(messageArguments("Hi <b>{name}</b>")).toEqual(["name"]);
+  });
+
   test.prop([
     fc.uniqueArray(fc.stringMatching(/^[a-z]{1,6}$/), {
       minLength: 1,
