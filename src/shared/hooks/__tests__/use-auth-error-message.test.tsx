@@ -57,7 +57,9 @@ describe("useAuthErrorMessage", () => {
   it("returns the fallback and not the server message for an error with only a message", () => {
     const error = { message: "Raw server text" };
 
-    expect(resolverIn("en")(error, "fallback text")).toBe("fallback text");
+    expect(resolverIn("en")(error as never, "fallback text")).toBe(
+      "fallback text",
+    );
   });
 
   it("returns the fallback and not the server message for an unknown code with a message", () => {

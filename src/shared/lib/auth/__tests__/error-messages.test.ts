@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   AUTH_ERROR_MESSAGE_KEYS,
   authErrorMessageKey,
+  type AuthErrorLike,
 } from "../error-messages";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../../..");
@@ -131,6 +132,13 @@ describe("authErrorMessageKey", () => {
     ]) {
       expect(authErrorMessageKey({ code })).toBeNull();
     }
+  });
+
+  it("AuthErrorLike carries only a code, never a server message", () => {
+    // @ts-expect-error AuthErrorLike has no message field
+    const error: AuthErrorLike = { code: "X", message: "y" };
+
+    expect(authErrorMessageKey(error)).toBeNull();
   });
 
   test.prop([fc.string()])(
