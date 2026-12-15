@@ -355,3 +355,58 @@ describe("MessageOverrideError", () => {
     expect(error.message).toBe("broken");
   });
 });
+
+describe("messageOverrideProblems: rich-text tags", () => {
+  function tagProblems(original: string, override: string): string[] {
+    return messageOverrideProblems({
+      base: { en: { legal: { consent: original } } },
+      overrides: { en: { legal: { consent: override } } },
+      knownNamespaces: ["legal"],
+      locales: ["en"],
+    });
+  }
+
+  it("reports an unknown tag in tag syntax", () => {
+    expect(
+      tagProblems("Read <b>the terms</b>", "Read <strong>the terms</strong>"),
+    ).toEqual(["en.legal.consent: unknown placeholder <strong>; allowed: <b>"]);
+  });
+
+  it("names an allowed tag in tag syntax when an argument is unknown", () => {
+    expect(tagProblems("Read <b>the terms</b>", "Read {terms}")).toEqual([
+      "en.legal.consent: unknown placeholder {terms}; allowed: <b>",
+    ]);
+  });
+
+  it("reports an argument used where the original has a tag of the same name", () => {
+    expect(
+      tagProblems("Accept <link>the terms</link>", "Accept {link}"),
+    ).toEqual([
+      "en.legal.consent: unknown placeholder {link}; allowed: <link>",
+    ]);
+  });
+
+  it("reports a tag used where the original has an argument of the same name", () => {
+    expect(
+      tagProblems(
+        "Accept the terms at {link}",
+        "Accept <link>the terms</link>",
+      ),
+    ).toEqual([
+      "en.legal.consent: unknown placeholder <link>; allowed: {link}",
+    ]);
+  });
+
+  it("allows an override that drops a tag", () => {
+    expect(tagProblems("Read <b>the terms</b>", "Read the terms")).toEqual([]);
+  });
+
+  it("allows an override that keeps the tag and the argument", () => {
+    expect(
+      tagProblems(
+        "Hi {name}, read <b>the terms</b>",
+        "<b>Terms</b> for {name}",
+      ),
+    ).toEqual([]);
+  });
+});

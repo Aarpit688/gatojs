@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { defineMessageOverrides } from "../message-overrides";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { Locale } from "../config";
+import {
+  defineMessageOverrides,
+  type MessageOverrides,
+  type MessageOverridesFor,
+} from "../message-overrides";
+import type { GatoMessages } from "../messages.generated";
 
 describe("defineMessageOverrides types", () => {
   it("accepts an existing key", () => {
@@ -21,5 +27,18 @@ describe("defineMessageOverrides types", () => {
   it("rejects a non-string message at type level", () => {
     // @ts-expect-error message must be a string
     defineMessageOverrides({ en: { auth: { "sign-in-title": 1 } } });
+  });
+
+  it("keys the generated messages type by every locale", () => {
+    expectTypeOf<keyof GatoMessages>().toEqualTypeOf<Locale>();
+  });
+
+  it("types each locale's overrides from that locale's own messages", () => {
+    expectTypeOf<NonNullable<MessageOverrides["en"]>>().toEqualTypeOf<
+      MessageOverridesFor<GatoMessages["en"]>
+    >();
+    expectTypeOf<NonNullable<MessageOverrides["pl"]>>().toEqualTypeOf<
+      MessageOverridesFor<GatoMessages["pl"]>
+    >();
   });
 });

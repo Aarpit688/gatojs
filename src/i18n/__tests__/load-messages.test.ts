@@ -42,7 +42,34 @@ async function loadWith({
 
 afterEach(() => {
   vi.doUnmock("@/server-registry.generated");
+  vi.unstubAllEnvs();
 });
+
+async function loadWithSuccessiveOverrides(versions: unknown[]) {
+  const remaining = [...versions];
+  vi.resetModules();
+  vi.doMock("@/server-registry.generated", () => ({
+    coreMessages: {
+      en: async () => ({ common: { save: "Save" } }),
+      pl: async () => ({ common: { save: "Zapisz" } }),
+    },
+    moduleMessages: {
+      en: [{ key: "auth", load: async () => authEn }],
+      pl: [{ key: "auth", load: async () => authPl }],
+    },
+    messageNamespaces: ["auth"],
+    projectMessageOverrides: async () => ({
+      default: remaining.length > 1 ? remaining.shift() : remaining[0],
+    }),
+  }));
+  const { loadMessages } = await import("../load-messages");
+  const { MessageOverrideError } = await import("../message-overrides");
+  return { loadMessages, MessageOverrideError };
+}
+
+const brokenOverrides = { en: { auth: { "sign-in-titel": "x" } } };
+const firstTitle = { en: { auth: { "sign-in-title": "Log in to Acme" } } };
+const secondTitle = { en: { auth: { "sign-in-title": "Enter Acme" } } };
 
 describe("loadMessages", () => {
   it("merges core and module messages and applies the locale's overrides", async () => {
@@ -182,5 +209,110 @@ describe("loadMessages", () => {
     await expect(loadMessages("en")).rejects.toThrow(
       "i18n namespace collision: common",
     );
+  });
+
+  describe("override check caching", () => {
+    it("re-runs a failed check in production once the overrides are fixed", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      const { loadMessages, MessageOverrideError } =
+        await loadWithSuccessiveOverrides([brokenOverrides, firstTitle]);
+
+      const failure = await loadMessages("en").catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(MessageOverrideError);
+      expect(await loadMessages("en")).toEqual({
+        common: { save: "Save" },
+        auth: {
+          "sign-in-title": "Log in to Acme",
+          "sign-in-description": "Use your email",
+        },
+      });
+    });
+
+    it("re-runs a failed check in development once the overrides are fixed", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      const { loadMessages } = await loadWithSuccessiveOverrides([
+        brokenOverrides,
+        firstTitle,
+      ]);
+
+      await expect(loadMessages("en")).rejects.toThrow(
+        "Invalid message overrides",
+      );
+      expect(await loadMessages("en")).toEqual({
+        common: { save: "Save" },
+        auth: {
+          "sign-in-title": "Log in to Acme",
+          "sign-in-description": "Use your email",
+        },
+      });
+    });
+
+    it("sees a valid edit to the overrides on the next call outside production", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      const { loadMessages } = await loadWithSuccessiveOverrides([
+        firstTitle,
+        secondTitle,
+      ]);
+
+      expect(await loadMessages("en")).toMatchObject({
+        auth: { "sign-in-title": "Log in to Acme" },
+      });
+      expect(await loadMessages("en")).toMatchObject({
+        auth: { "sign-in-title": "Enter Acme" },
+      });
+    });
+
+    it("sees an edit that breaks the overrides on the next call outside production", async () => {
+      vi.stubEnv("NODE_ENV", "development");
+      const { loadMessages } = await loadWithSuccessiveOverrides([
+        firstTitle,
+        brokenOverrides,
+      ]);
+
+      expect(await loadMessages("en")).toMatchObject({
+        auth: { "sign-in-title": "Log in to Acme" },
+      });
+      await expect(loadMessages("en")).rejects.toMatchObject({
+        name: "MessageOverrideError",
+        message:
+          "Invalid message overrides in src/gato.messages.ts:\nen.auth.sign-in-titel: unknown message key",
+      });
+    });
+
+    it("keeps the first valid overrides for the life of the process in production", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      const { loadMessages } = await loadWithSuccessiveOverrides([
+        firstTitle,
+        secondTitle,
+      ]);
+
+      expect(await loadMessages("en")).toMatchObject({
+        auth: { "sign-in-title": "Log in to Acme" },
+      });
+      expect(await loadMessages("en")).toMatchObject({
+        auth: { "sign-in-title": "Log in to Acme" },
+      });
+    });
+
+    it("loads the overrides once for concurrent first calls in production", async () => {
+      vi.stubEnv("NODE_ENV", "production");
+      const { loadMessages } = await loadWithSuccessiveOverrides([
+        firstTitle,
+        secondTitle,
+      ]);
+
+      const [first, second] = await Promise.all([
+        loadMessages("en"),
+        loadMessages("en"),
+      ]);
+
+      expect(first).toMatchObject({
+        auth: { "sign-in-title": "Log in to Acme" },
+      });
+      expect(second).toMatchObject({
+        auth: { "sign-in-title": "Log in to Acme" },
+      });
+    });
   });
 });
