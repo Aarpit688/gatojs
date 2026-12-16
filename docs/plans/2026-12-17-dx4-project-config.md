@@ -159,7 +159,7 @@ Seams:
 
 - `src/shared/lib/app/home-path.ts` (new): `export function homePathOf(config: GatoConfig): string`; `export function homePath(): string`.
 - `src/shared/lib/auth/safe-next-path.ts`: `safeNextPath(value: unknown, fallback: string = homePath()): string`; `DEFAULT_NEXT_PATH` removed.
-- `src/shared/lib/modules/gato-config-app.ts`: `appProblems` also rejects a `.` or `..` path segment in `app.homePath`.
+- `src/shared/lib/modules/gato-config-app.ts`: `appProblems` also rejects a `.` or `..` path segment and any `%` in `app.homePath`.
 - `src/app/[locale]/page.tsx`, `src/app/[locale]/no-organization/page.tsx`, `src/features/organizations/components/{accept-invitation-button,create-organization-form,enter-organization-list}.tsx`: `homePath()` instead of `"/dashboard"`.
 
 ### Behaviors
@@ -170,13 +170,15 @@ Seams:
 4. No-organization page for a user who has an organization -> redirect to `"/projects"`.
 5. Accept invitation, create organization, enter organization (success) -> `router.push("/projects")`; on failure -> no push.
 6. `appProblems(modules, { app: { homePath: "/dashboard/.." } })` -> `['app.homePath: must not contain "." or ".." segments: /dashboard/..']`; `"/./dashboard"` -> the same line with `/./dashboard`; `"/dashboard/v1.2"` and `"/dashboard/...x"` -> no dot-segment problem; `applyGatoConfig` with `homePath: "/dashboard/.."` throws `GatoConfigError` with that line.
-7. `git grep '"/dashboard"' src -- ':!**/__tests__/**'` -> only `src/features/dashboard/module.ts` and `gato-config-app.ts` (`DEFAULT_HOME_PATH`).
+7. `homePath: "/dashboard/%2e%2e"` -> `["app.homePath: must not contain percent-encoding: /dashboard/%2e%2e"]`; `"/dashboard/.%2e"` -> `["app.homePath: must not contain percent-encoding: /dashboard/.%2e"]`; `"/dashboard/a%20b"` -> the same line with `/dashboard/a%20b`.
+8. `git grep '"/dashboard"' src -- ':!**/__tests__/**'` -> only `src/features/dashboard/module.ts` and `gato-config-app.ts` (`DEFAULT_HOME_PATH`).
 
 ### Mutations to kill
 
 - `homePathOf` ignoring the config -> behavior 1.
-- A site keeping the literal -> behaviors 3 to 5, 7.
+- A site keeping the literal -> behaviors 3 to 5, 8.
 - The dot-segment check removed, or matching any `.` in the path instead of whole segments -> behavior 6.
+- The percent check removed -> behavior 7.
 
 Gates: `npm run verify`; the `gato-code-review` skill.
 
@@ -192,7 +194,7 @@ Seams:
 - `src/shared/lib/proxy/nonce.ts` (new): `export function createNonce(): string` (16 random bytes, base64).
 - `src/shared/lib/proxy/proxy-hooks.ts` (new): `export interface ProxyHooks { before?: (request: NextRequest) => Response | undefined | Promise<Response | undefined>; after?: (request: NextRequest, response: Response) => void | Promise<void> }`; `export function defineProxyHooks(hooks: ProxyHooks): ProxyHooks`.
 - `src/shared/lib/proxy/gato-proxy.ts` (new): `export function createGatoProxy(deps: { intl: (request: NextRequest) => Response | Promise<Response>; hooks: ProxyHooks; config: GatoConfig; development: boolean; nonce?: () => string }): (request: NextRequest) => Promise<Response>`; validates `securityProblems` at creation; order: nonce, `before`, intl with request headers `x-nonce` and the CSP, security headers and CSP on the response, `after`.
-- `src/proxy.ts`: default export from `createGatoProxy`; `config.matcher` unchanged.
+- `src/proxy.ts`: default export from `createGatoProxy`; `config.matcher` becomes `["/((?!api(?:/|$)|_next/|_vercel|favicon\\.ico$|.*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|ttf|otf|eot|css|js|mjs|map|txt|xml|json|webmanifest|pdf|mp4|webm|mp3|wasm)$).*)"]` (spec D9: only listed static extensions skip the proxy, not every dotted path).
 - `src/shared/lib/proxy/csp-nonce.ts` (new): `export async function getCspNonce(): Promise<string | undefined>` (reads `x-nonce` with `headers()` from `next/headers`; for Server Components that render a project `next/script`).
 - `src/gato.proxy.ts` (new seed): `export default defineProxyHooks({});`; `gato/gato.json` `seedFiles` gains it.
 - `e2e/csp.spec.ts` (new), both e2e projects.
@@ -209,21 +211,24 @@ Seams:
 8. `before` throwing `new Error("boom")` -> the proxy rejects with `"boom"`; `mode: "off"` -> no CSP header, no `x-nonce` on the request.
 9. `createGatoProxy({ config: { security: { csp: { mode: "strict" } } }, ... })` throws `GatoConfigError` with `['security.csp.mode: must be "enforce", "report-only" or "off": strict']`.
 10. `createNonce()` twice -> two different strings matching `/^[A-Za-z0-9+/]{22}==$/`.
-11. `src/__tests__/proxy-matcher.test.ts` cases -> unchanged results.
-12. e2e (production build, both projects): `/sign-in` response `content-security-policy` contains `'strict-dynamic'`; sign-in, dashboard, users, account and terms pages log no console message containing `Content Security Policy`; sign-in and sign-out work.
-13. `npm run test:e2e` dev console workflow (development) -> green with `'unsafe-eval'`.
-14. `getCspNonce()` with request header `x-nonce: abc` -> `"abc"`; without the header -> `undefined`.
+11. `src/__tests__/proxy-matcher.test.ts`: the existing cases keep their results; `/en/dashboard/v1.2` and `/dashboard/v1.2` -> matched; `/logo.svg`, `/_next/static/x.js`, `/_next/image`, `/robots.txt`, `/site.webmanifest`, `/fonts/inter.woff2` -> not matched.
+12. Proxy on `GET /en/dashboard/v1.2` (intl stub `200`) -> response `content-security-policy` equals behavior 1.
+13. e2e (production build, both projects): `/sign-in` response `content-security-policy` contains `'strict-dynamic'`; sign-in, dashboard, users, account and terms pages log no console message containing `Content Security Policy`; sign-in and sign-out work.
+14. `npm run test:e2e` dev console workflow (development) -> green with `'unsafe-eval'`.
+15. `getCspNonce()` with request header `x-nonce: abc` -> `"abc"`; without the header -> `undefined`.
 
 ### Mutations to kill
 
-- `'strict-dynamic'` or `'nonce-<n>'` dropped -> behavior 1, 12.
+- `'strict-dynamic'` or `'nonce-<n>'` dropped -> behavior 1, 13.
 - `'unsafe-eval'` added in production -> behavior 1.
 - Additions replacing the GatoJS sources -> behavior 3.
 - Report-only header name swapped -> behavior 4.
-- Nonce not forwarded on the request headers -> behavior 5, 12 (Next does not apply it and scripts are blocked).
+- Nonce not forwarded on the request headers -> behavior 5, 13 (Next does not apply it and scripts are blocked).
 - A directive missing from the default policy created with project sources only (no `'self'` seed) -> behavior 3.
-- `getCspNonce` reading another header or returning `""` when missing -> behavior 14.
+- `getCspNonce` reading another header or returning `""` when missing -> behavior 15.
 - Header overrides applied before the intl response -> behavior 6.
+- The matcher reverted to skip any path with a dot -> behavior 11 (`/en/dashboard/v1.2`).
+- An extension dropped from the static list (for example `txt`) -> behavior 11 (`/robots.txt`).
 - Short-circuit response skipping security headers, or intl called after `before` returned -> behavior 7.
 - A `catch` around the hooks -> behavior 8.
 
