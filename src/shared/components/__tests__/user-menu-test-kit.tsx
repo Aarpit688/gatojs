@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/routing";
@@ -139,7 +139,43 @@ export async function openUserMenu(
   return { user, menu, signOut };
 }
 
-function menuOf(signOut: HTMLElement): HTMLElement {
+export async function openUserMenuInMobileDrawer() {
+  const { AppSidebar, MobileHeader, SidebarProvider } =
+    await import("../app-sidebar");
+  const user = userEvent.setup();
+  const view = render(
+    <TestIntlProvider locale="en" messages={MESSAGES.en}>
+      <SidebarProvider>
+        <MobileHeader />
+        <AppSidebar
+          accessContext={MEMBER}
+          userName="Jan Kowalski"
+          userEmail="jan@example.com"
+        />
+      </SidebarProvider>
+    </TestIntlProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+  const drawer = mobileDrawerOf(view.container);
+  if (drawer === null) {
+    throw new Error("mobile drawer not found");
+  }
+  const trigger = within(drawer).getByRole("button", { name: /Jan Kowalski/ });
+  await user.click(trigger);
+  const popupId = trigger.getAttribute("aria-controls");
+  const popup = popupId === null ? null : document.getElementById(popupId);
+  if (popup === null) {
+    throw new Error("user menu of the mobile drawer not found");
+  }
+  await within(popup).findByRole("button", { name: "Sign out" });
+  return { user, container: view.container, menu: popup };
+}
+
+export function mobileDrawerOf(container: HTMLElement): HTMLElement | null {
+  return container.querySelector<HTMLElement>("div.fixed.inset-0");
+}
+
+export function menuOf(signOut: HTMLElement): HTMLElement {
   const email = screen.getByText("jan@example.com");
   let node: HTMLElement | null = signOut.parentElement;
   while (node !== null && !node.contains(email)) {

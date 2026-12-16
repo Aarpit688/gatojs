@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { menuEntries, openUserMenu, OWNER } from "./user-menu-test-kit";
+import {
+  menuEntries,
+  mobileDrawerOf,
+  openUserMenu,
+  openUserMenuInMobileDrawer,
+  OWNER,
+} from "./user-menu-test-kit";
 
 const { mockSignOut } = vi.hoisted(() => ({ mockSignOut: vi.fn() }));
 
@@ -122,5 +128,22 @@ describe("user menu of the app sidebar with the default config", () => {
       "Account",
       "Sign out",
     ]);
+  });
+
+  it("closes the mobile drawer after a click on the Account link in the drawer's user menu", async () => {
+    const { user, container, menu } = await openUserMenuInMobileDrawer();
+    expect(
+      screen.getAllByRole("button", { name: "Close menu" }).length,
+    ).toBeGreaterThan(0);
+
+    await user.click(
+      await within(menu).findByRole("link", { name: "Account" }),
+    );
+
+    await waitFor(() => {
+      expect(mobileDrawerOf(container)).toBeNull();
+    });
+    expect(screen.queryByRole("button", { name: "Close menu" })).toBeNull();
+    expect(screen.queryByText("jan@example.com")).toBeNull();
   });
 });
