@@ -38,19 +38,32 @@ export const IMPERSONATION_ALLOWED_PATHS: readonly string[] = [
 
 const UPDATE_USER_PATH = "/update-user";
 
+const PROFILE_FIELDS: readonly string[] = ["name", "image"];
+const NESTED_FIELDS_KEY = "data";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function updatesEmail(body: unknown): boolean {
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return isRecord(value) && !Array.isArray(value);
+}
+
+function hasOnlyProfileFields(value: Record<string, unknown>): boolean {
+  return Object.keys(value).every((key) => PROFILE_FIELDS.includes(key));
+}
+
+function updatesMoreThanProfile(body: unknown): boolean {
   if (!isRecord(body)) {
     return false;
   }
-  return (
-    Object.prototype.hasOwnProperty.call(body, "email") ||
-    (isRecord(body.data) &&
-      Object.prototype.hasOwnProperty.call(body.data, "email"))
-  );
+  return Object.keys(body).some((key) => {
+    if (key === NESTED_FIELDS_KEY) {
+      const nested = body[key];
+      return !isPlainRecord(nested) || !hasOnlyProfileFields(nested);
+    }
+    return !PROFILE_FIELDS.includes(key);
+  });
 }
 
 export function isImpersonationBlockedPath(
@@ -61,7 +74,7 @@ export function isImpersonationBlockedPath(
     return false;
   }
   if (path === UPDATE_USER_PATH) {
-    return updatesEmail(body);
+    return updatesMoreThanProfile(body);
   }
   return (
     IMPERSONATION_BLOCKED_PATHS.includes(path) ||
