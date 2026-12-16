@@ -1,8 +1,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareCodePoint } from "../compare.js";
-import type { GatoState } from "../manifest/schema.js";
-import { registeredModules } from "../manifest/state.js";
+import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import { fillMessages } from "./messages.js";
 
 export type SourceOverrides = ReadonlyMap<string, string>;
@@ -19,13 +18,27 @@ const FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
 const SHIPPED_MESSAGE_FILE =
   /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/([^/]+)\.json$/;
 
-function shippedPaths(state: GatoState): Set<string> {
+export type FillState = Pick<GatoState, "locales" | "projectModules"> & {
+  modules: Record<
+    string,
+    {
+      manifest: ModuleManifest;
+      files: Record<string, string> | readonly string[];
+    }
+  >;
+};
+
+function pathsOf(files: Record<string, string> | readonly string[]): string[] {
+  return Array.isArray(files) ? [...files] : Object.keys(files);
+}
+
+function shippedPaths(state: FillState): Set<string> {
   return new Set(
-    Object.values(state.modules).flatMap((entry) => Object.keys(entry.files)),
+    Object.values(state.modules).flatMap((entry) => pathsOf(entry.files)),
   );
 }
 
-export function shippedLocales(state: GatoState): string[] {
+export function shippedLocales(state: FillState): string[] {
   const codes = new Set<string>();
   for (const path of shippedPaths(state)) {
     const code = SHIPPED_MESSAGE_FILE.exec(path)?.[1];
@@ -44,12 +57,16 @@ function featureMessagePath(feature: string, locale: string): string {
   return `src/features/${feature}/i18n/${locale}.json`;
 }
 
-export function isShippedLocale(state: GatoState, locale: string): boolean {
+export function isShippedLocale(state: FillState, locale: string): boolean {
   return shippedPaths(state).has(coreMessagePath(locale));
 }
 
-function registeredFeatures(state: GatoState): string[] {
-  const names = registeredModules(state).flatMap((manifest) =>
+function registeredFeatures(state: FillState): string[] {
+  const manifests = [
+    ...Object.values(state.modules),
+    ...Object.values(state.projectModules),
+  ].map((entry) => entry.manifest);
+  const names = manifests.flatMap((manifest) =>
     manifest.files
       .map((glob) => FEATURE_GLOB.exec(glob)?.[1])
       .filter((name): name is string => name !== undefined),
@@ -77,7 +94,7 @@ async function readIfExists(path: string): Promise<string | null> {
 
 export async function localeMessageFiles(
   projectDir: string,
-  state: GatoState,
+  state: FillState,
   locale: string,
   overrides: SourceOverrides = new Map(),
 ): Promise<LocaleMessageFile[]> {
@@ -103,7 +120,12 @@ function parseMessages(raw: string, path: string): unknown {
   }
 }
 
-export type PlannedWrite = { path: string; content: string; report: string };
+export type PlannedWrite = {
+  path: string;
+  content: string;
+  report: string;
+  preview: string;
+};
 
 async function planFill(
   projectDir: string,
@@ -121,7 +143,12 @@ async function planFill(
   const sourceMessages = parseMessages(source, file.source);
   const current = await readIfExists(join(projectDir, file.path));
   if (current === null) {
-    return { path: file.path, content: source, report: `created ${file.path}` };
+    return {
+      path: file.path,
+      content: source,
+      report: `created ${file.path}`,
+      preview: `would create ${file.path}`,
+    };
   }
   const { messages, filled } = fillMessages(
     sourceMessages,
@@ -135,12 +162,13 @@ async function planFill(
     path: file.path,
     content: `${JSON.stringify(messages, null, 2)}\n`,
     report: `filled ${filled.length} ${noun} in ${file.path}`,
+    preview: `would fill ${filled.length} ${noun} in ${file.path}`,
   };
 }
 
 export async function planLocaleFill(
   projectDir: string,
-  state: GatoState,
+  state: FillState,
   locale: string,
   overrides: SourceOverrides = new Map(),
 ): Promise<PlannedWrite[]> {
@@ -172,7 +200,7 @@ export async function applyLocaleFill(
 
 export async function fillLocale(
   projectDir: string,
-  state: GatoState,
+  state: FillState,
   locale: string,
 ): Promise<string[]> {
   return applyLocaleFill(

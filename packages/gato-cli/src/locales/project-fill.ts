@@ -1,40 +1,36 @@
-import { access } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { GatoState } from "../manifest/schema.js";
 import {
   isShippedLocale,
+  type FillState,
   planLocaleFill,
   type PlannedWrite,
   type SourceOverrides,
 } from "./files.js";
 
-const SOURCE_LOCALE = "en";
 const CORE_SOURCE_PATH = "src/app/messages/en.json";
 
-async function hasEnglishSource(
+function hasEnglishSource(
   projectDir: string,
-  overrides: SourceOverrides | undefined,
-): Promise<boolean> {
-  if (overrides?.has(CORE_SOURCE_PATH)) {
-    return true;
-  }
-  return access(join(projectDir, CORE_SOURCE_PATH)).then(
-    () => true,
-    () => false,
+  overrides: SourceOverrides,
+): boolean {
+  return (
+    overrides.has(CORE_SOURCE_PATH) ||
+    existsSync(join(projectDir, CORE_SOURCE_PATH))
   );
 }
 
 export async function planProjectFill(
   projectDir: string,
-  state: GatoState,
-  overrides?: SourceOverrides,
+  state: FillState,
+  overrides: SourceOverrides,
 ): Promise<PlannedWrite[]> {
   const planned: PlannedWrite[] = [];
-  if (!(await hasEnglishSource(projectDir, overrides))) {
+  if (!hasEnglishSource(projectDir, overrides)) {
     return planned;
   }
   for (const locale of state.locales) {
-    if (locale === SOURCE_LOCALE || isShippedLocale(state, locale)) {
+    if (isShippedLocale(state, locale)) {
       continue;
     }
     planned.push(
@@ -45,11 +41,7 @@ export async function planProjectFill(
 }
 
 export function previewReport(planned: readonly PlannedWrite[]): string[] {
-  return planned.map(({ report }) =>
-    report
-      .replace(/^filled /, "would fill ")
-      .replace(/^created /, "would create "),
-  );
+  return planned.map(({ preview }) => preview);
 }
 
 export function filledReport(lines: readonly string[]): string[] {

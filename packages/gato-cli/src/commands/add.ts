@@ -232,11 +232,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
         ...Object.fromEntries(
           filesByModule.map(({ manifest, files }) => [
             manifest.name,
-            {
-              version: manifest.version,
-              manifest,
-              files: Object.fromEntries(files.map((file) => [file, ""])),
-            },
+            { manifest, files },
           ]),
         ),
       },

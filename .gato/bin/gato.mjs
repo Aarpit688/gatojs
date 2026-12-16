@@ -470,8 +470,8 @@ function parseEjectArgs(argv) {
 }
 
 // src/locales/files.ts
-import { mkdir as mkdir2, readFile as readFile2, stat, writeFile as writeFile2 } from "node:fs/promises";
-import { dirname as dirname2, join as join2 } from "node:path";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 // src/compare.ts
 function compareCodePoint(a, b) {
@@ -496,10 +496,1014 @@ function compareModuleNames(a, b) {
   return compareCodePoint(a, b);
 }
 
-// src/manifest/state.ts
+// src/locales/messages.ts
+function isTree(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function fillTree(source, target, prefix, filled) {
+  const entries = Object.entries(source).map(
+    ([key, sourceValue]) => {
+      const path2 = `${prefix}${key}`;
+      if (!Object.hasOwn(target, key)) {
+        if (isTree(sourceValue)) {
+          return [key, fillTree(sourceValue, {}, `${path2}.`, filled)];
+        }
+        filled.push(path2);
+        return [key, sourceValue];
+      }
+      const targetValue = target[key];
+      if (isTree(sourceValue) && isTree(targetValue)) {
+        return [key, fillTree(sourceValue, targetValue, `${path2}.`, filled)];
+      }
+      return [key, targetValue];
+    }
+  );
+  const targetOnly = Object.entries(target).filter(
+    ([key]) => !Object.hasOwn(source, key)
+  );
+  return Object.fromEntries([...entries, ...targetOnly]);
+}
+function fillMessages(source, target) {
+  const filled = [];
+  const messages = fillTree(
+    isTree(source) ? source : {},
+    isTree(target) ? target : {},
+    "",
+    filled
+  );
+  return { messages, filled };
+}
+
+// src/locales/files.ts
+var SOURCE_LOCALE = "en";
+var CORE_MESSAGES_DIR = "src/app/messages";
+var FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
+var SHIPPED_MESSAGE_FILE = /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/([^/]+)\.json$/;
+function pathsOf(files) {
+  return Array.isArray(files) ? [...files] : Object.keys(files);
+}
+function shippedPaths(state) {
+  return new Set(
+    Object.values(state.modules).flatMap((entry2) => pathsOf(entry2.files))
+  );
+}
+function shippedLocales(state) {
+  const codes = /* @__PURE__ */ new Set();
+  for (const path2 of shippedPaths(state)) {
+    const code = SHIPPED_MESSAGE_FILE.exec(path2)?.[1];
+    if (code !== void 0) {
+      codes.add(code);
+    }
+  }
+  return [...codes].sort(compareCodePoint);
+}
+function coreMessagePath(locale) {
+  return `${CORE_MESSAGES_DIR}/${locale}.json`;
+}
+function featureMessagePath(feature, locale) {
+  return `src/features/${feature}/i18n/${locale}.json`;
+}
+function isShippedLocale(state, locale) {
+  return shippedPaths(state).has(coreMessagePath(locale));
+}
+function registeredFeatures(state) {
+  const manifests = [
+    ...Object.values(state.modules),
+    ...Object.values(state.projectModules)
+  ].map((entry2) => entry2.manifest);
+  const names = manifests.flatMap(
+    (manifest) => manifest.files.map((glob) => FEATURE_GLOB.exec(glob)?.[1]).filter((name) => name !== void 0)
+  );
+  return [...new Set(names)];
+}
+async function exists(path2) {
+  try {
+    await stat(path2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function readIfExists(path2) {
+  return readFile(path2, "utf8").catch((error62) => {
+    if (error62.code === "ENOENT") {
+      return null;
+    }
+    throw error62;
+  });
+}
+async function localeMessageFiles(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
+  const shipped = shippedPaths(state);
+  const pairs = [
+    { path: coreMessagePath(locale), source: coreMessagePath(SOURCE_LOCALE) }
+  ];
+  for (const feature of registeredFeatures(state)) {
+    const source = featureMessagePath(feature, SOURCE_LOCALE);
+    if (overrides.has(source) || await exists(join(projectDir, source))) {
+      pairs.push({ path: featureMessagePath(feature, locale), source });
+    }
+  }
+  return pairs.map((pair) => ({ ...pair, shipped: shipped.has(pair.path) }));
+}
+function parseMessages(raw, path2) {
+  try {
+    return JSON.parse(raw);
+  } catch (error62) {
+    const reason = error62 instanceof Error ? error62.message : String(error62);
+    throw new Error(`${path2} is not valid JSON: ${reason}`);
+  }
+}
+async function planFill(projectDir, file2, overrides) {
+  const source = overrides.get(file2.source) ?? await readIfExists(join(projectDir, file2.source));
+  if (source === null) {
+    throw new Error(
+      `Missing ${file2.source}: the English messages are the source for other locales`
+    );
+  }
+  const sourceMessages = parseMessages(source, file2.source);
+  const current = await readIfExists(join(projectDir, file2.path));
+  if (current === null) {
+    return {
+      path: file2.path,
+      content: source,
+      report: `created ${file2.path}`,
+      preview: `would create ${file2.path}`
+    };
+  }
+  const { messages, filled } = fillMessages(
+    sourceMessages,
+    parseMessages(current, file2.path)
+  );
+  if (filled.length === 0) {
+    return null;
+  }
+  const noun = filled.length === 1 ? "key" : "keys";
+  return {
+    path: file2.path,
+    content: `${JSON.stringify(messages, null, 2)}
+`,
+    report: `filled ${filled.length} ${noun} in ${file2.path}`,
+    preview: `would fill ${filled.length} ${noun} in ${file2.path}`
+  };
+}
+async function planLocaleFill(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
+  const files = await localeMessageFiles(projectDir, state, locale, overrides);
+  const planned2 = [];
+  for (const file2 of files) {
+    if (file2.shipped || file2.path === file2.source) {
+      continue;
+    }
+    const write = await planFill(projectDir, file2, overrides);
+    if (write !== null) {
+      planned2.push(write);
+    }
+  }
+  return planned2;
+}
+async function applyLocaleFill(projectDir, planned2) {
+  for (const { path: path2, content } of planned2) {
+    const target = join(projectDir, path2);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+  return planned2.map(({ report }) => report);
+}
+
+// src/locales/project-fill.ts
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join as join2 } from "node:path";
+var CORE_SOURCE_PATH = "src/app/messages/en.json";
+function hasEnglishSource(projectDir, overrides) {
+  return overrides.has(CORE_SOURCE_PATH) || existsSync(join2(projectDir, CORE_SOURCE_PATH));
+}
+async function planProjectFill(projectDir, state, overrides) {
+  const planned2 = [];
+  if (!hasEnglishSource(projectDir, overrides)) {
+    return planned2;
+  }
+  for (const locale of state.locales) {
+    if (isShippedLocale(state, locale)) {
+      continue;
+    }
+    planned2.push(
+      ...await planLocaleFill(projectDir, state, locale, overrides)
+    );
+  }
+  return planned2;
+}
+function previewReport(planned2) {
+  return planned2.map(({ preview }) => preview);
+}
+function filledReport(lines) {
+  return lines.length === 0 ? [] : ["Filled from English:", ...lines.map((line) => `  ${line}`)];
+}
+
+// src/commands/add.ts
+import { existsSync as existsSync3 } from "node:fs";
+import {
+  lstat as lstat2,
+  mkdtemp,
+  readFile as readFile8,
+  rm,
+  rmdir as rmdir2,
+  writeFile as writeFile5
+} from "node:fs/promises";
+import { dirname as dirname6, join as join11 } from "node:path";
+
+// src/assemble/copy.ts
+import { chmod, mkdir as mkdir2, readFile as readFile3, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
+import { dirname as dirname2, join as join4 } from "node:path";
+
+// src/assemble/hash.ts
+import { createHash } from "node:crypto";
+
+// src/generate/targets.ts
+import { readdir, readFile as readFile2, stat as stat2 } from "node:fs/promises";
+import { join as join3 } from "node:path";
+
+// src/generate/regions.ts
+function hasRegion(content, marker) {
+  return content.split(/\r?\n/).some(
+    (line) => line.includes(`gato:${marker}:start`) || line.includes(`gato:${marker}:end`)
+  );
+}
+function replaceRegion(content, file2, marker, body) {
+  const region = `gato:${marker}`;
+  const startToken = `${region}:start`;
+  const endToken = `${region}:end`;
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(/\r?\n/);
+  const starts = indicesOf(lines, startToken);
+  const ends = indicesOf(lines, endToken);
+  const [start] = starts;
+  const [end] = ends;
+  if (starts.length !== 1 || ends.length !== 1 || start === void 0 || end === void 0 || end <= start) {
+    throw new Error(`${file2}: malformed region ${region}`);
+  }
+  const bodyLines = body === "" ? [] : body.split(/\r?\n/).map((line) => line.replace(/\r$/, ""));
+  if (bodyLines.some(
+    (line) => line.includes(startToken) || line.includes(endToken)
+  )) {
+    throw new Error(
+      `${file2}: content of region ${region} contains a region marker`
+    );
+  }
+  return [...lines.slice(0, start + 1), ...bodyLines, ...lines.slice(end)].join(
+    eol
+  );
+}
+function indicesOf(lines, token) {
+  const found = [];
+  lines.forEach((line, index) => {
+    if (line.includes(token)) {
+      found.push(index);
+    }
+  });
+  return found;
+}
+
+// src/generate/targets.ts
+var INDENT = "  ";
+var CI_STEPS_INDENT = "      ";
+function indent(text, prefix = INDENT) {
+  return text.split("\n").map((line) => line === "" ? line : `${prefix}${line}`).join("\n");
+}
+function relationsBody(model) {
+  return async ({ modules }) => modules.flatMap((m) => m.schemaRelations).filter((relation) => relation.model === model).map((relation) => `${INDENT}${relation.field}`).join("\n");
+}
+function fillPlaceholders(text, project) {
+  return text.replaceAll("{{projectSlug}}", project.slug).replaceAll("{{projectName}}", project.name);
+}
+function envBodyWith(pickValue) {
+  return async ({ modules, project }) => modules.filter((m) => m.name !== "core" && m.env.length > 0).map(
+    (m) => [
+      `# ${m.name}`,
+      ...m.env.map(
+        (v) => `${v.name}=${fillPlaceholders(pickValue(v), project)}`
+      )
+    ].join("\n")
+  ).join("\n\n");
+}
+var envBody = envBodyWith((v) => v.example);
+var selfhostEnvBody = envBodyWith(
+  (v) => v.selfhostExample ?? v.example
+);
+function composeBodyWith(pickFile) {
+  return async ({ modules, projectDir }) => {
+    const parts = [];
+    for (const m of modules) {
+      const file2 = pickFile(m);
+      if (file2 === null) {
+        continue;
+      }
+      const content = await readFile2(join3(projectDir, file2), "utf8");
+      parts.push(indent(content.replace(/\n+$/, "")));
+    }
+    return parts.join("\n");
+  };
+}
+var composeBody = composeBodyWith((m) => m.compose);
+var selfhostComposeBody = composeBodyWith((m) => m.selfhostCompose);
+async function ciStepsBody({
+  modules,
+  projectDir
+}) {
+  const parts = [];
+  for (const m of modules) {
+    if (m.ciSteps === null) {
+      continue;
+    }
+    const content = await readFile2(join3(projectDir, m.ciSteps), "utf8");
+    parts.push(indent(content.replace(/\n+$/, ""), CI_STEPS_INDENT));
+  }
+  return parts.join("\n\n");
+}
+async function isFile(file2) {
+  try {
+    return (await stat2(file2)).isFile();
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return false;
+    }
+    throw error62;
+  }
+}
+async function packageDirectories(projectDir) {
+  const packagesDir = join3(projectDir, "packages");
+  let entries;
+  try {
+    entries = await readdir(packagesDir, { withFileTypes: true });
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return [];
+    }
+    throw error62;
+  }
+  const names = [];
+  for (const entry2 of entries) {
+    if (entry2.isDirectory() && await isFile(join3(packagesDir, entry2.name, "package.json"))) {
+      names.push(entry2.name);
+    }
+  }
+  return names.sort(compareCodePoint);
+}
+async function workspacesBody({
+  projectDir
+}) {
+  return (await packageDirectories(projectDir)).map(
+    (name) => `COPY packages/${name}/package.json ./packages/${name}/package.json`
+  ).join("\n");
+}
+var regionTargets = [
+  {
+    file: "prisma/schema/auth.prisma",
+    marker: "relations",
+    body: relationsBody("User")
+  },
+  {
+    file: "prisma/schema/organizations.prisma",
+    marker: "relations",
+    body: relationsBody("Organization")
+  },
+  { file: ".env.example", marker: "modules", body: envBody },
+  { file: "docker-compose.yml", marker: "services", body: composeBody },
+  {
+    file: "docker-compose.selfhost.yml",
+    marker: "services",
+    body: selfhostComposeBody
+  },
+  { file: ".env.selfhost.example", marker: "modules", body: selfhostEnvBody },
+  {
+    file: ".github/workflows/ci.yml",
+    marker: "ci-integration",
+    body: ciStepsBody
+  },
+  {
+    file: ".github/workflows/mutation.yml",
+    marker: "ci-integration",
+    body: ciStepsBody
+  },
+  { file: "Dockerfile", marker: "workspaces", body: workspacesBody },
+  {
+    file: "docker/worker.Dockerfile",
+    marker: "workspaces",
+    body: workspacesBody
+  }
+];
+var REGION_FILES = regionTargets.map((target) => target.file).sort(compareCodePoint);
+async function renderRegionTarget(target, context) {
+  let current;
+  try {
+    current = await readFile2(join3(context.projectDir, target.file), "utf8");
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return null;
+    }
+    throw error62;
+  }
+  const body = await target.body(context);
+  if (!hasRegion(current, target.marker)) {
+    if (body === "") {
+      return null;
+    }
+    throw new Error(
+      `${target.file}: missing region gato:${target.marker}; add lines with the markers gato:${target.marker}:start and gato:${target.marker}:end`
+    );
+  }
+  return {
+    file: target.file,
+    current,
+    next: replaceRegion(current, target.file, target.marker, body)
+  };
+}
+
+// src/assemble/hash.ts
+var REGION_START = /(wa|gato):([^:\s]+):start/;
+function stripRegions(content) {
+  const lines = content.split("\n");
+  const kept = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    kept.push(line);
+    index += 1;
+    const match = REGION_START.exec(line);
+    if (match === null) {
+      continue;
+    }
+    const endToken = `${match[1]}:${match[2]}:end`;
+    const end = lines.findIndex(
+      (candidate, position) => position >= index && candidate.includes(endToken)
+    );
+    if (end === -1) {
+      continue;
+    }
+    kept.push(lines[end]);
+    index = end + 1;
+  }
+  return kept.join("\n");
+}
+function sha256(data) {
+  return createHash("sha256").update(data).digest("hex");
+}
+function contentHash(file2, content) {
+  if (REGION_FILES.includes(file2)) {
+    return sha256(stripRegions(content.toString("utf8")));
+  }
+  return sha256(content);
+}
+function fileHash(file2, content, config2) {
+  if (config2.managedFiles.includes(file2)) {
+    return "managed";
+  }
+  if (config2.seedFiles.includes(file2)) {
+    return "seed";
+  }
+  return contentHash(file2, content);
+}
+
+// src/assemble/placeholders.ts
+function applyPlaceholders(file2, content, config2, names) {
+  if (!config2.placeholderFiles.includes(file2)) {
+    return content;
+  }
+  return content.replaceAll(config2.placeholders.projectName, names.name).replaceAll(config2.placeholders.projectSlug, names.slug).replaceAll(config2.placeholders.projectSnake, names.snake);
+}
+
+// src/assemble/copy.ts
+var PERMISSION_BITS = 511;
+async function readAssembledFile(input2) {
+  const source = join4(input2.kitDir, input2.file);
+  const original = await readFile3(source);
+  const text = original.toString("utf8");
+  const replaced = applyPlaceholders(
+    input2.file,
+    text,
+    input2.config,
+    input2.names
+  );
+  return {
+    content: replaced === text ? original : Buffer.from(replaced),
+    mode: (await stat3(source)).mode & PERMISSION_BITS
+  };
+}
+async function copyFiles(input2) {
+  const hashes = {};
+  for (const file2 of input2.files) {
+    const destination = join4(input2.projectDir, file2);
+    const { content, mode } = await readAssembledFile({ ...input2, file: file2 });
+    await mkdir2(dirname2(destination), { recursive: true });
+    await writeFile2(destination, content);
+    await chmod(destination, mode);
+    hashes[file2] = fileHash(file2, content, input2.config);
+  }
+  return hashes;
+}
+
+// src/assemble/package-json.ts
+var SECTIONS = ["dependencies", "devDependencies"];
+var CLI_PACKAGE = "gato-cli";
+function sortedKeys(dependencies) {
+  return Object.fromEntries(
+    Object.entries(dependencies).sort(([a], [b]) => compareCodePoint(a, b))
+  );
+}
+function serialize(packageJson) {
+  return `${JSON.stringify(packageJson, null, 2)}
+`;
+}
+function sumDependencies(manifests, section) {
+  return sortedKeys(
+    Object.assign({}, ...manifests.map((manifest) => manifest[section]))
+  );
+}
+function projectPackageJson(kitPackageJson, manifests, names) {
+  const packageJson = JSON.parse(kitPackageJson);
+  packageJson.name = names.slug;
+  packageJson.version = "0.1.0";
+  packageJson.dependencies = sumDependencies(manifests, "dependencies");
+  packageJson.devDependencies = sumDependencies(manifests, "devDependencies");
+  return applyModuleScripts(serialize(packageJson), manifests);
+}
+function withCliDependency(packageJson, value) {
+  if (value === null) {
+    return packageJson;
+  }
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.devDependencies ?? {};
+  parsed.devDependencies = sortedKeys({ ...existing, [CLI_PACKAGE]: value });
+  return serialize(parsed);
+}
+function addDependencies(packageJson, manifest) {
+  const parsed = JSON.parse(packageJson);
+  for (const section of SECTIONS) {
+    if (Object.keys(manifest[section]).length === 0) {
+      continue;
+    }
+    const existing = parsed[section] ?? {};
+    parsed[section] = sortedKeys({ ...manifest[section], ...existing });
+  }
+  return serialize(parsed);
+}
+function dependencyConflicts(packageJson, manifest) {
+  const parsed = JSON.parse(packageJson);
+  return SECTIONS.flatMap((section) => {
+    const existing = parsed[section] ?? {};
+    return Object.entries(manifest[section]).filter(
+      ([name, version2]) => existing[name] !== void 0 && existing[name] !== version2
+    ).sort(([a], [b]) => compareCodePoint(a, b)).map(([name, version2]) => ({
+      section,
+      name,
+      project: existing[name],
+      module: version2
+    }));
+  });
+}
+function removeDependencies(packageJson, removed, remaining) {
+  const parsed = JSON.parse(packageJson);
+  for (const section of SECTIONS) {
+    const existing = parsed[section];
+    if (!existing) {
+      continue;
+    }
+    const stillNeeded = new Set(
+      remaining.flatMap((manifest) => Object.keys(manifest[section]))
+    );
+    const next = { ...existing };
+    for (const name of Object.keys(removed[section])) {
+      if (!stillNeeded.has(name)) {
+        delete next[name];
+      }
+    }
+    parsed[section] = next;
+  }
+  return serialize(parsed);
+}
+var VERIFY_MODULES_SCRIPT = "verify:modules";
+function declaredScripts(manifests) {
+  const declared = /* @__PURE__ */ new Map();
+  for (const manifest of manifests) {
+    for (const [name, command] of Object.entries(manifest.scripts)) {
+      const earlier = declared.get(name);
+      if (!earlier) {
+        declared.set(name, { owner: manifest.name, command });
+      } else if (earlier.command !== command) {
+        throw new Error(
+          `script ${name} is declared by modules ${earlier.owner} and ${manifest.name}`
+        );
+      }
+    }
+  }
+  return declared;
+}
+function applyModuleScripts(packageJson, manifests) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts ?? {};
+  const next = { ...existing };
+  let changed = false;
+  for (const [name, { owner, command }] of declaredScripts(manifests)) {
+    if (next[name] === void 0) {
+      next[name] = command;
+      changed = true;
+    } else if (next[name] !== command) {
+      throw new Error(
+        `package.json script ${name} is owned by module ${owner}`
+      );
+    }
+  }
+  const verify = manifests.map((manifest) => manifest.verify).filter((command) => command !== null);
+  if (verify.length === 0) {
+    if (VERIFY_MODULES_SCRIPT in next) {
+      delete next[VERIFY_MODULES_SCRIPT];
+      changed = true;
+    }
+  } else {
+    const composed = verify.join(" && ");
+    if (next[VERIFY_MODULES_SCRIPT] !== composed) {
+      next[VERIFY_MODULES_SCRIPT] = composed;
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+function removeModuleScripts(packageJson, removed, remaining) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts;
+  if (!existing) {
+    return serialize(parsed);
+  }
+  const stillDeclared = new Set(
+    remaining.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const next = { ...existing };
+  for (const name of Object.keys(removed.scripts)) {
+    if (!stillDeclared.has(name)) {
+      delete next[name];
+    }
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+function stripUninstalledModuleScripts(packageJson, installed, catalog) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts;
+  if (!existing) {
+    return packageJson;
+  }
+  const installedNames = new Set(
+    installed.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const catalogNames = new Set(
+    catalog.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const next = Object.fromEntries(
+    Object.entries(existing).filter(
+      ([name]) => installedNames.has(name) || !catalogNames.has(name)
+    )
+  );
+  if (Object.keys(next).length === Object.keys(existing).length) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+
+// src/source/files.ts
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+var run = promisify(execFile);
+var GIT_FATAL_EXIT_CODE = 128;
+var REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/;
+function globToRegExp(glob) {
+  let source = "";
+  let index = 0;
+  while (index < glob.length) {
+    if (glob.startsWith("**/", index)) {
+      source += "(?:.*/)?";
+      index += 3;
+    } else if (glob.startsWith("**", index)) {
+      source += ".*";
+      index += 2;
+    } else if (glob[index] === "*") {
+      source += "[^/]*";
+      index += 1;
+    } else {
+      const char = glob[index];
+      source += REGEXP_SPECIAL.test(char) ? `\\${char}` : char;
+      index += 1;
+    }
+  }
+  return new RegExp(`^${source}$`);
+}
+function matchFiles(globs, files) {
+  const patterns = globs.map(globToRegExp);
+  return files.filter((file2) => patterns.some((pattern) => pattern.test(file2))).sort(compareCodePoint);
+}
+async function listSourceFiles(kitDir) {
+  let stdout;
+  try {
+    ({ stdout } = await run("git", ["-C", kitDir, "ls-files", "-z"], {
+      maxBuffer: 64 * 1024 * 1024
+    }));
+  } catch (error62) {
+    if (error62.code === GIT_FATAL_EXIT_CODE) {
+      throw new Error(`${kitDir} is not a git repository`);
+    }
+    throw error62;
+  }
+  return stdout.split("\0").filter(Boolean).sort(compareCodePoint);
+}
+async function assemblableFiles(kitDir, config2) {
+  const files = await listSourceFiles(kitDir);
+  const excluded = new Set(
+    matchFiles([...config2.gatoOnly, ...config2.generatedFiles], files)
+  );
+  return files.filter((file2) => !excluded.has(file2));
+}
+
+// src/assemble/resolve-modules.ts
+var CORE = "core";
+function resolveModules(requested, available) {
+  const byName = new Map(
+    available.map((manifest) => [manifest.name, manifest])
+  );
+  const resolved = /* @__PURE__ */ new Map();
+  const pending = [...requested].reverse();
+  pending.push(CORE);
+  while (pending.length > 0) {
+    const name = pending.pop();
+    if (resolved.has(name)) {
+      continue;
+    }
+    const manifest = byName.get(name);
+    if (!manifest) {
+      const names = available.map((candidate) => candidate.name).filter((candidate) => candidate !== CORE).sort(compareModuleNames);
+      throw new Error(
+        `Unknown module: ${name}. Available: ${names.join(", ")}`
+      );
+    }
+    resolved.set(name, manifest);
+    pending.push(...manifest.requires);
+  }
+  return [...resolved.values()].sort(
+    (a, b) => compareModuleNames(a.name, b.name)
+  );
+}
+function moduleFiles(manifest, files) {
+  return matchFiles(manifest.files, files);
+}
+
+// src/manifest/core-range.ts
+var COMPARATOR = /^(>=|<=|>|<|=|\^|~)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+function upperBound(operator, parts) {
+  const [major, minor, patch] = parts;
+  if (operator === "~") {
+    return `${major}.${minor + 1}.0`;
+  }
+  if (operator !== "^") {
+    return null;
+  }
+  if (major > 0) {
+    return `${major + 1}.0.0`;
+  }
+  return minor > 0 ? `0.${minor + 1}.0` : `0.0.${patch + 1}`;
+}
+function boundsOf(comparator) {
+  const match = COMPARATOR.exec(comparator);
+  if (!match) {
+    return null;
+  }
+  const operator = match[1] ?? "=";
+  const parts = [match[2], match[3], match[4]].map(Number);
+  const version2 = parts.join(".");
+  if (operator === "^" || operator === "~") {
+    const upper = upperBound(operator, parts);
+    return [
+      { operator: ">=", version: version2 },
+      { operator: "<", version: upper }
+    ];
+  }
+  if (operator === "=") {
+    return [
+      { operator: ">=", version: version2 },
+      { operator: "<=", version: version2 }
+    ];
+  }
+  return [{ operator, version: version2 }];
+}
+function parseRange(range) {
+  const comparators = range.trim().split(/\s+/);
+  const bounds = [];
+  for (const comparator of comparators) {
+    const parsed = boundsOf(comparator);
+    if (!parsed) {
+      return null;
+    }
+    bounds.push(...parsed);
+  }
+  return bounds;
+}
+function isValidCoreRange(range) {
+  return parseRange(range) !== null;
+}
+function holds(bound, version2) {
+  const order = compareVersions(version2, bound.version);
+  switch (bound.operator) {
+    case ">=":
+      return order >= 0;
+    case ">":
+      return order > 0;
+    case "<=":
+      return order <= 0;
+    case "<":
+      return order < 0;
+  }
+}
+function satisfiesCoreRange(version2, range) {
+  const bounds = parseRange(range);
+  if (!bounds) {
+    throw new Error(`Invalid core range: ${range}`);
+  }
+  return bounds.every((bound) => holds(bound, version2));
+}
+function assertCoreSatisfies(manifests, coreVersion) {
+  for (const { name, requiresCore } of manifests) {
+    if (requiresCore !== void 0 && !satisfiesCoreRange(coreVersion, requiresCore)) {
+      throw new Error(
+        `module ${name} requires core ${requiresCore}, installed ${coreVersion}`
+      );
+    }
+  }
+}
+
+// src/generate/index.ts
+import { mkdir as mkdir5, readdir as readdir3, readFile as readFile6, stat as stat5, writeFile as writeFile4 } from "node:fs/promises";
+import { dirname as dirname5, join as join8 } from "node:path";
+
+// src/manifest/locale-code.ts
+var LOCALE_CODE = /^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$/;
+var GENERIC_HINT = 'use a language code like "en" or "pt-BR"';
+function canonicalForm(code) {
+  const [language, region, ...rest] = code.replace("_", "-").split("-");
+  if (!language || rest.length > 0) {
+    return null;
+  }
+  const canonical = region ? `${language.toLowerCase()}-${region.toUpperCase()}` : language.toLowerCase();
+  return LOCALE_CODE.test(canonical) ? canonical : null;
+}
+function localeCodeProblem(code) {
+  if (LOCALE_CODE.test(code)) {
+    return null;
+  }
+  const canonical = canonicalForm(code);
+  return `invalid locale "${code}": ${canonical ? `use "${canonical}"` : GENERIC_HINT}`;
+}
+function localeIdentifier(code) {
+  return code.split("-").map(
+    (part) => `${part.charAt(0).toUpperCase()}${part.slice(1).toLowerCase()}`
+  ).join("");
+}
+
+// src/skills/links.ts
+import {
+  lstat,
+  mkdir as mkdir3,
+  readdir as readdir2,
+  readlink,
+  rmdir,
+  stat as stat4,
+  symlink,
+  unlink
+} from "node:fs/promises";
+import { dirname as dirname3, join as join5, relative, resolve, sep } from "node:path";
+var AGENT_SKILLS_DIR = ".agents/skills";
+var CLAUDE_SKILLS_DIR = ".claude/skills";
+function emptyReport() {
+  return { linked: [], replaced: [], removed: [], skipped: [] };
+}
+async function orMissing(read) {
+  try {
+    return await read;
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return null;
+    }
+    throw error62;
+  }
+}
+async function agentSkillNames(agentsDir) {
+  const entries = await orMissing(readdir2(agentsDir, { withFileTypes: true }));
+  if (entries === null) {
+    return null;
+  }
+  const names = [];
+  for (const entry2 of entries.filter((dirent) => dirent.isDirectory())) {
+    const skillFile = await orMissing(
+      stat4(join5(agentsDir, entry2.name, "SKILL.md"))
+    );
+    if (skillFile?.isFile()) {
+      names.push(entry2.name);
+    }
+  }
+  return names;
+}
+async function linkTarget(link) {
+  return resolve(dirname3(link), await readlink(link));
+}
+async function createLink(link, skillDir, platform) {
+  await mkdir3(dirname3(link), { recursive: true });
+  if (platform === "win32") {
+    await symlink(skillDir, link, "junction");
+    return;
+  }
+  await symlink(relative(dirname3(link), skillDir), link, "dir");
+}
+async function isEmptyDirectory(path2) {
+  return (await readdir2(path2)).length === 0;
+}
+async function prepareLinkSlot(link, existing, skillDir) {
+  if (existing.isSymbolicLink()) {
+    if (await linkTarget(link) === skillDir) {
+      return "correct";
+    }
+    await unlink(link);
+    return "free";
+  }
+  if (existing.isDirectory() && await isEmptyDirectory(link)) {
+    await rmdir(link);
+    return "free";
+  }
+  return "occupied";
+}
+async function removeStaleLinks(claudeDir, agentsDir, skills) {
+  const names = await orMissing(readdir2(claudeDir)) ?? [];
+  const removed = [];
+  for (const name of names) {
+    const link = join5(claudeDir, name);
+    if (skills.has(name) || !(await lstat(link)).isSymbolicLink()) {
+      continue;
+    }
+    const target = await linkTarget(link);
+    const targetSkill = relative(agentsDir, target).split(sep)[0];
+    if (target.startsWith(agentsDir + sep) && !skills.has(targetSkill)) {
+      await unlink(link);
+      removed.push(name);
+    }
+  }
+  return removed;
+}
+async function linkAgentSkills(input2) {
+  const agentsDir = resolve(input2.projectDir, AGENT_SKILLS_DIR);
+  const claudeDir = resolve(input2.projectDir, CLAUDE_SKILLS_DIR);
+  const names = await agentSkillNames(agentsDir);
+  if (names === null) {
+    return emptyReport();
+  }
+  const report = emptyReport();
+  const toReportPath = (name) => `${CLAUDE_SKILLS_DIR}/${name}`;
+  for (const name of names) {
+    const link = join5(claudeDir, name);
+    const skillDir = join5(agentsDir, name);
+    const existing = await orMissing(lstat(link));
+    const slot = existing === null ? "free" : await prepareLinkSlot(link, existing, skillDir);
+    if (slot === "occupied") {
+      report.skipped.push(toReportPath(name));
+    } else if (slot === "free") {
+      await createLink(link, skillDir, input2.platform);
+      (existing === null ? report.linked : report.replaced).push(
+        toReportPath(name)
+      );
+    }
+  }
+  const removed = await removeStaleLinks(claudeDir, agentsDir, new Set(names));
+  report.removed.push(...removed.map(toReportPath));
+  for (const list2 of Object.values(report)) {
+    list2.sort(compareCodePoint);
+  }
+  return report;
+}
+function skillLinkMessages(report) {
+  return {
+    info: [
+      ...report.linked.map((path2) => `linked ${path2}`),
+      ...report.replaced.map((path2) => `relinked ${path2}`),
+      ...report.removed.map((path2) => `removed stale link ${path2}`)
+    ],
+    warnings: report.skipped.map((path2) => {
+      const skill = `${AGENT_SKILLS_DIR}/${path2.slice(CLAUDE_SKILLS_DIR.length + 1)}`;
+      return `${path2} is not a link to ${skill}; left as is (move it to ${skill} to share it with every agent)`;
+    })
+  };
+}
+
+// src/manifest/state.ts
+import { existsSync as existsSync2 } from "node:fs";
+import { mkdir as mkdir4, readFile as readFile4, writeFile as writeFile3 } from "node:fs/promises";
+import { dirname as dirname4, join as join6 } from "node:path";
 
 // src/source/format.ts
 var SUPPORTED_GATO_FORMATS = [
@@ -20255,113 +21259,6 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// src/manifest/core-range.ts
-var COMPARATOR = /^(>=|<=|>|<|=|\^|~)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-function upperBound(operator, parts) {
-  const [major, minor, patch] = parts;
-  if (operator === "~") {
-    return `${major}.${minor + 1}.0`;
-  }
-  if (operator !== "^") {
-    return null;
-  }
-  if (major > 0) {
-    return `${major + 1}.0.0`;
-  }
-  return minor > 0 ? `0.${minor + 1}.0` : `0.0.${patch + 1}`;
-}
-function boundsOf(comparator) {
-  const match = COMPARATOR.exec(comparator);
-  if (!match) {
-    return null;
-  }
-  const operator = match[1] ?? "=";
-  const parts = [match[2], match[3], match[4]].map(Number);
-  const version2 = parts.join(".");
-  if (operator === "^" || operator === "~") {
-    const upper = upperBound(operator, parts);
-    return [
-      { operator: ">=", version: version2 },
-      { operator: "<", version: upper }
-    ];
-  }
-  if (operator === "=") {
-    return [
-      { operator: ">=", version: version2 },
-      { operator: "<=", version: version2 }
-    ];
-  }
-  return [{ operator, version: version2 }];
-}
-function parseRange(range) {
-  const comparators = range.trim().split(/\s+/);
-  const bounds = [];
-  for (const comparator of comparators) {
-    const parsed = boundsOf(comparator);
-    if (!parsed) {
-      return null;
-    }
-    bounds.push(...parsed);
-  }
-  return bounds;
-}
-function isValidCoreRange(range) {
-  return parseRange(range) !== null;
-}
-function holds(bound, version2) {
-  const order = compareVersions(version2, bound.version);
-  switch (bound.operator) {
-    case ">=":
-      return order >= 0;
-    case ">":
-      return order > 0;
-    case "<=":
-      return order <= 0;
-    case "<":
-      return order < 0;
-  }
-}
-function satisfiesCoreRange(version2, range) {
-  const bounds = parseRange(range);
-  if (!bounds) {
-    throw new Error(`Invalid core range: ${range}`);
-  }
-  return bounds.every((bound) => holds(bound, version2));
-}
-function assertCoreSatisfies(manifests, coreVersion) {
-  for (const { name, requiresCore } of manifests) {
-    if (requiresCore !== void 0 && !satisfiesCoreRange(coreVersion, requiresCore)) {
-      throw new Error(
-        `module ${name} requires core ${requiresCore}, installed ${coreVersion}`
-      );
-    }
-  }
-}
-
-// src/manifest/locale-code.ts
-var LOCALE_CODE = /^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$/;
-var GENERIC_HINT = 'use a language code like "en" or "pt-BR"';
-function canonicalForm(code) {
-  const [language, region, ...rest] = code.replace("_", "-").split("-");
-  if (!language || rest.length > 0) {
-    return null;
-  }
-  const canonical = region ? `${language.toLowerCase()}-${region.toUpperCase()}` : language.toLowerCase();
-  return LOCALE_CODE.test(canonical) ? canonical : null;
-}
-function localeCodeProblem(code) {
-  if (LOCALE_CODE.test(code)) {
-    return null;
-  }
-  const canonical = canonicalForm(code);
-  return `invalid locale "${code}": ${canonical ? `use "${canonical}"` : GENERIC_HINT}`;
-}
-function localeIdentifier(code) {
-  return code.split("-").map(
-    (part) => `${part.charAt(0).toUpperCase()}${part.slice(1).toLowerCase()}`
-  ).join("");
-}
-
 // src/manifest/schema.ts
 var moduleManifestSchema = external_exports.object({
   name: external_exports.string().min(1),
@@ -20444,7 +21341,7 @@ var GATO_STATE_PATH = ".gato/state.json";
 var LEGACY_STATE_PATH = ".wa/kit.json";
 var LEGACY_LAYOUT_MESSAGE = "This project uses the .wa/ layout of GatoJS 0.59 or older. Migrate it: npx gato-cli@latest update <version>";
 function isLegacyLayout(projectDir) {
-  return !existsSync(join(projectDir, GATO_STATE_PATH)) && existsSync(join(projectDir, LEGACY_STATE_PATH));
+  return !existsSync2(join6(projectDir, GATO_STATE_PATH)) && existsSync2(join6(projectDir, LEGACY_STATE_PATH));
 }
 function fromGatoKeys(raw) {
   if (typeof raw !== "object" || raw === null) {
@@ -20464,7 +21361,7 @@ function parseStateFile(raw) {
 async function readState(projectDir) {
   let raw;
   try {
-    raw = await readFile(join(projectDir, GATO_STATE_PATH), "utf8");
+    raw = await readFile4(join6(projectDir, GATO_STATE_PATH), "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
       if (isLegacyLayout(projectDir)) {
@@ -20525,9 +21422,9 @@ async function writeState(projectDir, state) {
   const sortedEjected = Object.fromEntries(
     Object.entries(state.ejected).sort(([a], [b]) => compareCodePoint(a, b))
   );
-  const target = join(projectDir, GATO_STATE_PATH);
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(
+  const target = join6(projectDir, GATO_STATE_PATH);
+  await mkdir4(dirname4(target), { recursive: true });
+  await writeFile3(
     target,
     `${JSON.stringify(
       {
@@ -20555,899 +21452,6 @@ function projectModuleManifests(state) {
 }
 function registeredModules(state) {
   return [...installedModules(state), ...projectModuleManifests(state)];
-}
-
-// src/locales/messages.ts
-function isTree(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function fillTree(source, target, prefix, filled) {
-  const entries = Object.entries(source).map(
-    ([key, sourceValue]) => {
-      const path2 = `${prefix}${key}`;
-      if (!Object.hasOwn(target, key)) {
-        if (isTree(sourceValue)) {
-          return [key, fillTree(sourceValue, {}, `${path2}.`, filled)];
-        }
-        filled.push(path2);
-        return [key, sourceValue];
-      }
-      const targetValue = target[key];
-      if (isTree(sourceValue) && isTree(targetValue)) {
-        return [key, fillTree(sourceValue, targetValue, `${path2}.`, filled)];
-      }
-      return [key, targetValue];
-    }
-  );
-  const targetOnly = Object.entries(target).filter(
-    ([key]) => !Object.hasOwn(source, key)
-  );
-  return Object.fromEntries([...entries, ...targetOnly]);
-}
-function fillMessages(source, target) {
-  const filled = [];
-  const messages = fillTree(
-    isTree(source) ? source : {},
-    isTree(target) ? target : {},
-    "",
-    filled
-  );
-  return { messages, filled };
-}
-
-// src/locales/files.ts
-var SOURCE_LOCALE = "en";
-var CORE_MESSAGES_DIR = "src/app/messages";
-var FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
-var SHIPPED_MESSAGE_FILE = /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/([^/]+)\.json$/;
-function shippedPaths(state) {
-  return new Set(
-    Object.values(state.modules).flatMap((entry2) => Object.keys(entry2.files))
-  );
-}
-function shippedLocales(state) {
-  const codes = /* @__PURE__ */ new Set();
-  for (const path2 of shippedPaths(state)) {
-    const code = SHIPPED_MESSAGE_FILE.exec(path2)?.[1];
-    if (code !== void 0) {
-      codes.add(code);
-    }
-  }
-  return [...codes].sort(compareCodePoint);
-}
-function coreMessagePath(locale) {
-  return `${CORE_MESSAGES_DIR}/${locale}.json`;
-}
-function featureMessagePath(feature, locale) {
-  return `src/features/${feature}/i18n/${locale}.json`;
-}
-function isShippedLocale(state, locale) {
-  return shippedPaths(state).has(coreMessagePath(locale));
-}
-function registeredFeatures(state) {
-  const names = registeredModules(state).flatMap(
-    (manifest) => manifest.files.map((glob) => FEATURE_GLOB.exec(glob)?.[1]).filter((name) => name !== void 0)
-  );
-  return [...new Set(names)];
-}
-async function exists(path2) {
-  try {
-    await stat(path2);
-    return true;
-  } catch {
-    return false;
-  }
-}
-async function readIfExists(path2) {
-  return readFile2(path2, "utf8").catch((error62) => {
-    if (error62.code === "ENOENT") {
-      return null;
-    }
-    throw error62;
-  });
-}
-async function localeMessageFiles(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
-  const shipped = shippedPaths(state);
-  const pairs = [
-    { path: coreMessagePath(locale), source: coreMessagePath(SOURCE_LOCALE) }
-  ];
-  for (const feature of registeredFeatures(state)) {
-    const source = featureMessagePath(feature, SOURCE_LOCALE);
-    if (overrides.has(source) || await exists(join2(projectDir, source))) {
-      pairs.push({ path: featureMessagePath(feature, locale), source });
-    }
-  }
-  return pairs.map((pair) => ({ ...pair, shipped: shipped.has(pair.path) }));
-}
-function parseMessages(raw, path2) {
-  try {
-    return JSON.parse(raw);
-  } catch (error62) {
-    const reason = error62 instanceof Error ? error62.message : String(error62);
-    throw new Error(`${path2} is not valid JSON: ${reason}`);
-  }
-}
-async function planFill(projectDir, file2, overrides) {
-  const source = overrides.get(file2.source) ?? await readIfExists(join2(projectDir, file2.source));
-  if (source === null) {
-    throw new Error(
-      `Missing ${file2.source}: the English messages are the source for other locales`
-    );
-  }
-  const sourceMessages = parseMessages(source, file2.source);
-  const current = await readIfExists(join2(projectDir, file2.path));
-  if (current === null) {
-    return { path: file2.path, content: source, report: `created ${file2.path}` };
-  }
-  const { messages, filled } = fillMessages(
-    sourceMessages,
-    parseMessages(current, file2.path)
-  );
-  if (filled.length === 0) {
-    return null;
-  }
-  const noun = filled.length === 1 ? "key" : "keys";
-  return {
-    path: file2.path,
-    content: `${JSON.stringify(messages, null, 2)}
-`,
-    report: `filled ${filled.length} ${noun} in ${file2.path}`
-  };
-}
-async function planLocaleFill(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
-  const files = await localeMessageFiles(projectDir, state, locale, overrides);
-  const planned2 = [];
-  for (const file2 of files) {
-    if (file2.shipped || file2.path === file2.source) {
-      continue;
-    }
-    const write = await planFill(projectDir, file2, overrides);
-    if (write !== null) {
-      planned2.push(write);
-    }
-  }
-  return planned2;
-}
-async function applyLocaleFill(projectDir, planned2) {
-  for (const { path: path2, content } of planned2) {
-    const target = join2(projectDir, path2);
-    await mkdir2(dirname2(target), { recursive: true });
-    await writeFile2(target, content);
-  }
-  return planned2.map(({ report }) => report);
-}
-
-// src/locales/project-fill.ts
-import { access } from "node:fs/promises";
-import { join as join3 } from "node:path";
-var SOURCE_LOCALE2 = "en";
-var CORE_SOURCE_PATH = "src/app/messages/en.json";
-async function hasEnglishSource(projectDir, overrides) {
-  if (overrides?.has(CORE_SOURCE_PATH)) {
-    return true;
-  }
-  return access(join3(projectDir, CORE_SOURCE_PATH)).then(
-    () => true,
-    () => false
-  );
-}
-async function planProjectFill(projectDir, state, overrides) {
-  const planned2 = [];
-  if (!await hasEnglishSource(projectDir, overrides)) {
-    return planned2;
-  }
-  for (const locale of state.locales) {
-    if (locale === SOURCE_LOCALE2 || isShippedLocale(state, locale)) {
-      continue;
-    }
-    planned2.push(
-      ...await planLocaleFill(projectDir, state, locale, overrides)
-    );
-  }
-  return planned2;
-}
-function previewReport(planned2) {
-  return planned2.map(
-    ({ report }) => report.replace(/^filled /, "would fill ").replace(/^created /, "would create ")
-  );
-}
-function filledReport(lines) {
-  return lines.length === 0 ? [] : ["Filled from English:", ...lines.map((line) => `  ${line}`)];
-}
-
-// src/commands/add.ts
-import { existsSync as existsSync2 } from "node:fs";
-import {
-  lstat as lstat2,
-  mkdtemp,
-  readFile as readFile8,
-  rm,
-  rmdir as rmdir2,
-  writeFile as writeFile5
-} from "node:fs/promises";
-import { dirname as dirname6, join as join11 } from "node:path";
-
-// src/assemble/copy.ts
-import { chmod, mkdir as mkdir3, readFile as readFile4, stat as stat3, writeFile as writeFile3 } from "node:fs/promises";
-import { dirname as dirname3, join as join5 } from "node:path";
-
-// src/assemble/hash.ts
-import { createHash } from "node:crypto";
-
-// src/generate/targets.ts
-import { readdir, readFile as readFile3, stat as stat2 } from "node:fs/promises";
-import { join as join4 } from "node:path";
-
-// src/generate/regions.ts
-function hasRegion(content, marker) {
-  return content.split(/\r?\n/).some(
-    (line) => line.includes(`gato:${marker}:start`) || line.includes(`gato:${marker}:end`)
-  );
-}
-function replaceRegion(content, file2, marker, body) {
-  const region = `gato:${marker}`;
-  const startToken = `${region}:start`;
-  const endToken = `${region}:end`;
-  const eol = content.includes("\r\n") ? "\r\n" : "\n";
-  const lines = content.split(/\r?\n/);
-  const starts = indicesOf(lines, startToken);
-  const ends = indicesOf(lines, endToken);
-  const [start] = starts;
-  const [end] = ends;
-  if (starts.length !== 1 || ends.length !== 1 || start === void 0 || end === void 0 || end <= start) {
-    throw new Error(`${file2}: malformed region ${region}`);
-  }
-  const bodyLines = body === "" ? [] : body.split(/\r?\n/).map((line) => line.replace(/\r$/, ""));
-  if (bodyLines.some(
-    (line) => line.includes(startToken) || line.includes(endToken)
-  )) {
-    throw new Error(
-      `${file2}: content of region ${region} contains a region marker`
-    );
-  }
-  return [...lines.slice(0, start + 1), ...bodyLines, ...lines.slice(end)].join(
-    eol
-  );
-}
-function indicesOf(lines, token) {
-  const found = [];
-  lines.forEach((line, index) => {
-    if (line.includes(token)) {
-      found.push(index);
-    }
-  });
-  return found;
-}
-
-// src/generate/targets.ts
-var INDENT = "  ";
-var CI_STEPS_INDENT = "      ";
-function indent(text, prefix = INDENT) {
-  return text.split("\n").map((line) => line === "" ? line : `${prefix}${line}`).join("\n");
-}
-function relationsBody(model) {
-  return async ({ modules }) => modules.flatMap((m) => m.schemaRelations).filter((relation) => relation.model === model).map((relation) => `${INDENT}${relation.field}`).join("\n");
-}
-function fillPlaceholders(text, project) {
-  return text.replaceAll("{{projectSlug}}", project.slug).replaceAll("{{projectName}}", project.name);
-}
-function envBodyWith(pickValue) {
-  return async ({ modules, project }) => modules.filter((m) => m.name !== "core" && m.env.length > 0).map(
-    (m) => [
-      `# ${m.name}`,
-      ...m.env.map(
-        (v) => `${v.name}=${fillPlaceholders(pickValue(v), project)}`
-      )
-    ].join("\n")
-  ).join("\n\n");
-}
-var envBody = envBodyWith((v) => v.example);
-var selfhostEnvBody = envBodyWith(
-  (v) => v.selfhostExample ?? v.example
-);
-function composeBodyWith(pickFile) {
-  return async ({ modules, projectDir }) => {
-    const parts = [];
-    for (const m of modules) {
-      const file2 = pickFile(m);
-      if (file2 === null) {
-        continue;
-      }
-      const content = await readFile3(join4(projectDir, file2), "utf8");
-      parts.push(indent(content.replace(/\n+$/, "")));
-    }
-    return parts.join("\n");
-  };
-}
-var composeBody = composeBodyWith((m) => m.compose);
-var selfhostComposeBody = composeBodyWith((m) => m.selfhostCompose);
-async function ciStepsBody({
-  modules,
-  projectDir
-}) {
-  const parts = [];
-  for (const m of modules) {
-    if (m.ciSteps === null) {
-      continue;
-    }
-    const content = await readFile3(join4(projectDir, m.ciSteps), "utf8");
-    parts.push(indent(content.replace(/\n+$/, ""), CI_STEPS_INDENT));
-  }
-  return parts.join("\n\n");
-}
-async function isFile(file2) {
-  try {
-    return (await stat2(file2)).isFile();
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return false;
-    }
-    throw error62;
-  }
-}
-async function packageDirectories(projectDir) {
-  const packagesDir = join4(projectDir, "packages");
-  let entries;
-  try {
-    entries = await readdir(packagesDir, { withFileTypes: true });
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return [];
-    }
-    throw error62;
-  }
-  const names = [];
-  for (const entry2 of entries) {
-    if (entry2.isDirectory() && await isFile(join4(packagesDir, entry2.name, "package.json"))) {
-      names.push(entry2.name);
-    }
-  }
-  return names.sort(compareCodePoint);
-}
-async function workspacesBody({
-  projectDir
-}) {
-  return (await packageDirectories(projectDir)).map(
-    (name) => `COPY packages/${name}/package.json ./packages/${name}/package.json`
-  ).join("\n");
-}
-var regionTargets = [
-  {
-    file: "prisma/schema/auth.prisma",
-    marker: "relations",
-    body: relationsBody("User")
-  },
-  {
-    file: "prisma/schema/organizations.prisma",
-    marker: "relations",
-    body: relationsBody("Organization")
-  },
-  { file: ".env.example", marker: "modules", body: envBody },
-  { file: "docker-compose.yml", marker: "services", body: composeBody },
-  {
-    file: "docker-compose.selfhost.yml",
-    marker: "services",
-    body: selfhostComposeBody
-  },
-  { file: ".env.selfhost.example", marker: "modules", body: selfhostEnvBody },
-  {
-    file: ".github/workflows/ci.yml",
-    marker: "ci-integration",
-    body: ciStepsBody
-  },
-  {
-    file: ".github/workflows/mutation.yml",
-    marker: "ci-integration",
-    body: ciStepsBody
-  },
-  { file: "Dockerfile", marker: "workspaces", body: workspacesBody },
-  {
-    file: "docker/worker.Dockerfile",
-    marker: "workspaces",
-    body: workspacesBody
-  }
-];
-var REGION_FILES = regionTargets.map((target) => target.file).sort(compareCodePoint);
-async function renderRegionTarget(target, context) {
-  let current;
-  try {
-    current = await readFile3(join4(context.projectDir, target.file), "utf8");
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return null;
-    }
-    throw error62;
-  }
-  const body = await target.body(context);
-  if (!hasRegion(current, target.marker)) {
-    if (body === "") {
-      return null;
-    }
-    throw new Error(
-      `${target.file}: missing region gato:${target.marker}; add lines with the markers gato:${target.marker}:start and gato:${target.marker}:end`
-    );
-  }
-  return {
-    file: target.file,
-    current,
-    next: replaceRegion(current, target.file, target.marker, body)
-  };
-}
-
-// src/assemble/hash.ts
-var REGION_START = /(wa|gato):([^:\s]+):start/;
-function stripRegions(content) {
-  const lines = content.split("\n");
-  const kept = [];
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index];
-    kept.push(line);
-    index += 1;
-    const match = REGION_START.exec(line);
-    if (match === null) {
-      continue;
-    }
-    const endToken = `${match[1]}:${match[2]}:end`;
-    const end = lines.findIndex(
-      (candidate, position) => position >= index && candidate.includes(endToken)
-    );
-    if (end === -1) {
-      continue;
-    }
-    kept.push(lines[end]);
-    index = end + 1;
-  }
-  return kept.join("\n");
-}
-function sha256(data) {
-  return createHash("sha256").update(data).digest("hex");
-}
-function contentHash(file2, content) {
-  if (REGION_FILES.includes(file2)) {
-    return sha256(stripRegions(content.toString("utf8")));
-  }
-  return sha256(content);
-}
-function fileHash(file2, content, config2) {
-  if (config2.managedFiles.includes(file2)) {
-    return "managed";
-  }
-  if (config2.seedFiles.includes(file2)) {
-    return "seed";
-  }
-  return contentHash(file2, content);
-}
-
-// src/assemble/placeholders.ts
-function applyPlaceholders(file2, content, config2, names) {
-  if (!config2.placeholderFiles.includes(file2)) {
-    return content;
-  }
-  return content.replaceAll(config2.placeholders.projectName, names.name).replaceAll(config2.placeholders.projectSlug, names.slug).replaceAll(config2.placeholders.projectSnake, names.snake);
-}
-
-// src/assemble/copy.ts
-var PERMISSION_BITS = 511;
-async function readAssembledFile(input2) {
-  const source = join5(input2.kitDir, input2.file);
-  const original = await readFile4(source);
-  const text = original.toString("utf8");
-  const replaced = applyPlaceholders(
-    input2.file,
-    text,
-    input2.config,
-    input2.names
-  );
-  return {
-    content: replaced === text ? original : Buffer.from(replaced),
-    mode: (await stat3(source)).mode & PERMISSION_BITS
-  };
-}
-async function copyFiles(input2) {
-  const hashes = {};
-  for (const file2 of input2.files) {
-    const destination = join5(input2.projectDir, file2);
-    const { content, mode } = await readAssembledFile({ ...input2, file: file2 });
-    await mkdir3(dirname3(destination), { recursive: true });
-    await writeFile3(destination, content);
-    await chmod(destination, mode);
-    hashes[file2] = fileHash(file2, content, input2.config);
-  }
-  return hashes;
-}
-
-// src/assemble/package-json.ts
-var SECTIONS = ["dependencies", "devDependencies"];
-var CLI_PACKAGE = "gato-cli";
-function sortedKeys(dependencies) {
-  return Object.fromEntries(
-    Object.entries(dependencies).sort(([a], [b]) => compareCodePoint(a, b))
-  );
-}
-function serialize(packageJson) {
-  return `${JSON.stringify(packageJson, null, 2)}
-`;
-}
-function sumDependencies(manifests, section) {
-  return sortedKeys(
-    Object.assign({}, ...manifests.map((manifest) => manifest[section]))
-  );
-}
-function projectPackageJson(kitPackageJson, manifests, names) {
-  const packageJson = JSON.parse(kitPackageJson);
-  packageJson.name = names.slug;
-  packageJson.version = "0.1.0";
-  packageJson.dependencies = sumDependencies(manifests, "dependencies");
-  packageJson.devDependencies = sumDependencies(manifests, "devDependencies");
-  return applyModuleScripts(serialize(packageJson), manifests);
-}
-function withCliDependency(packageJson, value) {
-  if (value === null) {
-    return packageJson;
-  }
-  const parsed = JSON.parse(packageJson);
-  const existing = parsed.devDependencies ?? {};
-  parsed.devDependencies = sortedKeys({ ...existing, [CLI_PACKAGE]: value });
-  return serialize(parsed);
-}
-function addDependencies(packageJson, manifest) {
-  const parsed = JSON.parse(packageJson);
-  for (const section of SECTIONS) {
-    if (Object.keys(manifest[section]).length === 0) {
-      continue;
-    }
-    const existing = parsed[section] ?? {};
-    parsed[section] = sortedKeys({ ...manifest[section], ...existing });
-  }
-  return serialize(parsed);
-}
-function dependencyConflicts(packageJson, manifest) {
-  const parsed = JSON.parse(packageJson);
-  return SECTIONS.flatMap((section) => {
-    const existing = parsed[section] ?? {};
-    return Object.entries(manifest[section]).filter(
-      ([name, version2]) => existing[name] !== void 0 && existing[name] !== version2
-    ).sort(([a], [b]) => compareCodePoint(a, b)).map(([name, version2]) => ({
-      section,
-      name,
-      project: existing[name],
-      module: version2
-    }));
-  });
-}
-function removeDependencies(packageJson, removed, remaining) {
-  const parsed = JSON.parse(packageJson);
-  for (const section of SECTIONS) {
-    const existing = parsed[section];
-    if (!existing) {
-      continue;
-    }
-    const stillNeeded = new Set(
-      remaining.flatMap((manifest) => Object.keys(manifest[section]))
-    );
-    const next = { ...existing };
-    for (const name of Object.keys(removed[section])) {
-      if (!stillNeeded.has(name)) {
-        delete next[name];
-      }
-    }
-    parsed[section] = next;
-  }
-  return serialize(parsed);
-}
-var VERIFY_MODULES_SCRIPT = "verify:modules";
-function declaredScripts(manifests) {
-  const declared = /* @__PURE__ */ new Map();
-  for (const manifest of manifests) {
-    for (const [name, command] of Object.entries(manifest.scripts)) {
-      const earlier = declared.get(name);
-      if (!earlier) {
-        declared.set(name, { owner: manifest.name, command });
-      } else if (earlier.command !== command) {
-        throw new Error(
-          `script ${name} is declared by modules ${earlier.owner} and ${manifest.name}`
-        );
-      }
-    }
-  }
-  return declared;
-}
-function applyModuleScripts(packageJson, manifests) {
-  const parsed = JSON.parse(packageJson);
-  const existing = parsed.scripts ?? {};
-  const next = { ...existing };
-  let changed = false;
-  for (const [name, { owner, command }] of declaredScripts(manifests)) {
-    if (next[name] === void 0) {
-      next[name] = command;
-      changed = true;
-    } else if (next[name] !== command) {
-      throw new Error(
-        `package.json script ${name} is owned by module ${owner}`
-      );
-    }
-  }
-  const verify = manifests.map((manifest) => manifest.verify).filter((command) => command !== null);
-  if (verify.length === 0) {
-    if (VERIFY_MODULES_SCRIPT in next) {
-      delete next[VERIFY_MODULES_SCRIPT];
-      changed = true;
-    }
-  } else {
-    const composed = verify.join(" && ");
-    if (next[VERIFY_MODULES_SCRIPT] !== composed) {
-      next[VERIFY_MODULES_SCRIPT] = composed;
-      changed = true;
-    }
-  }
-  if (!changed) {
-    return packageJson;
-  }
-  parsed.scripts = next;
-  return serialize(parsed);
-}
-function removeModuleScripts(packageJson, removed, remaining) {
-  const parsed = JSON.parse(packageJson);
-  const existing = parsed.scripts;
-  if (!existing) {
-    return serialize(parsed);
-  }
-  const stillDeclared = new Set(
-    remaining.flatMap((manifest) => Object.keys(manifest.scripts))
-  );
-  const next = { ...existing };
-  for (const name of Object.keys(removed.scripts)) {
-    if (!stillDeclared.has(name)) {
-      delete next[name];
-    }
-  }
-  parsed.scripts = next;
-  return serialize(parsed);
-}
-function stripUninstalledModuleScripts(packageJson, installed, catalog) {
-  const parsed = JSON.parse(packageJson);
-  const existing = parsed.scripts;
-  if (!existing) {
-    return packageJson;
-  }
-  const installedNames = new Set(
-    installed.flatMap((manifest) => Object.keys(manifest.scripts))
-  );
-  const catalogNames = new Set(
-    catalog.flatMap((manifest) => Object.keys(manifest.scripts))
-  );
-  const next = Object.fromEntries(
-    Object.entries(existing).filter(
-      ([name]) => installedNames.has(name) || !catalogNames.has(name)
-    )
-  );
-  if (Object.keys(next).length === Object.keys(existing).length) {
-    return packageJson;
-  }
-  parsed.scripts = next;
-  return serialize(parsed);
-}
-
-// src/source/files.ts
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-var run = promisify(execFile);
-var GIT_FATAL_EXIT_CODE = 128;
-var REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/;
-function globToRegExp(glob) {
-  let source = "";
-  let index = 0;
-  while (index < glob.length) {
-    if (glob.startsWith("**/", index)) {
-      source += "(?:.*/)?";
-      index += 3;
-    } else if (glob.startsWith("**", index)) {
-      source += ".*";
-      index += 2;
-    } else if (glob[index] === "*") {
-      source += "[^/]*";
-      index += 1;
-    } else {
-      const char = glob[index];
-      source += REGEXP_SPECIAL.test(char) ? `\\${char}` : char;
-      index += 1;
-    }
-  }
-  return new RegExp(`^${source}$`);
-}
-function matchFiles(globs, files) {
-  const patterns = globs.map(globToRegExp);
-  return files.filter((file2) => patterns.some((pattern) => pattern.test(file2))).sort(compareCodePoint);
-}
-async function listSourceFiles(kitDir) {
-  let stdout;
-  try {
-    ({ stdout } = await run("git", ["-C", kitDir, "ls-files", "-z"], {
-      maxBuffer: 64 * 1024 * 1024
-    }));
-  } catch (error62) {
-    if (error62.code === GIT_FATAL_EXIT_CODE) {
-      throw new Error(`${kitDir} is not a git repository`);
-    }
-    throw error62;
-  }
-  return stdout.split("\0").filter(Boolean).sort(compareCodePoint);
-}
-async function assemblableFiles(kitDir, config2) {
-  const files = await listSourceFiles(kitDir);
-  const excluded = new Set(
-    matchFiles([...config2.gatoOnly, ...config2.generatedFiles], files)
-  );
-  return files.filter((file2) => !excluded.has(file2));
-}
-
-// src/assemble/resolve-modules.ts
-var CORE = "core";
-function resolveModules(requested, available) {
-  const byName = new Map(
-    available.map((manifest) => [manifest.name, manifest])
-  );
-  const resolved = /* @__PURE__ */ new Map();
-  const pending = [...requested].reverse();
-  pending.push(CORE);
-  while (pending.length > 0) {
-    const name = pending.pop();
-    if (resolved.has(name)) {
-      continue;
-    }
-    const manifest = byName.get(name);
-    if (!manifest) {
-      const names = available.map((candidate) => candidate.name).filter((candidate) => candidate !== CORE).sort(compareModuleNames);
-      throw new Error(
-        `Unknown module: ${name}. Available: ${names.join(", ")}`
-      );
-    }
-    resolved.set(name, manifest);
-    pending.push(...manifest.requires);
-  }
-  return [...resolved.values()].sort(
-    (a, b) => compareModuleNames(a.name, b.name)
-  );
-}
-function moduleFiles(manifest, files) {
-  return matchFiles(manifest.files, files);
-}
-
-// src/generate/index.ts
-import { mkdir as mkdir5, readdir as readdir3, readFile as readFile6, stat as stat5, writeFile as writeFile4 } from "node:fs/promises";
-import { dirname as dirname5, join as join8 } from "node:path";
-
-// src/skills/links.ts
-import {
-  lstat,
-  mkdir as mkdir4,
-  readdir as readdir2,
-  readlink,
-  rmdir,
-  stat as stat4,
-  symlink,
-  unlink
-} from "node:fs/promises";
-import { dirname as dirname4, join as join6, relative, resolve, sep } from "node:path";
-var AGENT_SKILLS_DIR = ".agents/skills";
-var CLAUDE_SKILLS_DIR = ".claude/skills";
-function emptyReport() {
-  return { linked: [], replaced: [], removed: [], skipped: [] };
-}
-async function orMissing(read) {
-  try {
-    return await read;
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return null;
-    }
-    throw error62;
-  }
-}
-async function agentSkillNames(agentsDir) {
-  const entries = await orMissing(readdir2(agentsDir, { withFileTypes: true }));
-  if (entries === null) {
-    return null;
-  }
-  const names = [];
-  for (const entry2 of entries.filter((dirent) => dirent.isDirectory())) {
-    const skillFile = await orMissing(
-      stat4(join6(agentsDir, entry2.name, "SKILL.md"))
-    );
-    if (skillFile?.isFile()) {
-      names.push(entry2.name);
-    }
-  }
-  return names;
-}
-async function linkTarget(link) {
-  return resolve(dirname4(link), await readlink(link));
-}
-async function createLink(link, skillDir, platform) {
-  await mkdir4(dirname4(link), { recursive: true });
-  if (platform === "win32") {
-    await symlink(skillDir, link, "junction");
-    return;
-  }
-  await symlink(relative(dirname4(link), skillDir), link, "dir");
-}
-async function isEmptyDirectory(path2) {
-  return (await readdir2(path2)).length === 0;
-}
-async function prepareLinkSlot(link, existing, skillDir) {
-  if (existing.isSymbolicLink()) {
-    if (await linkTarget(link) === skillDir) {
-      return "correct";
-    }
-    await unlink(link);
-    return "free";
-  }
-  if (existing.isDirectory() && await isEmptyDirectory(link)) {
-    await rmdir(link);
-    return "free";
-  }
-  return "occupied";
-}
-async function removeStaleLinks(claudeDir, agentsDir, skills) {
-  const names = await orMissing(readdir2(claudeDir)) ?? [];
-  const removed = [];
-  for (const name of names) {
-    const link = join6(claudeDir, name);
-    if (skills.has(name) || !(await lstat(link)).isSymbolicLink()) {
-      continue;
-    }
-    const target = await linkTarget(link);
-    const targetSkill = relative(agentsDir, target).split(sep)[0];
-    if (target.startsWith(agentsDir + sep) && !skills.has(targetSkill)) {
-      await unlink(link);
-      removed.push(name);
-    }
-  }
-  return removed;
-}
-async function linkAgentSkills(input2) {
-  const agentsDir = resolve(input2.projectDir, AGENT_SKILLS_DIR);
-  const claudeDir = resolve(input2.projectDir, CLAUDE_SKILLS_DIR);
-  const names = await agentSkillNames(agentsDir);
-  if (names === null) {
-    return emptyReport();
-  }
-  const report = emptyReport();
-  const toReportPath = (name) => `${CLAUDE_SKILLS_DIR}/${name}`;
-  for (const name of names) {
-    const link = join6(claudeDir, name);
-    const skillDir = join6(agentsDir, name);
-    const existing = await orMissing(lstat(link));
-    const slot = existing === null ? "free" : await prepareLinkSlot(link, existing, skillDir);
-    if (slot === "occupied") {
-      report.skipped.push(toReportPath(name));
-    } else if (slot === "free") {
-      await createLink(link, skillDir, input2.platform);
-      (existing === null ? report.linked : report.replaced).push(
-        toReportPath(name)
-      );
-    }
-  }
-  const removed = await removeStaleLinks(claudeDir, agentsDir, new Set(names));
-  report.removed.push(...removed.map(toReportPath));
-  for (const list2 of Object.values(report)) {
-    list2.sort(compareCodePoint);
-  }
-  return report;
-}
-function skillLinkMessages(report) {
-  return {
-    info: [
-      ...report.linked.map((path2) => `linked ${path2}`),
-      ...report.replaced.map((path2) => `relinked ${path2}`),
-      ...report.removed.map((path2) => `removed stale link ${path2}`)
-    ],
-    warnings: report.skipped.map((path2) => {
-      const skill = `${AGENT_SKILLS_DIR}/${path2.slice(CLAUDE_SKILLS_DIR.length + 1)}`;
-      return `${path2} is not a link to ${skill}; left as is (move it to ${skill} to share it with every agent)`;
-    })
-  };
 }
 
 // src/generate/extension-points.ts
@@ -22519,7 +22523,7 @@ function missingDirectories(projectDir, files) {
   const missing = /* @__PURE__ */ new Set();
   for (const file2 of files) {
     let directory = dirname6(file2);
-    while (!existsSync2(join11(projectDir, directory))) {
+    while (!existsSync3(join11(projectDir, directory))) {
       missing.add(directory);
       directory = dirname6(directory);
     }
@@ -22574,7 +22578,7 @@ async function rollbackAdd(input2) {
       path: file2,
       run: () => removeModuleFile(join11(projectDir, file2))
     })),
-    ...input2.createdDirectories.filter((directory) => existsSync2(join11(projectDir, directory))).map((directory) => ({
+    ...input2.createdDirectories.filter((directory) => existsSync3(join11(projectDir, directory))).map((directory) => ({
       path: directory,
       run: () => rmdir2(join11(projectDir, directory))
     })),
@@ -22671,11 +22675,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
         ...Object.fromEntries(
           filesByModule.map(({ manifest, files }) => [
             manifest.name,
-            {
-              version: manifest.version,
-              manifest,
-              files: Object.fromEntries(files.map((file2) => [file2, ""]))
-            }
+            { manifest, files }
           ])
         )
       }
@@ -22734,7 +22734,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
   log(`npx prisma migrate dev --name add-${module}`);
   const added = toAdd.map((manifest) => manifest.name);
   for (const name of added) {
-    if (existsSync2(join11(projectDir, "src", "features", name, "setup.ts"))) {
+    if (existsSync3(join11(projectDir, "src", "features", name, "setup.ts"))) {
       log(
         `Existing organizations did not run ${name}'s setup: npm run setup:organizations -- --module ${name}`
       );
@@ -22768,7 +22768,7 @@ async function addFromSource(options) {
 
 // src/commands/create.ts
 import { randomBytes } from "node:crypto";
-import { existsSync as existsSync3 } from "node:fs";
+import { existsSync as existsSync4 } from "node:fs";
 import {
   chmod as chmod2,
   mkdir as mkdir6,
@@ -22905,7 +22905,7 @@ function projectNames(target, title) {
 var DEFAULT_LOCALES = "pl,en";
 var SETUP_QUESTION = "Start the database, run migrations and admin:create now? [y/N]";
 async function isNonEmptyDirectory(dir) {
-  if (!existsSync3(dir)) {
+  if (!existsSync4(dir)) {
     return false;
   }
   return (await readdir5(dir)).length > 0;
@@ -22975,7 +22975,7 @@ async function assemble(input2) {
     modules[manifest.name] = { version: manifest.version, manifest, files };
   }
   const agentsProjectPath = join12(projectDir, "AGENTS.project.md");
-  if (!existsSync3(agentsProjectPath)) {
+  if (!existsSync4(agentsProjectPath)) {
     await writeFile6(
       agentsProjectPath,
       renderAgentsProject({ projectName: names.name })
@@ -23093,20 +23093,20 @@ function nextSteps(input2) {
   return steps;
 }
 function assertKitDir(kitDir) {
-  if (!existsSync3(kitDir)) {
+  if (!existsSync4(kitDir)) {
     throw new Error(`--source: ${kitDir} does not exist`);
   }
-  if (!existsSync3(join12(kitDir, "gato/gato.json")) && !existsSync3(join12(kitDir, "kit/kit.json"))) {
+  if (!existsSync4(join12(kitDir, "gato/gato.json")) && !existsSync4(join12(kitDir, "kit/kit.json"))) {
     throw new Error(`${kitDir} is not a GatoJS checkout (no gato/gato.json)`);
   }
 }
 async function create(options) {
   const projectDir = resolve3(options.target);
-  if (options.cliSource && !existsSync3(options.cliSource)) {
+  if (options.cliSource && !existsSync4(options.cliSource)) {
     throw new Error(`--cli-source: ${options.cliSource} does not exist`);
   }
   const names = projectNames(projectDir, options.title);
-  const existed = existsSync3(projectDir);
+  const existed = existsSync4(projectDir);
   if (await isNonEmptyDirectory(projectDir)) {
     throw new Error(`Directory ${projectDir} exists and is not empty`);
   }
@@ -23967,7 +23967,7 @@ async function readSourceSnapshot(kitDir, modules, names) {
 
 // src/commands/update.ts
 import { execFile as execFile4 } from "node:child_process";
-import { existsSync as existsSync5 } from "node:fs";
+import { existsSync as existsSync6 } from "node:fs";
 import {
   chmod as chmod3,
   mkdir as mkdir7,
@@ -23983,7 +23983,7 @@ import { promisify as promisify4 } from "node:util";
 
 // src/migrate/apply.ts
 import { execFile as execFile2 } from "node:child_process";
-import { existsSync as existsSync4 } from "node:fs";
+import { existsSync as existsSync5 } from "node:fs";
 import { readFile as readFile12 } from "node:fs/promises";
 import { join as join16 } from "node:path";
 import { promisify as promisify2 } from "node:util";
@@ -24370,7 +24370,7 @@ function migratedLegacy(legacy) {
   return fromMigrated(migrateLegacyState(contentOf2(legacy), LEGACY_STATE_PATH2));
 }
 function assertNoBackup(projectDir) {
-  if (existsSync4(join16(projectDir, STATE_BACKUP_PATH))) {
+  if (existsSync5(join16(projectDir, STATE_BACKUP_PATH))) {
     throw new Error(
       `${STATE_BACKUP_PATH} already exists; move it out of the project and run update again`
     );
@@ -24978,7 +24978,7 @@ async function rollbackUpdate(input2) {
     ...input2.createdDirectories.map((directory) => ({
       path: directory,
       run: async () => {
-        if (existsSync5(join18(projectDir, directory))) {
+        if (existsSync6(join18(projectDir, directory))) {
           await rmdir4(join18(projectDir, directory));
         }
       }
@@ -25144,6 +25144,18 @@ function migrationUndo(created, backupCurrent) {
   );
   return line === null ? [] : [line];
 }
+async function planFillUnlessConflict(projectDir, state, plan) {
+  if (plan.files.some((file2) => file2.action === "conflict")) {
+    return new Array();
+  }
+  return planProjectFill(
+    projectDir,
+    state,
+    new Map(
+      plan.files.filter((file2) => file2.content !== null).map((file2) => [file2.path, file2.content.toString("utf8")])
+    )
+  );
+}
 async function update(options) {
   const { projectDir, version: version2, runner, log } = options;
   const project = await readProjectState(projectDir);
@@ -25220,15 +25232,10 @@ async function update(options) {
     plan.files.filter((file2) => file2.action === "needs decision").map((file2) => file2.path)
   );
   const afterState = nextState(state, target, undecided2);
-  const plannedFill = hasConflict ? [] : await planProjectFill(
+  const plannedFill = await planFillUnlessConflict(
     projectDir,
     afterState,
-    new Map(
-      plan.files.filter((file2) => file2.content !== null).map((file2) => [
-        file2.path,
-        file2.content.toString("utf8")
-      ])
-    )
+    plan
   );
   if (options.dryRun) {
     [
@@ -25323,7 +25330,7 @@ async function update(options) {
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
-  if (!existsSync5(join18(bundleKitDir2, "gato", "gato.json")) && !existsSync5(join18(bundleKitDir2, "kit", "kit.json"))) {
+  if (!existsSync6(join18(bundleKitDir2, "gato", "gato.json")) && !existsSync6(join18(bundleKitDir2, "kit", "kit.json"))) {
     return null;
   }
   return (await readSourceConfig(bundleKitDir2)).version;

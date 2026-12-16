@@ -1,4 +1,4 @@
-import { applyLocaleFill } from "../locales/files.js";
+import { applyLocaleFill, type PlannedWrite } from "../locales/files.js";
 import {
   filledReport,
   planProjectFill,
@@ -430,6 +430,25 @@ function migrationUndo(
   return line === null ? [] : [line];
 }
 
+async function planFillUnlessConflict(
+  projectDir: string,
+  state: GatoState,
+  plan: UpdatePlan,
+): Promise<PlannedWrite[]> {
+  if (plan.files.some((file) => file.action === "conflict")) {
+    return new Array<PlannedWrite>();
+  }
+  return planProjectFill(
+    projectDir,
+    state,
+    new Map(
+      plan.files
+        .filter((file) => file.content !== null)
+        .map((file) => [file.path, (file.content as Buffer).toString("utf8")]),
+    ),
+  );
+}
+
 export async function update(
   options: UpdateOptions,
 ): Promise<{ exitCode: 0 | 1 }> {
@@ -514,20 +533,11 @@ export async function update(
       .map((file) => file.path),
   );
   const afterState = nextState(state, target, undecided);
-  const plannedFill = hasConflict
-    ? []
-    : await planProjectFill(
-        projectDir,
-        afterState,
-        new Map(
-          plan.files
-            .filter((file) => file.content !== null)
-            .map((file) => [
-              file.path,
-              (file.content as Buffer).toString("utf8"),
-            ]),
-        ),
-      );
+  const plannedFill = await planFillUnlessConflict(
+    projectDir,
+    afterState,
+    plan,
+  );
   if (options.dryRun) {
     [
       ...migrationSteps,
