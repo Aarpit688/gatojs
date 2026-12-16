@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { resolveMailConfig } from "@gatojs/env";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
-import { project } from "@/shared/config/project";
+import { appName } from "@/shared/lib/app/identity";
 import { logger } from "@/shared/lib/logger";
 import { gatoBrandingOf } from "@/shared/lib/modules/gato-config";
 import {
@@ -143,7 +143,7 @@ async function loadLayoutContext(
     organizationName,
     branding: gatoBrandingOf(gatoConfig),
     appUrl: env.APP_URL,
-    projectName: project.name,
+    projectName: appName(),
   });
 }
 

@@ -1,19 +1,21 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { defaultLocale } from "@/i18n/config";
-import { project } from "@/shared/config/project";
+import { appName } from "@/shared/lib/app/identity";
 import { resolveLayoutContext, type MailLayoutContext } from "./layout-context";
 
 const LAYOUT_STORE_KEY = Symbol.for("gatojs.mail-layout");
 
 type GlobalWithLayoutStore = typeof globalThis & { [key: symbol]: unknown };
 
-const DEFAULT_LAYOUT = resolveLayoutContext({
-  locale: defaultLocale,
-  organizationName: null,
-  branding: {},
-  appUrl: "",
-  projectName: project.name,
-});
+function defaultLayout(): MailLayoutContext {
+  return resolveLayoutContext({
+    locale: defaultLocale,
+    organizationName: null,
+    branding: {},
+    appUrl: "",
+    projectName: appName(),
+  });
+}
 
 // WHY: React context is unavailable in the server-component bundle that also loads the mail
 // templates, so the layout travels in an async store shared across bundle chunks.
@@ -29,7 +31,7 @@ function sharedLayoutStorage(): AsyncLocalStorage<MailLayoutContext> {
 }
 
 export function currentMailLayout(): MailLayoutContext {
-  return sharedLayoutStorage().getStore() ?? DEFAULT_LAYOUT;
+  return sharedLayoutStorage().getStore() ?? defaultLayout();
 }
 
 export function runWithMailLayout<T>(

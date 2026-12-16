@@ -18,7 +18,7 @@ import {
 import { DynamicIcon, type IconName } from "lucide-react/dynamic";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/routing";
-import { project } from "@/shared/config/project";
+import { appName } from "@/shared/lib/app/identity";
 import { authClient } from "@/shared/lib/auth/client";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import { getBranding } from "@/shared/lib/modules/branding";
@@ -64,7 +64,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 
 function BrandHeading() {
   const { logo } = getBranding();
-  return logo === undefined ? project.name : <BrandLogo logo={logo} />;
+  return logo === undefined ? appName() : <BrandLogo logo={logo} />;
 }
 
 export function MobileHeader() {
