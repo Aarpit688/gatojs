@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useCallback,
   useMemo,
   useState,
   type ReactNode,
@@ -13,7 +14,6 @@ import {
   Menu,
   PanelLeft,
   PanelLeftClose,
-  Settings,
 } from "lucide-react";
 import { DynamicIcon, type IconName } from "lucide-react/dynamic";
 import { useTranslations } from "next-intl";
@@ -23,6 +23,7 @@ import { authClient } from "@/shared/lib/auth/client";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import { getBranding } from "@/shared/lib/modules/branding";
 import { getNavEntries, isActiveEntry } from "@/shared/lib/modules/nav";
+import { ClientSlot } from "@/shared/components/client-slot";
 import { BrandLogo } from "@/shared/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -119,6 +120,14 @@ export function AppSidebar({
     [userRole, orgRole, multiOrg],
   );
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    if (mobileOpen) {
+      setMobileOpen(false);
+    }
+  }, [mobileOpen, setMobileOpen]);
+
   const displayName = userName || t("sidebar.user-fallback");
 
   async function handleLogout() {
@@ -206,7 +215,7 @@ export function AppSidebar({
         })}
       </nav>
 
-      <Popover>
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
         <PopoverTrigger
           className={cn(
             "flex w-full items-center rounded-lg text-sm transition-colors",
@@ -236,14 +245,11 @@ export function AppSidebar({
             </div>
           )}
           <div className="my-1 h-px bg-border" />
-          <Link
-            href="/account"
-            onClick={handleNavClick}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Settings className="h-4 w-4" />
-            {t("sidebar.account")}
-          </Link>
+          <ClientSlot
+            id="app.user-menu"
+            context={{ closeMenu }}
+            viewer={accessContext}
+          />
           <div className="my-1 h-px bg-border" />
           <button
             className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"

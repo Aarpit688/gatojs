@@ -11,6 +11,10 @@
     "app.sidebar.footer": {
       "stability": "experimental",
       "description": "Server contributions under the user menu of the app sidebar, rendered with the organization id"
+    },
+    "app.user-menu": {
+      "stability": "experimental",
+      "description": "Client items in the user menu of the app sidebar, between the email and Sign out"
     }
   },
   "mail": {
