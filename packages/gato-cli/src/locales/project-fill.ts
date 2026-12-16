@@ -2,7 +2,6 @@ import { access } from "node:fs/promises";
 import { join } from "node:path";
 import type { GatoState } from "../manifest/schema.js";
 import {
-  applyLocaleFill,
   isShippedLocale,
   planLocaleFill,
   type PlannedWrite,
@@ -45,19 +44,7 @@ export async function planProjectFill(
   return planned;
 }
 
-export async function fillProjectLocales(
-  projectDir: string,
-  state: GatoState,
-): Promise<string[]> {
-  return applyLocaleFill(projectDir, await planProjectFill(projectDir, state));
-}
-
-export async function previewProjectFill(
-  projectDir: string,
-  state: GatoState,
-  overrides: SourceOverrides,
-): Promise<string[]> {
-  const planned = await planProjectFill(projectDir, state, overrides);
+export function previewReport(planned: readonly PlannedWrite[]): string[] {
   return planned.map(({ report }) =>
     report
       .replace(/^filled /, "would fill ")

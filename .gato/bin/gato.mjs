@@ -469,10 +469,6 @@ function parseEjectArgs(argv) {
   };
 }
 
-// src/locales/project-fill.ts
-import { access } from "node:fs/promises";
-import { join as join3 } from "node:path";
-
 // src/locales/files.ts
 import { mkdir as mkdir2, readFile as readFile2, stat, writeFile as writeFile2 } from "node:fs/promises";
 import { dirname as dirname2, join as join2 } from "node:path";
@@ -20650,14 +20646,14 @@ async function readIfExists(path2) {
     throw error62;
   });
 }
-async function localeMessageFiles(projectDir, state, locale) {
+async function localeMessageFiles(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
   const shipped = shippedPaths(state);
   const pairs = [
     { path: coreMessagePath(locale), source: coreMessagePath(SOURCE_LOCALE) }
   ];
   for (const feature of registeredFeatures(state)) {
     const source = featureMessagePath(feature, SOURCE_LOCALE);
-    if (await exists(join2(projectDir, source))) {
+    if (overrides.has(source) || await exists(join2(projectDir, source))) {
       pairs.push({ path: featureMessagePath(feature, locale), source });
     }
   }
@@ -20699,7 +20695,7 @@ async function planFill(projectDir, file2, overrides) {
   };
 }
 async function planLocaleFill(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
-  const files = await localeMessageFiles(projectDir, state, locale);
+  const files = await localeMessageFiles(projectDir, state, locale, overrides);
   const planned2 = [];
   for (const file2 of files) {
     if (file2.shipped || file2.path === file2.source) {
@@ -20722,6 +20718,8 @@ async function applyLocaleFill(projectDir, planned2) {
 }
 
 // src/locales/project-fill.ts
+import { access } from "node:fs/promises";
+import { join as join3 } from "node:path";
 var SOURCE_LOCALE2 = "en";
 var CORE_SOURCE_PATH = "src/app/messages/en.json";
 async function hasEnglishSource(projectDir, overrides) {
@@ -20748,11 +20746,7 @@ async function planProjectFill(projectDir, state, overrides) {
   }
   return planned2;
 }
-async function fillProjectLocales(projectDir, state) {
-  return applyLocaleFill(projectDir, await planProjectFill(projectDir, state));
-}
-async function previewProjectFill(projectDir, state, overrides) {
-  const planned2 = await planProjectFill(projectDir, state, overrides);
+function previewReport(planned2) {
   return planned2.map(
     ({ report }) => report.replace(/^filled /, "would fill ").replace(/^created /, "would create ")
   );
@@ -22607,6 +22601,17 @@ async function rollbackAdd(input2) {
     }
   }
 }
+var ENGLISH_MESSAGES = /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/en\.json$/;
+async function englishSources(input2) {
+  const sources = /* @__PURE__ */ new Map();
+  for (const file2 of input2.files.filter(
+    (path2) => ENGLISH_MESSAGES.test(path2)
+  )) {
+    const { content } = await readAssembledFile({ ...input2, file: file2 });
+    sources.set(file2, content.toString("utf8"));
+  }
+  return sources;
+}
 async function add(options) {
   const { projectDir, module, kitDir, runner, log } = options;
   const state = await readState(projectDir);
@@ -22657,6 +22662,26 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     "utf8"
   );
   const plannedFiles = filesByModule.flatMap(({ files }) => files);
+  const plannedFill = await planProjectFill(
+    projectDir,
+    {
+      ...state,
+      modules: {
+        ...modules,
+        ...Object.fromEntries(
+          filesByModule.map(({ manifest, files }) => [
+            manifest.name,
+            {
+              version: manifest.version,
+              manifest,
+              files: Object.fromEntries(files.map((file2) => [file2, ""]))
+            }
+          ])
+        )
+      }
+    },
+    await englishSources({ kitDir, files: plannedFiles, config: config2, names })
+  );
   const createdDirectories = missingDirectories(projectDir, plannedFiles);
   try {
     let packageJson = originalPackageJson;
@@ -22696,7 +22721,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     });
     throw error62;
   }
-  const filled = await fillProjectLocales(projectDir, { ...state, modules });
+  const filled = await applyLocaleFill(projectDir, plannedFill);
   filled.forEach((line) => log(line));
   await generate(projectDir);
   if (options.install) {
@@ -25190,16 +25215,27 @@ async function update(options) {
     dryRun: options.dryRun
   });
   const installing2 = installingLines(added, target.manifests);
+  const hasConflict = plan.files.some((file2) => file2.action === "conflict");
+  const undecided2 = new Set(
+    plan.files.filter((file2) => file2.action === "needs decision").map((file2) => file2.path)
+  );
+  const afterState = nextState(state, target, undecided2);
+  const plannedFill = hasConflict ? [] : await planProjectFill(
+    projectDir,
+    afterState,
+    new Map(
+      plan.files.filter((file2) => file2.content !== null).map((file2) => [
+        file2.path,
+        file2.content.toString("utf8")
+      ])
+    )
+  );
   if (options.dryRun) {
-    const sources = new Map(
-      plan.files.filter((file2) => file2.content !== null && file2.action !== "conflict").map((file2) => [file2.path, file2.content.toString("utf8")])
-    );
-    const preview = plan.files.some((file2) => file2.action === "conflict") ? [] : await previewProjectFill(projectDir, state, sources);
     [
       ...migrationSteps,
       ...installing2,
       ...report,
-      ...filledReport(preview)
+      ...filledReport(previewReport(plannedFill))
     ].forEach((line) => log(line));
     return { exitCode: 0 };
   }
@@ -25220,9 +25256,6 @@ async function update(options) {
       });
     }
   }
-  const undecided2 = new Set(
-    plan.files.filter((file2) => file2.action === "needs decision").map((file2) => file2.path)
-  );
   const created = await writeUpdate({
     projectDir,
     writes: [
@@ -25235,7 +25268,7 @@ async function update(options) {
       ...planWrites
     ],
     afterState: project.legacyPresent ? [await fileWrite(projectDir, LEGACY_STATE_PATH, "removed", null)] : [],
-    state: nextState(state, target, undecided2),
+    state: afterState,
     migrating,
     log
   });
@@ -25244,7 +25277,7 @@ async function update(options) {
   const installLine = overlay.cliDependencyChanged ? [
     `Run npm install: package.json now asks for gato-cli ^${options.cliVersion} and package-lock.json does not yet`
   ] : [];
-  if (plan.files.some((file2) => file2.action === "conflict")) {
+  if (hasConflict) {
     if (migrating) {
       (await leftoverLines(projectDir)).forEach((line) => log(line));
     }
@@ -25254,10 +25287,7 @@ async function update(options) {
     [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
-  const filled = await fillProjectLocales(
-    projectDir,
-    (await readProjectState(projectDir)).state
-  );
+  const filled = await applyLocaleFill(projectDir, plannedFill);
   try {
     await generate(projectDir);
   } catch (error62) {

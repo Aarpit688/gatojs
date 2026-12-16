@@ -5,6 +5,8 @@ import type { GatoState } from "../manifest/schema.js";
 import { registeredModules } from "../manifest/state.js";
 import { fillMessages } from "./messages.js";
 
+export type SourceOverrides = ReadonlyMap<string, string>;
+
 export type LocaleMessageFile = {
   path: string;
   source: string;
@@ -77,6 +79,7 @@ export async function localeMessageFiles(
   projectDir: string,
   state: GatoState,
   locale: string,
+  overrides: SourceOverrides = new Map(),
 ): Promise<LocaleMessageFile[]> {
   const shipped = shippedPaths(state);
   const pairs = [
@@ -84,7 +87,7 @@ export async function localeMessageFiles(
   ];
   for (const feature of registeredFeatures(state)) {
     const source = featureMessagePath(feature, SOURCE_LOCALE);
-    if (await exists(join(projectDir, source))) {
+    if (overrides.has(source) || (await exists(join(projectDir, source)))) {
       pairs.push({ path: featureMessagePath(feature, locale), source });
     }
   }
@@ -101,8 +104,6 @@ function parseMessages(raw: string, path: string): unknown {
 }
 
 export type PlannedWrite = { path: string; content: string; report: string };
-
-export type SourceOverrides = ReadonlyMap<string, string>;
 
 async function planFill(
   projectDir: string,
@@ -143,7 +144,7 @@ export async function planLocaleFill(
   locale: string,
   overrides: SourceOverrides = new Map(),
 ): Promise<PlannedWrite[]> {
-  const files = await localeMessageFiles(projectDir, state, locale);
+  const files = await localeMessageFiles(projectDir, state, locale, overrides);
   const planned: PlannedWrite[] = [];
   for (const file of files) {
     if (file.shipped || file.path === file.source) {

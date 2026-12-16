@@ -1,7 +1,8 @@
+import { applyLocaleFill } from "../locales/files.js";
 import {
   filledReport,
-  fillProjectLocales,
-  previewProjectFill,
+  planProjectFill,
+  previewReport,
 } from "../locales/project-fill.js";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -506,20 +507,33 @@ export async function update(
     dryRun: options.dryRun,
   });
   const installing = installingLines(added, target.manifests);
+  const hasConflict = plan.files.some((file) => file.action === "conflict");
+  const undecided = new Set(
+    plan.files
+      .filter((file) => file.action === "needs decision")
+      .map((file) => file.path),
+  );
+  const afterState = nextState(state, target, undecided);
+  const plannedFill = hasConflict
+    ? []
+    : await planProjectFill(
+        projectDir,
+        afterState,
+        new Map(
+          plan.files
+            .filter((file) => file.content !== null)
+            .map((file) => [
+              file.path,
+              (file.content as Buffer).toString("utf8"),
+            ]),
+        ),
+      );
   if (options.dryRun) {
-    const sources = new Map(
-      plan.files
-        .filter((file) => file.content !== null && file.action !== "conflict")
-        .map((file) => [file.path, (file.content as Buffer).toString("utf8")]),
-    );
-    const preview = plan.files.some((file) => file.action === "conflict")
-      ? []
-      : await previewProjectFill(projectDir, state, sources);
     [
       ...migrationSteps,
       ...installing,
       ...report,
-      ...filledReport(preview),
+      ...filledReport(previewReport(plannedFill)),
     ].forEach((line) => log(line));
     return { exitCode: 0 };
   }
@@ -541,11 +555,6 @@ export async function update(
       });
     }
   }
-  const undecided = new Set(
-    plan.files
-      .filter((file) => file.action === "needs decision")
-      .map((file) => file.path),
-  );
   const created = await writeUpdate({
     projectDir,
     writes: [
@@ -560,7 +569,7 @@ export async function update(
     afterState: project.legacyPresent
       ? [await fileWrite(projectDir, LEGACY_STATE_PATH, "removed", null)]
       : [],
-    state: nextState(state, target, undecided),
+    state: afterState,
     migrating,
     log,
   });
@@ -574,7 +583,7 @@ export async function update(
       ]
     : [];
 
-  if (plan.files.some((file) => file.action === "conflict")) {
+  if (hasConflict) {
     if (migrating) {
       (await leftoverLines(projectDir)).forEach((line) => log(line));
     }
@@ -584,10 +593,7 @@ export async function update(
     [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
-  const filled = await fillProjectLocales(
-    projectDir,
-    (await readProjectState(projectDir)).state,
-  );
+  const filled = await applyLocaleFill(projectDir, plannedFill);
   try {
     await generate(projectDir);
   } catch (error) {
