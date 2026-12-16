@@ -35,6 +35,18 @@ export function parseDiffRanges(
   return ranges;
 }
 
+const GLOB_CHARACTERS = /[?*()[\]{}]/g;
+const UNESCAPABLE_BRACES = /\{[^}]*(?:,|\.\.)[^}]*\}/;
+
+function escapeGlobPath(file: string): string {
+  if (UNESCAPABLE_BRACES.test(file)) {
+    throw new Error(
+      `cannot mutate ${file}: braces with "," or ".." cannot be escaped for Stryker`,
+    );
+  }
+  return file.replace(GLOB_CHARACTERS, "[$&]");
+}
+
 export function mutateSpecs(
   files: string[],
   ranges: Map<string, LineRange[]>,
@@ -42,10 +54,11 @@ export function mutateSpecs(
 ): string[] {
   return files.flatMap((file) => {
     const fileRanges = ranges.get(file);
+    const pattern = escapeGlobPath(file);
     if (options.allLines || fileRanges === undefined) {
-      return [file];
+      return [pattern];
     }
-    return fileRanges.map((range) => `${file}:${range.start}-${range.end}`);
+    return fileRanges.map((range) => `${pattern}:${range.start}-${range.end}`);
   });
 }
 
