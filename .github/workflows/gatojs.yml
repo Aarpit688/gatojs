@@ -604,6 +604,12 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: npx prisma validate
 
+      - name: Migrate
+        working-directory: ${{ runner.temp }}/matrix-app
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_e2e
+        run: npx prisma migrate dev --name init
+
       - name: Generated files are up to date
         working-directory: ${{ runner.temp }}/matrix-app
         run: npm run gato -- generate && git diff --exit-code
