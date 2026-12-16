@@ -1,5 +1,7 @@
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   filterRelatedTests,
@@ -249,6 +251,121 @@ describe("mutateSpecs", () => {
     expect(
       mutateSpecs(["src/b.ts", "src/a.ts"], ranges, { allLines: false }),
     ).toEqual(["src/b.ts", "src/a.ts:11-13", "src/a.ts:43-43"]);
+  });
+
+  const localeRanges = new Map([
+    ["src/app/[locale]/page.tsx", [{ start: 2, end: 3 }]],
+  ]);
+
+  it("escapes glob brackets in a ranged spec as character classes", () => {
+    expect(
+      mutateSpecs(["src/app/[locale]/page.tsx"], localeRanges, {
+        allLines: false,
+      }),
+    ).toEqual(["src/app/[[]locale[]]/page.tsx:2-3"]);
+  });
+
+  it("escapes glob brackets in a whole-file spec with allLines", () => {
+    expect(
+      mutateSpecs(["src/app/[locale]/page.tsx"], localeRanges, {
+        allLines: true,
+      }),
+    ).toEqual(["src/app/[[]locale[]]/page.tsx"]);
+  });
+
+  it("escapes glob brackets in a whole-file spec for a file without a diff", () => {
+    expect(
+      mutateSpecs(["src/app/[locale]/layout.tsx"], localeRanges, {
+        allLines: false,
+      }),
+    ).toEqual(["src/app/[[]locale[]]/layout.tsx"]);
+  });
+
+  it("escapes a catch-all segment, a star, a question mark and braces", () => {
+    expect(
+      mutateSpecs(
+        ["src/app/[...slug]/page.tsx", "src/a*b?.ts", "src/{x}.ts"],
+        new Map(),
+        { allLines: false },
+      ),
+    ).toEqual([
+      "src/app/[[]...slug[]]/page.tsx",
+      "src/a[*]b[?].ts",
+      "src/[{]x[}].ts",
+    ]);
+  });
+
+  const strykerRequire = createRequire(
+    join(
+      import.meta.dirname,
+      "../../../node_modules/@stryker-mutator/core/package.json",
+    ),
+  );
+  const strykerMinimatch = strykerRequire("minimatch") as {
+    Minimatch: new (pattern: string) => { hasMagic(): boolean };
+    minimatch: (
+      file: string,
+      pattern: string,
+      options: { dot: boolean },
+    ) => boolean;
+  };
+  const STRYKER_MUTATION_RANGE = /(.*?):((\d+)(?::(\d+))?-(\d+)(?::(\d+))?)$/;
+  const strykerPath = (file: string) => resolve(file).replaceAll("\\", "/");
+  const strykerSeesGlob = (spec: string) =>
+    new strykerMinimatch.Minimatch(spec).hasMagic();
+  const strykerMatches = (pattern: string, file: string) =>
+    strykerMinimatch.minimatch(strykerPath(file), strykerPath(pattern), {
+      dot: false,
+    });
+
+  const globbySegment = fc.string({
+    unit: fc.constantFrom(..."az09-_[]*?{}()+@"),
+    minLength: 1,
+    maxLength: 8,
+  });
+  const plainSegment = fc.stringMatching(/^[a-z][a-z0-9_-]{0,8}$/);
+
+  test.prop([
+    fc.array(globbySegment, { minLength: 1, maxLength: 3 }),
+    fc.integer({ min: 1, max: 500 }),
+    fc.integer({ min: 0, max: 50 }),
+  ])(
+    "a ranged spec passes Stryker's range validation and matches only the original file",
+    (segments, start, length) => {
+      const file = `${segments.join("/")}.ts`;
+      const [spec] = mutateSpecs(
+        [file],
+        new Map([[file, [{ start, end: start + length }]]]),
+        { allLines: false },
+      );
+      const match = STRYKER_MUTATION_RANGE.exec(spec);
+      expect(match?.[2]).toBe(`${start}-${start + length}`);
+      expect(strykerSeesGlob(spec)).toBe(false);
+      expect(strykerMatches(match?.[1] ?? "", file)).toBe(true);
+    },
+  );
+
+  test.prop([fc.array(globbySegment, { minLength: 1, maxLength: 3 })])(
+    "a whole-file spec is a literal pattern that matches only the original file",
+    (segments) => {
+      const file = `${segments.join("/")}.ts`;
+      const [spec] = mutateSpecs([file], new Map(), { allLines: true });
+      expect(strykerSeesGlob(spec)).toBe(false);
+      expect(strykerMatches(spec, file)).toBe(true);
+    },
+  );
+
+  test.prop([
+    fc.array(plainSegment, { minLength: 1, maxLength: 3 }),
+    fc.integer({ min: 1, max: 500 }),
+  ])("leaves a path without glob characters unchanged", (segments, line) => {
+    const file = `${segments.join("/")}.ts`;
+    expect(
+      mutateSpecs([file], new Map([[file, [{ start: line, end: line }]]]), {
+        allLines: false,
+      }),
+    ).toEqual([`${file}:${line}-${line}`]);
+    expect(mutateSpecs([file], new Map(), { allLines: false })).toEqual([file]);
   });
 });
 
