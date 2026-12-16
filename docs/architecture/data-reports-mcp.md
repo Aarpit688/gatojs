@@ -172,7 +172,7 @@ export default defineMetrics({
 - A "needs attention" list is a report type: a threshold rule (for example "below plan and a falling trend", "stock for more than 120 days") returns rows, each with a reason.
 - Dashboards: sections in the existing `dashboard.sections` slot (**exists**); charting library to choose (D5).
 - Schedule: the existing `defineSchedules` (**exists**) with per-organization settings.
-- A scheduled report is rendered separately for each recipient, on their behalf: the job builds the recipient's context (organization, role, row scope from 5.2) and only then computes the metrics. Recipients with an identical scope may share one render. Sending to a shared channel (Slack, Teams) is allowed only for reports without a row scope, or when all channel members have the same scope.
+- A scheduled report is rendered separately for each recipient, on their behalf: the job builds the recipient's context (organization, role, row scope from 5.2) and only then computes the metrics. Recipients may share one render only when both their row scope and their effective permissions on every metric in the report are identical; otherwise each gets their own render. A shared channel (Slack, Teams) receives a report only when every member of the channel would get that same render (same scope and same metric permissions), which in practice means unscoped reports with metrics every member may read.
 
 ### 3.5 `delivery`: scheduling and sending
 
@@ -254,7 +254,7 @@ Shared rules:
 - Upsert on `(organizationId, sourceId, externalId)`; reprocessing the same page changes nothing.
 - A job's `jobKey` with the time window (**exists** in `jobs`): a second run of the same window does not start.
 - Document corrections: the correcting record marks the previous one as superseded (`supersededById`) instead of deleting it.
-- Delivery: key `reportKey:period:recipient:channel`; a retry does not send twice.
+- Delivery: key `organizationId:reportKey:period:recipient:channel`; a retry never re-sends a delivery recorded as sent. When a channel gives no confirmation (a webhook accepted but the response lost), the delivery is marked `unknown` and is not retried automatically: an admin sees it and can resend, so a rare duplicate is preferred over a silent loss only on explicit action.
 
 ### 4.3 Errors
 

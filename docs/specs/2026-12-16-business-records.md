@@ -80,6 +80,7 @@ defineNumbering({
 });
 ```
 
+- A format must contain every date token its reset period needs: a monthly reset needs `{MM}` and `{YYYY}` (or `{YY}`), a yearly reset needs `{YYYY}` (or a fiscal-year token); `defineNumbering` rejects a format that cannot tell its periods apart (for example `REQ/{n}/{YYYY}` with a monthly reset), so numbers stay unique.
 - Table `NumberSequence(organizationId, key, period, last)`; `nextNumber(key, tx)` increments inside the caller's transaction with a row lock (or `pg_advisory_xact_lock`, the pattern already in the repository), so a rolled-back transaction does not burn a number.
 - The period comes from the organization's timezone (`resolveTimezone`), not the server's. Formats are plain templates with no country-specific tokens.
 
@@ -117,7 +118,7 @@ defineCompanyLookup({
 
 - An identifier is always a pair `(type, value)`, never a bare "tax number" column. Models store `identifierType` + `identifierValue` (or a small `PartyIdentifier` table for several per party), so a German customer with a USt-IdNr and a Polish one with a NIP live in the same table.
 - `validateIdentifier(type, value)`, `normalizeIdentifier(type, value)` and `lookupCompany({ type, value })` dispatch to the registered types and providers. The UI picks types by the party's country; labels come from the pack's messages.
-- `sensitive: true` types (national personal ids) are stored with `encryption` plus a blind index for search and dedupe: `HMAC-SHA256(indexKey, organizationId + type + normalizedValue)`. A plain hash is not enough, because national ids have low entropy and can be brute-forced. `indexKey` is a separate secret from the encryption master key (its own environment variable, rotatable with a re-index job). The helper `blindIndex(organizationId, type, value)` belongs in the `encryption` module, which today offers only the AES-GCM envelope. Sensitive values are never returned by MCP tools or exports unless a permission allows it. The CSV import in the [data-sync spec](2026-12-16-data-sync.md) dedupes on that index.
+- `sensitive: true` types (national personal ids) are stored with `encryption` plus a blind index for search and dedupe: `HMAC-SHA256(indexKey, encode(organizationId, type, normalizedValue))`, where `encode` length-prefixes each field (for example `<len>:<value>` per field), so `x.tax` + `12` and `x.tax1` + `2` never produce the same input. A plain hash is not enough, because national ids have low entropy and can be brute-forced. `indexKey` is a separate secret from the encryption master key (its own environment variable, rotatable with a re-index job). The helper `blindIndex(organizationId, type, value)` belongs in the `encryption` module, which today offers only the AES-GCM envelope. Sensitive values are never returned by MCP tools or exports unless a permission allows it. The CSV import in the [data-sync spec](2026-12-16-data-sync.md) dedupes on that index.
 - Lookup results are cached per organization; `status: "unavailable"` lets the form continue with manual entry; providers declare rate limits like data-sync connectors.
 - Cross-border: the EU VIES VAT check is its own provider (`eu.vies`, all EU countries), not part of any national pack.
 

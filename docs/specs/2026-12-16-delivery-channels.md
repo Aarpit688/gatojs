@@ -8,8 +8,8 @@ Plan: [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-rep
 
 - One contract for sending finished content to a channel: `defineDeliveryChannel({ id, send })`.
 - The contract names no vendor. The first adapters are `mail` (wraps the existing `sendEmail`), `slack` and `teams`; other channels (Google Chat, a generic webhook, regional messengers) register through the same contract from a project or module.
-- Recipients by role, user or channel address, configured per organization. Content is rendered per recipient by `reports` ([metrics and reports spec](2026-12-16-metrics-and-reports.md), M10); `delivery` never widens it. A channel address (Slack or Teams channel) may receive only content rendered for an unscoped audience.
-- Idempotent sends (`reportKey:period:recipient:channel`) with retries and a `Delivery` record per send.
+- Recipients by role, user or channel address, configured per organization. Content is rendered per recipient by `reports` ([metrics and reports spec](2026-12-16-metrics-and-reports.md), M10); `delivery` never widens it. A channel address (Slack or Teams channel) receives a report only under the M10 rule: every member of the channel would get that same render (same row scope and same metric permissions).
+- Idempotent sends (`organizationId:reportKey:period:recipient:channel`) with retries and a `Delivery` record per send that stores `organizationId`. A send recorded as `sent` is never retried; a send whose outcome is unknown (for example a Slack incoming webhook accepted the request but the response was lost, and the webhook returns no message id to reconcile) is marked `unknown`, not retried automatically, and shown to admins with a manual resend. Exactly-once is not promised for channels without a confirmation id.
 - Stage 2: interactive cards (approve, edit, reject with a reason).
 
 ## Non-goals
