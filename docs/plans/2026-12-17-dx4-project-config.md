@@ -2,7 +2,7 @@
 
 Spec: [`2026-12-17-dx4-project-config.md`](../specs/2026-12-17-dx4-project-config.md) (decided by the owner on 2026-12-16: D1 to D16 as recommended). Base: `origin/main` at `45cd6094` (GatoJS 0.114.0, core 0.71.0, `packages/gato-cli` 0.32.0, `create-gato-app` 0.4.16, `gatoFormat` 18, latest ADR 98, Next.js 16.5.0). Task mode: strict.
 
-Integration branch: `feat/dx4-project-config`, created from `origin/main` **after DX 3 (`feat/dx3-locales`) merges to `main`**. Each task is one branch and one PR into it; versions are bumped once, in T8, to the next free core minor at that time (0.73.0 if DX 3 shipped 0.72.0).
+Integration branch: `feat/dx4-project-config`, created from `origin/main` **after DX 3 (`feat/dx3-locales`) merges to `main`**. Each task is one branch and one PR into it; versions are bumped once, in T8, to the next free core minor, `gato-cli` minor and `gatoFormat` at that time (core 0.73.0, `gato-cli` 0.34.0, format 20 if DX 3 shipped 0.72.0, 0.33.0 and 19).
 
 ## Process per task
 
@@ -33,40 +33,45 @@ The welcome email already takes `{projectName}` (`users.emails.welcome.subject`:
 
 DX 4 starts after DX 3 is on `main`, so these are rebases, not parallel edits. Files both plans touch:
 
-| File                                               | DX 3                                                             | DX 4                                                            |
-| -------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- |
-| `gato/gato.json`                                   | `gatoFormat` 19 (T10)                                            | `seedFiles` gains four entries (T1, T4, T5)                     |
-| `gato/modules/core.json`                           | core 0.72.0 (T10)                                                | next free minor (T8)                                            |
-| `AGENTS.md`, `.agents/skills/gato-extend/SKILL.md` | i18n wording (T8)                                                | task router row, extension rows (T7)                            |
-| `e2e/`                                             | `helpers.ts`, `labels.ts`, `playwright.config.ts` rewritten (T9) | new `e2e/csp.spec.ts` only, built on the DX 3 label helper (T4) |
-| ADR numbering                                      | one new ADR (likely 99)                                          | the next free number (T7)                                       |
+| File                                                                                      | DX 3                                                             | DX 4                                                                                                         |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `gato/gato.json`                                                                          | `gatoFormat` 19 (T10)                                            | `seedFiles` gains four entries (T1, T4, T5)                                                                  |
+| `gato/modules/core.json`                                                                  | core 0.72.0 (T10)                                                | next free minor (T8)                                                                                         |
+| `AGENTS.md`, `.agents/skills/gato-extend/SKILL.md`                                        | i18n wording (T8)                                                | task router row, extension rows (T7)                                                                         |
+| `e2e/`, `playwright.config.ts`                                                            | `helpers.ts`, `labels.ts`, `playwright.config.ts` rewritten (T9) | new `e2e/csp.spec.ts`, built on the DX 3 label helper, and one `testMatch` entry per production project (T4) |
+| `packages/gato-cli/src/generate/index.ts`                                                 | `defaultLocale`, identifiers (T2)                                | `GENERATED_FILES` entry and one write call; renderer in a new file (T9)                                      |
+| `packages/gato-cli/src/source/format.ts`, `gato/gato.json` `gatoFormat`, `generatedFiles` | format 19 (T10)                                                  | next free format, one `generatedFiles` entry (T9, T8)                                                        |
+| `packages/gato-cli`, `packages/create-gato-app` versions                                  | 0.33.0, 0.5.0 (T10)                                              | next free minor and patch (T8)                                                                               |
+| `eslint.config.mjs`                                                                       | none                                                             | ignore entry for the generated file (T9)                                                                     |
+| ADR numbering                                                                             | one new ADR (likely 99)                                          | the next free number (T7)                                                                                    |
 
-Avoided on purpose: `src/shared/lib/mail/layout-context.ts` (DX 3 T1 changed the footer chain; DX 4 changes only its callers `layout-store.ts` and `send-email.ts`), `src/i18n/config.ts` (read only), `tsconfig*.json`, `vitest.config.ts`, `package.json`, `.github/workflows/gatojs.yml`, the CLI packages.
+Avoided on purpose: `src/shared/lib/mail/layout-context.ts` (DX 3 T1 changed the footer chain; DX 4 changes only its callers `layout-store.ts` and `send-email.ts`), `src/i18n/config.ts` (read only), `tsconfig*.json`, `vitest.config.ts`, `package.json`, `.github/workflows/gatojs.yml`, `packages/gato-cli/src/generate/registry.ts`, the CLI's state schema and commands.
 
 ## Waves
 
-| Wave | Tasks  | Notes                                                                                                                                      |
-| ---- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | T1     | the config contract (`app`, `security`) and the `gato.config.ts` seed every later task reads                                               |
-| 2    | T2, T3 | disjoint: identity and metadata (layout, sidebar, mail, admin script); home path (redirect sites, `safe-next-path.ts`)                     |
-| 3    | T4, T5 | disjoint code: proxy and CSP; `next.config` hook and font; both append to `gato/gato.json` `seedFiles` (the second rebases one array line) |
-| 4    | T6, T7 | disjoint: user menu slot (sidebar, account); docs, ADR, skills                                                                             |
-| 5    | T8     | versions, release note, whole-branch review                                                                                                |
+| Wave | Tasks  | Notes                                                                                                                                                 |
+| ---- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | T1, T9 | disjoint: the config contract (`app`, `security`) and the `gato.config.ts` seed every later task reads; the generated public-files list in `gato-cli` |
+| 2    | T2, T3 | disjoint: identity and metadata (layout, sidebar, mail, admin script); home path (redirect sites, `safe-next-path.ts`)                                |
+| 3    | T4, T5 | disjoint code: proxy and CSP; `next.config` hook and font; both append to `gato/gato.json` `seedFiles` (the second rebases one array line)            |
+| 4    | T6, T7 | disjoint: user menu slot (sidebar, account); docs, ADR, skills                                                                                        |
+| 5    | T8     | versions, release note, whole-branch review                                                                                                           |
 
 ## Task table
 
-| Task | Title                                                     | Branch                         | Depends on     | Model  | Estimate              |
-| ---- | --------------------------------------------------------- | ------------------------------ | -------------- | ------ | --------------------- |
-| T1   | Config contract: `app`, `security`, `gato.config.ts` seed | `feat/dx4-config-t1-contract`  | DX 3 on `main` | opus   | M (4 to 6 h)          |
-| T2   | Display name and metadata                                 | `feat/dx4-config-t2-identity`  | T1             | sonnet | M (3 to 4 h)          |
-| T3   | Home path                                                 | `feat/dx4-config-t3-home-path` | T1             | sonnet | S (2 to 3 h)          |
-| T4   | Proxy hook, header overrides, CSP with nonce              | `feat/dx4-config-t4-proxy-csp` | T1             | opus   | L (6 to 8 h plus e2e) |
-| T5   | `next.config` hook and font seed                          | `feat/dx4-config-t5-next-font` | T2             | opus   | M (4 h)               |
-| T6   | User menu slot, Account as a contribution                 | `feat/dx4-config-t6-user-menu` | T2             | sonnet | M (3 to 4 h)          |
-| T7   | Docs, ADR, skills                                         | `docs/dx4-config-t7-docs`      | T1             | sonnet | S (2 h)               |
-| T8   | Versions, release note, branch review                     | `chore/dx4-config-t8-release`  | T1 to T7       | sonnet | S (2 h)               |
+| Task | Title                                                     | Branch                            | Depends on     | Model  | Estimate              |
+| ---- | --------------------------------------------------------- | --------------------------------- | -------------- | ------ | --------------------- |
+| T1   | Config contract: `app`, `security`, `gato.config.ts` seed | `feat/dx4-config-t1-contract`     | DX 3 on `main` | opus   | M (4 to 6 h)          |
+| T2   | Display name and metadata                                 | `feat/dx4-config-t2-identity`     | T1             | sonnet | M (3 to 4 h)          |
+| T3   | Home path                                                 | `feat/dx4-config-t3-home-path`    | T1             | sonnet | S (2 to 3 h)          |
+| T4   | Proxy hook, header overrides, CSP with nonce              | `feat/dx4-config-t4-proxy-csp`    | T1, T9         | opus   | L (6 to 8 h plus e2e) |
+| T5   | `next.config` hook and font seed                          | `feat/dx4-config-t5-next-font`    | T2             | opus   | M (4 h)               |
+| T6   | User menu slot, Account as a contribution                 | `feat/dx4-config-t6-user-menu`    | T2             | sonnet | M (3 to 4 h)          |
+| T7   | Docs, ADR, skills                                         | `docs/dx4-config-t7-docs`         | T1             | sonnet | S (2 h)               |
+| T8   | Versions, release note, branch review                     | `chore/dx4-config-t8-release`     | T1 to T7, T9   | sonnet | S (2 to 3 h)          |
+| T9   | Generated public-files list                               | `feat/dx4-config-t9-public-files` | DX 3 on `main` | sonnet | M (3 to 4 h)          |
 
-Total: about 27 to 35 hours of agent work.
+Total: about 30 to 40 hours of agent work.
 
 ## T1. Config contract: `app`, `security`, `gato.config.ts` seed
 
@@ -102,12 +107,14 @@ Seams:
 15. `{}` -> `appProblems` `[]`, `securityProblems` `[]`; the full valid example from the spec (name, description `{ pl, en }`, icons, homePath `/dashboard`, headers, csp with `img-src`) -> `[]`.
 16. `npm run gato -- generate` in the repository -> `src/modules.generated.ts` line 2 is `import gatoConfig from "@/gato.config";`; `defineGatoConfig({ app: { homePath: 1 } })` -> `tsc` error.
 17. Property (`test.prop`): any string with a `;`, `,`, space or newline as a CSP source -> exactly one problem for that index.
+18. `homePath: "/users"` (the `users` module is `adminOnly: true`) -> `["app.homePath: /users is restricted to some roles"]`; a test module with nav `/reports` and `roles: ["owner", "admin"]` -> `["app.homePath: /reports is restricted to some roles"]`; the same module with `roles: ["owner", "admin", "member"]` -> `[]`; with `multiOrgRoles: ["owner"]` -> the restricted line; `homePath: "/account"` with `modules.account.access: { roles: ["owner"] }` -> `["app.homePath: /account is restricted to some roles"]`; `"/dashboard"` (no restriction) -> `[]`.
 
 ### Mutations to kill
 
 - The check accepting a path under a `routePrefixes` entry instead of an exact nav `href` -> behavior 7 (`/dashboard/stats`).
 - Hidden nav items excluded, or disabled modules included -> behavior 7 (`/account` cases).
 - The disabled-dashboard check removed -> behavior 8.
+- The role check removed, ignoring `adminOnly`, `multiOrgRoles` or the config `access` override, or treating a full role list as restricted -> behavior 18.
 - Locale segment check removed -> behavior 6.
 - Header names compared case-sensitively -> behavior 10.
 - `'unsafe-inline'` check applied to every directive or to none -> behavior 12 plus `style-src` `'unsafe-inline'` -> `[]`.
@@ -185,7 +192,7 @@ Gates: `npm run verify`; the `gato-code-review` skill.
 
 ## T4. Proxy hook, header overrides, CSP with nonce
 
-**Branch:** `feat/dx4-config-t4-proxy-csp` · Depends on: T1 · Status: todo · Model: opus · Estimate: L (6 to 8 h plus e2e)
+**Branch:** `feat/dx4-config-t4-proxy-csp` · Depends on: T1, T9 · Status: todo · Model: opus · Estimate: L (6 to 8 h plus e2e)
 
 Versions: none (integration branch).
 
@@ -195,9 +202,9 @@ Seams:
 - `src/shared/lib/proxy/nonce.ts` (new): `export function createNonce(): string` (16 random bytes, base64).
 - `src/shared/lib/proxy/proxy-hooks.ts` (new): `export interface ProxyHooks { before?: (request: NextRequest) => Response | undefined | Promise<Response | undefined>; after?: (request: NextRequest, response: Response) => void | Promise<void> }`; `export function defineProxyHooks(hooks: ProxyHooks): ProxyHooks`.
 - `src/shared/lib/proxy/gato-proxy.ts` (new): `export function createGatoProxy(deps: { intl: (request: NextRequest) => Response | Promise<Response>; hooks: ProxyHooks; config: GatoConfig; development: boolean; nonce?: () => string }): (request: NextRequest) => Promise<Response>`; validates `securityProblems` at creation; order: nonce, `before`, intl with request headers `x-nonce` and the CSP, security headers and CSP on the response, `after`.
-- `src/shared/lib/proxy/static-file-extensions.ts` (new): `export const STATIC_FILE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "bmp", "woff", "woff2", "ttf", "otf", "eot", "css", "js", "mjs", "map", "txt", "xml", "json", "webmanifest", "pdf", "mp4", "webm", "mp3", "wasm", "csv", "tsv", "zip", "gz", "docx", "xlsx", "pptx", "odt", "ods", "rtf", "epub", "ics", "vcf"] as const`; `export function staticFileMatcher(extensions: readonly string[]): string` (builds the matcher string for the architecture test).
-- `src/proxy.ts`: default export from `createGatoProxy`; `config.matcher` becomes the literal `["/((?!api(?:/|$)|_next/|_vercel|favicon\\.ico$|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|bmp|woff|woff2|ttf|otf|eot|css|js|mjs|map|txt|xml|json|webmanifest|pdf|mp4|webm|mp3|wasm|csv|tsv|zip|gz|docx|xlsx|pptx|odt|ods|rtf|epub|ics|vcf)$).*)"]` (spec D9).
-- `src/__tests__/architecture/proxy-static-extensions.test.ts` (new): the literal equals `staticFileMatcher(STATIC_FILE_EXTENSIONS)`; no page route segment under `src/app` (route groups `(x)` and dynamic segments `[x]` excluded) ends with `.<listed extension>`; every file under `public/` has a listed extension (or is `favicon.ico`).
+- `src/shared/lib/proxy/public-file.ts` (new): `export function isPublicFile(pathname: string, files: ReadonlySet<string>, onDisk?: (path: string) => boolean): boolean` (decodes the pathname; a malformed escape returns `false`; `onDisk` is the development fallback that stats `public/`).
+- `src/shared/lib/proxy/gato-proxy.ts`: `deps` gains `publicFiles: ReadonlySet<string>`; a public file returns `NextResponse.next()` before nonce, hooks and next-intl.
+- `src/proxy.ts`: default export from `createGatoProxy` with `publicFiles` from `@/public-files.generated`; `config.matcher` becomes `["/((?!api(?:/|$)|_next/|_vercel).*)"]` (spec D9).
 - `src/shared/lib/proxy/csp-nonce.ts` (new): `export async function getCspNonce(): Promise<string | undefined>` (reads `x-nonce` with `headers()` from `next/headers`; for Server Components that render a project `next/script`).
 - `src/gato.proxy.ts` (new seed): `export default defineProxyHooks({});`; `gato/gato.json` `seedFiles` gains it.
 - `e2e/csp.spec.ts` (new), added to the explicit `testMatch` lists of both production Playwright projects, `core-auth` and `multi-org` (`playwright.config.ts`).
@@ -214,26 +221,28 @@ Seams:
 8. `before` throwing `new Error("boom")` -> the proxy rejects with `"boom"`; `mode: "off"` -> no CSP header, no `x-nonce` on the request.
 9. `createGatoProxy({ config: { security: { csp: { mode: "strict" } } }, ... })` throws `GatoConfigError` with `['security.csp.mode: must be "enforce", "report-only" or "off": strict']`.
 10. `createNonce()` twice -> two different strings matching `/^[A-Za-z0-9+/]{22}==$/`.
-11. `src/__tests__/proxy-matcher.test.ts`: the existing cases keep their results; `/en/dashboard/v1.2` and `/dashboard/v1.2` -> matched; `/logo.svg`, `/_next/static/x.js`, `/_next/image`, `/robots.txt`, `/site.webmanifest`, `/fonts/inter.woff2`, `/exports/report.csv`, `/files/a.docx` -> not matched.
-12. The architecture test on a temporary tree: matcher literal missing `csv` while the list has it -> fails with `src/proxy.ts matcher does not match STATIC_FILE_EXTENSIONS: missing csv`; a page folder `src/app/[locale]/(app)/report.csv/page.tsx` -> fails with `src/app/[locale]/(app)/report.csv: page route segment ends with a static file extension (csv); the proxy would skip it`; `src/app/[locale]/files/[file]/route.ts` -> passes (dynamic segment); `public/data.parquet` -> fails with `public/data.parquet: extension parquet is not in STATIC_FILE_EXTENSIONS; rename the file or extend the list in GatoJS`; the repository tree -> passes.
-13. Proxy on `GET /en/dashboard/v1.2` (intl stub `200`) -> response `content-security-policy` equals behavior 1.
-14. e2e (production build, both projects): `/sign-in` response `content-security-policy` contains `'strict-dynamic'`; sign-in, dashboard, users, account and terms pages log no console message containing `Content Security Policy`; sign-in and sign-out work.
-15. `npm run test:e2e:dev-console` (development) -> green with `'unsafe-eval'`.
-16. `getCspNonce()` with request header `x-nonce: abc` -> `"abc"`; without the header -> `undefined`.
+11. `src/__tests__/proxy-matcher.test.ts`: `/api`, `/api/uploads`, `/_next/static/x.js`, `/_next/image`, `/_vercel/insights` -> not matched; `/dashboard`, `/en/dashboard/v1.2`, `/logo.svg`, `/robots.txt` -> matched (the public check decides, not the matcher).
+12. Proxy with `publicFiles = new Set(["/logo.svg", "/.well-known/apple-app-site-association", "/my file.png"])`: `GET /logo.svg` -> the `NextResponse.next()` passthrough, intl stub and hooks not called, no CSP header; `GET /.well-known/apple-app-site-association` -> the same; `GET /my%20file.png` -> the same; `GET /reports/x.json` (not in the set) -> intl called and the CSP header equals behavior 1; `GET /%E0%A4%A` (malformed) -> treated as a page, CSP set.
+13. `isPublicFile("/new.png", new Set(), () => true)` -> `true` (development fallback); `isPublicFile("/new.png", new Set())` -> `false`.
+14. Proxy on `GET /en/dashboard/v1.2` (intl stub `200`) -> response `content-security-policy` equals behavior 1.
+15. e2e (production build, both projects): `/sign-in` response `content-security-policy` contains `'strict-dynamic'`; sign-in, dashboard, users, account and terms pages log no console message containing `Content Security Policy`; sign-in and sign-out work.
+16. `npm run test:e2e:dev-console` (development) -> green with `'unsafe-eval'`.
+17. `getCspNonce()` with request header `x-nonce: abc` -> `"abc"`; without the header -> `undefined`.
 
 ### Mutations to kill
 
-- `'strict-dynamic'` or `'nonce-<n>'` dropped -> behavior 1, 14.
+- `'strict-dynamic'` or `'nonce-<n>'` dropped -> behavior 1, 15.
 - `'unsafe-eval'` added in production -> behavior 1.
 - Additions replacing the GatoJS sources -> behavior 3.
 - Report-only header name swapped -> behavior 4.
-- Nonce not forwarded on the request headers -> behavior 5, 14 (Next does not apply it and scripts are blocked).
+- Nonce not forwarded on the request headers -> behavior 5, 15 (Next does not apply it and scripts are blocked).
 - A directive missing from the default policy created with project sources only (no `'self'` seed) -> behavior 3.
-- `getCspNonce` reading another header or returning `""` when missing -> behavior 16.
+- `getCspNonce` reading another header or returning `""` when missing -> behavior 17.
 - Header overrides applied before the intl response -> behavior 6.
 - The matcher reverted to skip any path with a dot -> behavior 11 (`/en/dashboard/v1.2`).
-- An extension dropped from the matcher literal (for example `txt`) -> behavior 11 (`/robots.txt`) and behavior 12 (literal and list differ).
-- The page-segment or `public/` check removed, or dynamic segments not excluded -> behavior 12.
+- The public-file check removed, or placed after next-intl or the hooks -> behavior 12 (`/logo.svg` gets a CSP or the intl stub is called).
+- The pathname not decoded before the lookup -> behavior 12 (`/my%20file.png`).
+- The development fallback used in production, or ignored in development -> behavior 13.
 - Short-circuit response skipping security headers, or intl called after `before` returned -> behavior 7.
 - A `catch` around the hooks -> behavior 8.
 
@@ -331,37 +340,72 @@ None (documentation only).
 
 Gates: `npm run verify`; the `gato-code-review` skill.
 
+## T9. Generated public-files list
+
+**Branch:** `feat/dx4-config-t9-public-files` · Depends on: DX 3 merged to `main` · Status: todo · Model: sonnet · Estimate: M (3 to 4 h)
+
+Versions: none (integration branch).
+
+Seams:
+
+- `packages/gato-cli/src/generate/public-files.ts` (new): `export async function listPublicFiles(projectDir: string): Promise<string[]>` (URL paths, sorted, `/` separators on every platform); `export function renderPublicFiles(paths: readonly string[]): string`.
+- `packages/gato-cli/src/generate/index.ts`: `GENERATED_FILES` gains `src/public-files.generated.ts`; `generate` writes it (an empty set when `public/` is missing).
+- `gato/gato.json` `generatedFiles` gains `src/public-files.generated.ts`; `eslint.config.mjs` ignores it like the other generated files.
+- Regenerated in the repository: `src/public-files.generated.ts` (the repository has no `public/`, so the set is empty).
+
+### Behaviors
+
+1. `listPublicFiles` on a temporary tree `public/logo.svg`, `public/img/a/b.png`, `public/.well-known/apple-app-site-association`, `public/robots.txt`, `public/.DS_Store`, `public/img/Thumbs.db` -> `["/.well-known/apple-app-site-association", "/img/a/b.png", "/logo.svg", "/robots.txt"]`.
+2. A file `public/my file.png` -> `"/my file.png"` (stored decoded); `public/.env.example` -> `"/.env.example"` (dotfiles are listed).
+3. No `public/` directory -> `[]`; an empty `public/` -> `[]`.
+4. `renderPublicFiles(["/a.svg", "/b/c.png"])` -> the generated header line, then `export const publicFiles: ReadonlySet<string> = new Set(["/a.svg", "/b/c.png"]);`; `renderPublicFiles([])` -> `export const publicFiles: ReadonlySet<string> = new Set([]);`.
+5. `generate` twice on the same tree -> byte-equal output; adding `public/new.png` -> the file changes by one entry.
+6. `gato update` on a fixture without the file -> it is created; `gato eject src/public-files.generated.ts` -> refused like the other generated files.
+
+### Mutations to kill
+
+- Recursion removed (top level only) -> behavior 1 (`/img/a/b.png`).
+- Extensionless files or dot-directories skipped -> behavior 1 (`/.well-known/apple-app-site-association`).
+- `.DS_Store` or `Thumbs.db` listed -> behavior 1.
+- Sorting removed -> behavior 5 (byte-equal on a tree created in another order).
+- The file missing from `GENERATED_FILES` -> behavior 6.
+
+Gates: `npm run verify` (includes the `packages/gato-cli` tests); `npm run gato -- generate && git diff --exit-code`; the `gato-code-review` skill.
+
 ## T8. Versions, release note, branch review
 
-**Branch:** `chore/dx4-config-t8-release` · Depends on: T1 to T7 · Status: todo · Model: sonnet · Estimate: S (2 h)
+**Branch:** `chore/dx4-config-t8-release` · Depends on: T1 to T7, T9 · Status: todo · Model: sonnet · Estimate: S (2 to 3 h)
 
 Versions: the one bump (see Versions).
 
 Seams:
 
-- `gato/modules/core.json` version; `npm run gato -- state sync`.
+- `gato/modules/core.json` version; `packages/gato-cli` and `packages/create-gato-app` versions (`create-gato-app` depends on the new `gato-cli`); `gato/gato.json` `gatoFormat` to the next free value and `packages/gato-cli/src/source/format.ts` adds it to `SUPPORTED_GATO_FORMATS` and `SUPPORTED_BASE_FORMATS`; `npm run gato -- state sync`.
 - Release note: CSP enforced on pages for every project; what to add for third-party scripts (pass `nonce={await getCspNonce()}` to every project `next/script`, because Next does not add it and `'strict-dynamic'` ignores host allowlists in `script-src`; load them with `next/script`; add analytics origins under `security.csp.directives` `connect-src` and `img-src`; embeds under `frame-src`); `mode: "report-only"` as a first step; the new seed files `gato update` adds; the Account link is now an `app.user-menu` contribution.
 
 ### Behaviors
 
-1. `gato update` from the previous release on a fixture without `src/gato.config.ts` -> adds the four seeds; a fixture that has `src/gato.config.ts` -> file unchanged; `npm run verify` in both fixtures green.
+1. `gato update` from the previous release on a fixture without `src/gato.config.ts` -> adds the four seeds and `src/public-files.generated.ts`; a fixture that has `src/gato.config.ts` -> file unchanged; `npm run verify` in both fixtures green.
 2. A fixture whose config sets `modules.dashboard.enabled: false` and no `homePath` -> startup fails with the line from T1 behavior 8 (release note names it).
+3. The previous `gato-cli` on the new `gatoFormat` -> exits with the existing "update gato-cli" message.
 
 ### Mutations to kill
 
-None beyond T1 to T6 (configuration only).
+- The new format missing from `SUPPORTED_GATO_FORMATS` -> behavior 1.
 
 Gates: `npm run verify`; `npm run test:e2e`; the whole-branch `gato-code-review` skill and `gato-security-review`; the PR from `feat/dx4-project-config` to `main`.
 
 ## Versions (the one bump, in T8)
 
-| Item                                            | Change                                                                | Why                                                                                |
-| ----------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `gato/modules/core.json`                        | minor, next free after DX 3 (0.72.0 -> 0.73.0 if DX 3 shipped 0.72.0) | config keys, proxy, layout, sidebar, account, seeds                                |
-| `gato/gato.json` `seedFiles`                    | four entries (T1, T4, T5)                                             | `src/gato.config.ts`, `src/gato.proxy.ts`, `src/gato.next.ts`, `src/gato.fonts.ts` |
-| other modules                                   | unchanged                                                             | `account`, `dashboard`, `organizations` are part of core                           |
-| `packages/gato-cli`, `packages/create-gato-app` | unchanged                                                             | seeds are read from `gato/gato.json`; no state, generator or wizard change         |
-| `gato/gato.json` `gatoFormat`                   | unchanged                                                             | no state change; new keys and the slot are additive                                |
-| GatoJS version                                  | minor via semantic-release                                            | `feat(config):`                                                                    |
+| Item                              | Change                                                                | Why                                                                                     |
+| --------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `gato/modules/core.json`          | minor, next free after DX 3 (0.72.0 -> 0.73.0 if DX 3 shipped 0.72.0) | config keys, proxy, layout, sidebar, account, seeds                                     |
+| `gato/gato.json` `seedFiles`      | four entries (T1, T4, T5)                                             | `src/gato.config.ts`, `src/gato.proxy.ts`, `src/gato.next.ts`, `src/gato.fonts.ts`      |
+| other modules                     | unchanged                                                             | `account`, `dashboard`, `organizations` are part of core                                |
+| `packages/gato-cli`               | minor, next free after DX 3 (0.33.0 -> 0.34.0 if DX 3 shipped 0.33.0) | new generated file `src/public-files.generated.ts` (T9)                                 |
+| `packages/create-gato-app`        | patch; depends on the new `gato-cli`                                  | no wizard change                                                                        |
+| `gato/gato.json` `gatoFormat`     | next free value (19 -> 20 if DX 3 took 19)                            | a new generated file changes the generated-file layout the CLI reads (`gato/CLAUDE.md`) |
+| `gato/gato.json` `generatedFiles` | gains `src/public-files.generated.ts` (T9)                            | listed like the other generated files                                                   |
+| GatoJS version                    | minor via semantic-release                                            | `feat(config):`                                                                         |
 
-If another lane bumps core first, take the next free minor. Verified on `origin/main` at `45cd6094`: core 0.71.0, gato-cli 0.32.0, create-gato-app 0.4.16, `gatoFormat` 18; DX 3 plans core 0.72.0.
+If another lane bumps core first, take the next free minor. Verified on `origin/main` at `45cd6094`: core 0.71.0, gato-cli 0.32.0, create-gato-app 0.4.16, `gatoFormat` 18; DX 3 plans core 0.72.0, gato-cli 0.33.0, create-gato-app 0.5.0, `gatoFormat` 19.
