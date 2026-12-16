@@ -1111,8 +1111,32 @@ function assertCoreSatisfies(manifests, coreVersion) {
 }
 
 // src/generate/index.ts
-import { mkdir as mkdir4, readFile as readFile5, stat as stat4, writeFile as writeFile3 } from "node:fs/promises";
+import { mkdir as mkdir4, readdir as readdir3, readFile as readFile5, stat as stat4, writeFile as writeFile3 } from "node:fs/promises";
 import { dirname as dirname4, join as join6 } from "node:path";
+
+// src/manifest/locale-code.ts
+var LOCALE_CODE = /^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$/;
+var GENERIC_HINT = 'use a language code like "en" or "pt-BR"';
+function canonicalForm(code) {
+  const [language, region, ...rest] = code.replace("_", "-").split("-");
+  if (!language || rest.length > 0) {
+    return null;
+  }
+  const canonical = region ? `${language.toLowerCase()}-${region.toUpperCase()}` : language.toLowerCase();
+  return LOCALE_CODE.test(canonical) ? canonical : null;
+}
+function localeCodeProblem(code) {
+  if (LOCALE_CODE.test(code)) {
+    return null;
+  }
+  const canonical = canonicalForm(code);
+  return `invalid locale "${code}": ${canonical ? `use "${canonical}"` : GENERIC_HINT}`;
+}
+function localeIdentifier(code) {
+  return code.split("-").map(
+    (part) => `${part.charAt(0).toUpperCase()}${part.slice(1).toLowerCase()}`
+  ).join("");
+}
 
 // src/skills/links.ts
 import {
@@ -21035,17 +21059,26 @@ var moduleManifestSchema = external_exports.object({
   verify: external_exports.string().nullable().default(null)
 });
 var DEFAULT_KIT_REPO = "https://github.com/webamigos/wa-kit.git";
-var localesSchema = external_exports.array(external_exports.enum(["pl", "en"])).min(1).refine((locales) => locales.includes("pl"), {
-  message: 'locales must include "pl"'
-}).refine((locales) => new Set(locales).size === locales.length, {
+var localesSchema = external_exports.array(
+  external_exports.string().superRefine((code, ctx) => {
+    const problem = localeCodeProblem(code);
+    if (problem) {
+      ctx.addIssue({ code: "custom", message: problem });
+    }
+  })
+).min(1, { message: "locales must not be empty" }).refine((locales) => new Set(locales).size === locales.length, {
   message: "locales must not contain duplicates"
 });
-var stateSchema = external_exports.object({
+function resolveDefaultLocale(locales) {
+  return locales.includes("pl") ? "pl" : locales[0] ?? "pl";
+}
+var stateObjectSchema = external_exports.object({
   kitVersion: external_exports.string(),
   kitRepo: external_exports.string().default(DEFAULT_KIT_REPO),
   kitFormat: external_exports.number().int().positive().default(1),
   project: external_exports.object({ name: external_exports.string(), slug: external_exports.string() }).default({ name: "WA App", slug: "wa-app" }),
   locales: localesSchema.default(["pl", "en"]),
+  defaultLocale: external_exports.string().optional(),
   modules: external_exports.record(
     external_exports.string(),
     external_exports.object({
@@ -21059,6 +21092,18 @@ var stateSchema = external_exports.object({
     external_exports.string(),
     external_exports.object({ reason: external_exports.string().trim().min(1), ejectedAt: external_exports.string() })
   ).default({})
+});
+var stateSchema = stateObjectSchema.transform((state, ctx) => {
+  const defaultLocale = state.defaultLocale ?? resolveDefaultLocale(state.locales);
+  if (!state.locales.includes(defaultLocale)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["defaultLocale"],
+      message: `defaultLocale "${defaultLocale}" is not in locales: ${state.locales.join(", ")}`
+    });
+    return external_exports.NEVER;
+  }
+  return { ...state, defaultLocale };
 });
 
 // src/manifest/state.ts
@@ -21158,6 +21203,7 @@ async function writeState(projectDir, state) {
         gatoFormat: state.kitFormat,
         project: state.project,
         locales: state.locales,
+        defaultLocale: state.defaultLocale,
         modules: sortedModules,
         projectModules: sortedProjectModules,
         ejected: sortedEjected
@@ -21205,7 +21251,7 @@ var SLOTS_MODULE = "@/shared/lib/modules/slots";
 var COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 var COMMANDS_MODULE = "@/shared/lib/commands/define-command";
 var DATA_MODULES_IMPORT = 'import { modules } from "@/modules.data.generated";';
-var LOCALE_TYPE_IMPORT = 'import type { Locale } from "@/i18n/config";';
+var LOCALE_TYPE_IMPORT = 'import type { MessageLocale } from "@/i18n/messages.generated";';
 var MESSAGE_LOADER_TYPE = "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };";
 var PROJECT_MESSAGES_LOADER = 'export const projectMessageOverrides = () => import("@/gato.messages");';
 var NO_PROJECT_MESSAGES = "export const projectMessageOverrides = null;";
@@ -21260,16 +21306,19 @@ function hasConfiguredLocale(module, locales) {
 function isIdentifier(name) {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
 }
+function localeKey(locale) {
+  return isIdentifier(locale) ? locale : `"${locale}"`;
+}
 function messageBlock(modules, locales, hasGatoMessages) {
   const withMessages = modules.filter((m) => hasConfiguredLocale(m, locales));
   return [
     MESSAGE_LOADER_TYPE,
-    "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {",
+    "export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {",
     ...locales.map(
-      (locale) => `  ${locale}: () => import("@/app/messages/${locale}.json").then((m) => m.default),`
+      (locale) => `  ${localeKey(locale)}: () => import("@/app/messages/${locale}.json").then((m) => m.default),`
     ),
     "};",
-    "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
+    "export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {",
     ...locales.flatMap((locale) => {
       const loaders = modules.filter((m) => m.locales.includes(locale)).map(
         (m) => entry(
@@ -21277,8 +21326,8 @@ function messageBlock(modules, locales, hasGatoMessages) {
           `{ key: "${m.name}", load: () => import("@/features/${m.name}/i18n/${locale}.json").then((m) => m.default) }`
         )
       );
-      return loaders.length === 0 ? [`  ${locale}: [],`] : [
-        `  ${locale}: enabledEntries<MessageLoader>([`,
+      return loaders.length === 0 ? [`  ${localeKey(locale)}: [],`] : [
+        `  ${localeKey(locale)}: enabledEntries<MessageLoader>([`,
         ...loaders.map((l) => `    ${l},`),
         "  ], gatoConfig),"
       ];
@@ -21289,7 +21338,7 @@ function messageBlock(modules, locales, hasGatoMessages) {
   ];
 }
 function renderMessagesType(features, locales) {
-  const suffix = (locale) => `${locale.charAt(0).toUpperCase()}${locale.slice(1)}`;
+  const suffix = localeIdentifier;
   const property = (m) => isIdentifier(m.name) ? m.name : `"${m.name}"`;
   const perLocale = locales.map((locale) => ({
     locale,
@@ -21303,8 +21352,8 @@ function renderMessagesType(features, locales) {
     locale,
     core,
     features: withMessages
-  }) => withMessages.length === 0 ? [`  ${locale}: typeof ${core};`] : [
-    `  ${locale}: typeof ${core} & {`,
+  }) => withMessages.length === 0 ? [`  ${localeKey(locale)}: typeof ${core};`] : [
+    `  ${localeKey(locale)}: typeof ${core} & {`,
     ...withMessages.map(
       ({ module, typeName }) => `    ${property(module)}: typeof ${typeName};`
     ),
@@ -21322,12 +21371,14 @@ function renderMessagesType(features, locales) {
     "export type GatoMessages = {",
     ...perLocale.flatMap(localeType),
     "};",
+    "export type MessageLocale = keyof GatoMessages;",
     ""
   ].join("\n");
 }
-function renderLocales(locales) {
+function renderLocales(locales, defaultLocale) {
   return `${generatedHeader()}
 export const locales = ${array2(locales.map((l) => `"${l}"`))} as const;
+export const defaultLocale = "${defaultLocale}";
 `;
 }
 function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
@@ -21920,6 +21971,18 @@ async function readIfExists2(path2) {
     throw error62;
   });
 }
+async function messageLocales(projectDir, projectLocales) {
+  const files = await readdir3(join6(projectDir, "src", "app", "messages")).catch(
+    (error62) => {
+      if (error62.code === "ENOENT") {
+        return [];
+      }
+      throw error62;
+    }
+  );
+  const onDisk = files.filter((file2) => file2.endsWith(".json")).map((file2) => file2.slice(0, -".json".length)).filter((code) => LOCALE_CODE.test(code) && !projectLocales.includes(code)).sort(compareCodePoint);
+  return [...projectLocales, ...onDisk];
+}
 async function detectFeature(projectDir, name, version2, configuredLocales) {
   const base = join6(projectDir, "src", "features", name);
   const locales = [];
@@ -21979,8 +22042,9 @@ async function featureEntries(projectDir, manifests, configuredLocales) {
 async function generate(projectDir) {
   const state = await readState(projectDir);
   const manifests = registeredModules(state);
-  const features = await featureEntries(projectDir, manifests, state.locales);
-  const registry2 = renderRegistry(features, state.locales, {
+  const loaderLocales = await messageLocales(projectDir, state.locales);
+  const features = await featureEntries(projectDir, manifests, loaderLocales);
+  const registry2 = renderRegistry(features, loaderLocales, {
     hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE)),
     hasGatoComponents: await exists(join6(projectDir, GATO_COMPONENTS_FILE)),
     hasGatoMessages: await exists(join6(projectDir, GATO_MESSAGES_FILE))
@@ -21993,8 +22057,8 @@ async function generate(projectDir) {
     [SERVER_REGISTRY, registry2.server],
     [CLIENT_REGISTRY, registry2.client],
     [DEVTOOLS_FILE, registry2.devtools],
-    [LOCALES_FILE, renderLocales(state.locales)],
-    [MESSAGES_TYPE_FILE, renderMessagesType(features, state.locales)],
+    [LOCALES_FILE, renderLocales(state.locales, state.defaultLocale)],
+    [MESSAGES_TYPE_FILE, renderMessagesType(features, loaderLocales)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)]
   ]) {
@@ -22033,7 +22097,7 @@ async function generate(projectDir) {
 }
 
 // src/source/config.ts
-import { readdir as readdir3, readFile as readFile6, stat as stat5 } from "node:fs/promises";
+import { readdir as readdir4, readFile as readFile6, stat as stat5 } from "node:fs/promises";
 import { basename, join as join7 } from "node:path";
 var placeholdersSchema = external_exports.object({
   projectName: external_exports.string(),
@@ -22131,7 +22195,7 @@ async function sourceLayout(dir) {
 async function readSourceManifests(dir) {
   const relativeModulesDir = await sourceLayout(dir) === "gato" ? GATO_MODULES_DIR : LEGACY_MODULES_DIR;
   const modulesDir = join7(dir, relativeModulesDir);
-  const entries = (await readdir3(modulesDir)).filter((fileName) => fileName.endsWith(".json")).map((fileName) => ({ fileName, name: basename(fileName, ".json") })).sort((a, b) => compareModuleNames(a.name, b.name));
+  const entries = (await readdir4(modulesDir)).filter((fileName) => fileName.endsWith(".json")).map((fileName) => ({ fileName, name: basename(fileName, ".json") })).sort((a, b) => compareModuleNames(a.name, b.name));
   const manifests = [];
   for (const { fileName, name } of entries) {
     const manifest = moduleManifestSchema.parse(
@@ -22449,7 +22513,7 @@ import { existsSync as existsSync3 } from "node:fs";
 import {
   chmod as chmod2,
   mkdir as mkdir5,
-  readdir as readdir4,
+  readdir as readdir5,
   readFile as readFile8,
   rm as rm2,
   writeFile as writeFile5
@@ -22585,7 +22649,7 @@ async function isNonEmptyDirectory(dir) {
   if (!existsSync3(dir)) {
     return false;
   }
-  return (await readdir4(dir)).length > 0;
+  return (await readdir5(dir)).length > 0;
 }
 var LOCALE_CHOICES = [
   { value: "pl", label: "pl", checked: true, locked: true },
@@ -22626,7 +22690,7 @@ async function collectAnswers(options, manifests, names) {
   return { modules, locales, title, adminEmail, setup };
 }
 async function removeDirectoryContents(dir) {
-  for (const entry2 of await readdir4(dir)) {
+  for (const entry2 of await readdir5(dir)) {
     await rm2(join10(dir, entry2), { recursive: true });
   }
 }
@@ -22688,6 +22752,7 @@ async function assemble(input2) {
     kitFormat: config2.gatoFormat,
     project: { name: names.name, slug: names.slug },
     locales,
+    defaultLocale: "pl",
     modules,
     projectModules: {},
     ejected: {}
@@ -22858,7 +22923,7 @@ ${steps.join("\n")}`,
 }
 
 // src/commands/doctor.ts
-import { readdir as readdir6, readFile as readFile10, realpath as realpath2 } from "node:fs/promises";
+import { readdir as readdir7, readFile as readFile10, realpath as realpath2 } from "node:fs/promises";
 import { join as join13 } from "node:path";
 
 // src/doctor/agents.ts
@@ -23142,7 +23207,7 @@ var FILE_PROTECTION_MODE = "block";
 import {
   lstat as lstat3,
   readFile as readFile9,
-  readdir as readdir5,
+  readdir as readdir6,
   readlink as readlink2,
   realpath,
   rm as rm3,
@@ -23257,7 +23322,7 @@ async function removeEmptyParents(projectDir, start) {
       if (!stats.isDirectory()) {
         return;
       }
-      if ((await readdir5(current)).length > 0) {
+      if ((await readdir6(current)).length > 0) {
         return;
       }
       await rmdir3(current);
@@ -23471,7 +23536,7 @@ function dotenvValue(source, key) {
 }
 async function readDirNames(path2) {
   try {
-    return await readdir6(path2);
+    return await readdir7(path2);
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return [];
@@ -23840,7 +23905,7 @@ function parseJson(raw, path2) {
   }
 }
 function migrateLegacyState(raw, path2) {
-  const parsed = stateSchema.safeParse(parseJson(raw, path2));
+  const parsed = stateObjectSchema.safeParse(parseJson(raw, path2));
   if (!parsed.success) {
     throw new Error(`${path2}: ${parsed.error.message}`, {
       cause: parsed.error
@@ -24030,7 +24095,8 @@ function fromMigrated({
     kitVersion: gatoVersion,
     kitRepo: gatoRepo,
     kitFormat: gatoFormat,
-    ...rest
+    ...rest,
+    defaultLocale: rest.defaultLocale ?? resolveDefaultLocale(rest.locales)
   };
 }
 function parseCurrent2(raw, supported) {
@@ -27072,6 +27138,7 @@ async function writeProjectState(dir, config2, manifests) {
       slug: config2.placeholders.projectSlug
     },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: Object.fromEntries(
       manifests.map((manifest) => [
         manifest.name,

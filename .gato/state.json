@@ -10,6 +10,7 @@
     "pl",
     "en"
   ],
+  "defaultLocale": "pl",
   "modules": {
     "api-keys": {
       "version": "0.9.0",

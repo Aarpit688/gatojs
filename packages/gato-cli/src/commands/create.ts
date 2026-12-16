@@ -198,6 +198,7 @@ async function assemble(input: {
     kitFormat: config.gatoFormat,
     project: { name: names.name, slug: names.slug },
     locales,
+    defaultLocale: "pl",
     modules,
     projectModules: {},
     ejected: {},

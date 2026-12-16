@@ -5,7 +5,7 @@ import {
   type MessageOverrides,
   type MessageOverridesFor,
 } from "../message-overrides";
-import type { GatoMessages } from "../messages.generated";
+import type { GatoMessages, MessageLocale } from "../messages.generated";
 
 describe("defineMessageOverrides types", () => {
   it("accepts an existing key", () => {
@@ -29,8 +29,13 @@ describe("defineMessageOverrides types", () => {
     defineMessageOverrides({ en: { auth: { "sign-in-title": 1 } } });
   });
 
-  it("keys the generated messages type by every locale", () => {
-    expectTypeOf<keyof GatoMessages>().toEqualTypeOf<Locale>();
+  it("keys the generated messages type by every locale with message files", () => {
+    expectTypeOf<keyof GatoMessages>().toEqualTypeOf<MessageLocale>();
+  });
+
+  it("has messages for every project locale and for pl and en", () => {
+    expectTypeOf<Locale>().toExtend<MessageLocale>();
+    expectTypeOf<"pl" | "en">().toExtend<MessageLocale>();
   });
 
   it("types each locale's overrides from that locale's own messages", () => {

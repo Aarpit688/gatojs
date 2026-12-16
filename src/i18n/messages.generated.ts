@@ -52,3 +52,4 @@ export type GatoMessages = {
     uploads: typeof uploadsEn;
   };
 };
+export type MessageLocale = keyof GatoMessages;
