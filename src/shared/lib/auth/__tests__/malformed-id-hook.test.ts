@@ -308,3 +308,71 @@ describe("malformed query ids", () => {
     expect(await response.text()).not.toContain("core.invalid-input");
   });
 });
+
+describe("upper-case ids, rejected because better-auth compares ids as strings", () => {
+  it.each([
+    [
+      "/organization/update-member-role",
+      {
+        memberId: "87590A0B-B019-8FE3-A98A-A0A463001A0D",
+        role: "admin",
+      },
+    ],
+    [
+      "/organization/delete",
+      { organizationId: "87590A0B-B019-8FE3-A98A-A0A463001A0D" },
+    ],
+    ["/admin/ban-user", { userId: "87590A0B-B019-8FE3-A98A-A0A463001A0D" }],
+  ])("POST %s gets 400 before any read", async (path, body) => {
+    const response = await post(path, body);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject(MESSAGES.pl);
+    expect(databaseReads()).toEqual([]);
+  });
+
+  it("GET /admin/get-user with an upper-case id gets 400 in English for en", async () => {
+    const response = await get(
+      "/admin/get-user?id=87590A0B-B019-8FE3-A98A-A0A463001A0D",
+      { cookie: "NEXT_LOCALE=en" },
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject(MESSAGES.en);
+    expect(databaseReads()).toEqual([]);
+  });
+
+  it("POST /admin/ban-user with the lower-case id passes the guard", async () => {
+    const response = await post("/admin/ban-user", {
+      userId: "87590a0b-b019-8fe3-a98a-a0a463001a0d",
+    });
+
+    expect(response.status).not.toBe(400);
+    expect(await response.text()).not.toContain("core.invalid-input");
+  });
+});
+
+describe("list filters by id", () => {
+  it.each([
+    "/admin/list-users?filterField=id&filterValue=x",
+    "/admin/list-users?filterField=id&filterValue=87590A0B-B019-8FE3-A98A-A0A463001A0D",
+    "/organization/list-members?filterField=userId&filterValue=x",
+  ])("GET %s gets 400 before any read", async (pathWithQuery) => {
+    const response = await get(pathWithQuery);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject(MESSAGES.pl);
+    expect(databaseReads()).toEqual([]);
+  });
+
+  it.each([
+    "/admin/list-users?filterField=email&filterValue=x",
+    "/organization/list-members?filterField=email&filterValue=x",
+    "/admin/list-users?filterField=id&filterValue=87590a0b-b019-8fe3-a98a-a0a463001a0d",
+  ])("GET %s passes the guard", async (pathWithQuery) => {
+    const response = await get(pathWithQuery);
+
+    expect(response.status).not.toBe(400);
+    expect(await response.text()).not.toContain("core.invalid-input");
+  });
+});
