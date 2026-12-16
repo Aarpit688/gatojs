@@ -504,3 +504,114 @@ describe("mutation-task script", () => {
     );
   });
 });
+
+describe("mutation-task script run from a package directory", () => {
+  const PACKAGE = "packages/pkg";
+  const packageDir = () => path.join(dir, PACKAGE);
+
+  function runInPackage(...args: string[]) {
+    return spawnSync(tsx, [script, ...args], {
+      cwd: packageDir(),
+      encoding: "utf8",
+    });
+  }
+
+  beforeEach(() => {
+    write(`${PACKAGE}/package.json`, '{"name":"pkg","type":"module"}');
+    write(
+      `${PACKAGE}/vitest.config.ts`,
+      'export default { test: { include: ["src/**/*.test.ts"] } };\n',
+    );
+    write(
+      `${PACKAGE}/stryker.config.json`,
+      JSON.stringify({
+        testRunner: "vitest",
+        checkers: ["typescript"],
+        incremental: true,
+        mutate: ["src/**/*.ts"],
+        ignorePatterns: ["reports", "node_modules"],
+        timeoutMS: 15000,
+      }),
+    );
+    write(
+      `${PACKAGE}/src/a.ts`,
+      "export const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\nexport const e = 5;\n",
+    );
+    write(
+      `${PACKAGE}/src/__tests__/a.test.ts`,
+      'import { expect, it } from "vitest";\nimport { a } from "../a";\nit("a", () => expect(a).toBe(1));\n',
+    );
+    git("add", "-A");
+    git("commit", "-q", "-m", "package");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+  });
+
+  it(
+    "limits mutate to the package-relative changed range",
+    () => {
+      write(
+        `${PACKAGE}/src/a.ts`,
+        "export const a = 1;\nexport const b = 2;\nexport const c = 33;\nexport const d = 44;\nexport const e = 5;\n",
+      );
+      const result = runInPackage("src/a.ts", "--dry-print");
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout).mutate).toEqual(["src/a.ts:3-4"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reports nothing to mutate when the package file only lost lines",
+    () => {
+      write(
+        `${PACKAGE}/src/a.ts`,
+        "export const a = 1;\nexport const b = 2;\nexport const c = 3;\n",
+      );
+      const result = runInPackage("src/a.ts", "--dry-print");
+      expect(result.status).toBe(0);
+      expect(result.stdout + result.stderr).toContain(
+        "src/a.ts: no added or changed lines; nothing to mutate",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "mutates the whole package file with --all-lines",
+    () => {
+      write(
+        `${PACKAGE}/src/a.ts`,
+        "export const a = 1;\nexport const b = 2;\nexport const c = 33;\nexport const d = 44;\nexport const e = 5;\n",
+      );
+      const result = runInPackage("src/a.ts", "--dry-print", "--all-lines");
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout).mutate).toEqual(["src/a.ts"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "mutates an unchanged package file as a whole, as a root run does",
+    () => {
+      const result = runInPackage("src/a.ts", "--dry-print");
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout).mutate).toEqual(["src/a.ts"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "ignores a change to a root file with the same relative path",
+    () => {
+      write("src/a.ts", "export const z = 0;\n");
+      git("add", "-A");
+      git("commit", "-q", "-m", "root file");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+      write("src/a.ts", "export const z = 0;\nexport const y = 1;\n");
+      const result = runInPackage("src/a.ts", "--dry-print");
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout).mutate).toEqual(["src/a.ts"]);
+    },
+    TIMEOUT,
+  );
+});

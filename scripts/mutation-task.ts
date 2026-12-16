@@ -145,7 +145,11 @@ async function main() {
   const baseConfig = JSON.parse(readFileSync(options.config, "utf8"));
   const base =
     options.base ?? git(["merge-base", "HEAD", "origin/main"]).trim();
-  const ranges = parseDiffRanges(git(["diff", "-U0", base, "--", ...files]));
+  const pathPrefix = git(["rev-parse", "--show-prefix"]).trim();
+  const ranges = parseDiffRanges(
+    git(["diff", "-U0", base, "--", ...files]),
+    pathPrefix,
+  );
 
   if (!options.dryPrint) {
     rmSync(REPORT_DIR, { recursive: true, force: true });
