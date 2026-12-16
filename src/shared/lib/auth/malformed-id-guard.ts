@@ -1,5 +1,6 @@
 import { APIError } from "better-auth/api";
 import { isId } from "@/shared/lib/ids";
+import { logger } from "@/shared/lib/logger";
 
 const INVALID_INPUT_CODE = "core.invalid-input";
 const DEFAULT_INVALID_INPUT_MESSAGE = "Invalid data";
@@ -12,8 +13,13 @@ const ORGANIZATION_BODY_ID_FIELDS = [
   "memberId",
   "invitationId",
 ] as const;
-const ORGANIZATION_QUERY_ID_FIELDS = ["id"] as const;
+const ORGANIZATION_QUERY_ID_FIELDS = [
+  "id",
+  "organizationId",
+  "userId",
+] as const;
 const ADMIN_BODY_ID_FIELDS = ["userId"] as const;
+const ADMIN_QUERY_ID_FIELDS = ["id"] as const;
 
 function fieldOf(source: unknown, field: string): unknown {
   if (typeof source !== "object" || source === null) {
@@ -39,7 +45,10 @@ function isMalformedMemberIdOrEmail(value: unknown): boolean {
 
 function hasMalformedId(path: string, body: unknown, query: unknown): boolean {
   if (path.startsWith(ADMIN_PREFIX)) {
-    return anyMalformed(body, ADMIN_BODY_ID_FIELDS);
+    return (
+      anyMalformed(body, ADMIN_BODY_ID_FIELDS) ||
+      anyMalformed(query, ADMIN_QUERY_ID_FIELDS)
+    );
   }
   if (!path.startsWith(ORGANIZATION_PREFIX)) {
     return false;
@@ -65,7 +74,7 @@ export function assertWellFormedIds(
   }
 }
 
-async function invalidInputMessage(
+async function localizedInvalidInputMessage(
   request: Request | undefined,
 ): Promise<string> {
   const [{ loadMessages }, { localeFromRequest }] = await Promise.all([
@@ -78,6 +87,17 @@ async function invalidInputMessage(
     "invalid-input",
   );
   return typeof text === "string" ? text : DEFAULT_INVALID_INPUT_MESSAGE;
+}
+
+async function invalidInputMessage(
+  request: Request | undefined,
+): Promise<string> {
+  try {
+    return await localizedInvalidInputMessage(request);
+  } catch (error) {
+    logger.error("[AUTH] invalid-input message failed to load", { err: error });
+    return DEFAULT_INVALID_INPUT_MESSAGE;
+  }
 }
 
 export async function assertWellFormedIdsInRequestLocale(
