@@ -19,6 +19,7 @@ const envEntrySchema = z.object({
 const manifestSchema = z.object({
   name: z.string(),
   version: z.string(),
+  requiresCore: z.string().optional(),
   description: z.string(),
   requires: z.array(z.string()),
   files: z.array(z.string()),
@@ -46,10 +47,11 @@ const manifest = () => manifestSchema.parse(readJson("gato/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
 describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
-  it("is the jobs module 0.12.1 with no required modules", () => {
+  it("is the jobs module 0.13.0 for core >=0.71.0 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",
-      version: "0.12.1",
+      version: "0.13.0",
+      requiresCore: ">=0.71.0",
       description:
         "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
       requires: [],

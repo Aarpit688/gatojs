@@ -115,13 +115,13 @@ describe("assertWellFormedIds on /organization/*", () => {
     ).toBeNull();
   });
 
-  it("lets well-formed ids in every checked field through, upper case included", () => {
+  it("lets well-formed lower-case ids in every checked field through", () => {
     expect(
       thrownBy(() =>
         assertWellFormedIds(
           "/organization/update-member-role",
           {
-            organizationId: "87590A0B-B019-8FE3-A98A-A0A463001A0D",
+            organizationId: "87590a0b-b019-8fe3-a98a-a0a463001a0d",
             memberId: testId("member"),
             invitationId: testId("invitation"),
           },
@@ -205,7 +205,22 @@ describe("assertWellFormedIds properties", () => {
   });
 
   test.prop([fc.uuid()])(
-    "any UUID as an organization id passes",
+    "any lower-case UUID as an organization id passes",
+    (organizationId) => {
+      expect(
+        thrownBy(() =>
+          assertWellFormedIds(
+            "/organization/set-active",
+            { organizationId },
+            undefined,
+          ),
+        ),
+      ).toBeNull();
+    },
+  );
+
+  test.prop([fc.uuid().filter((value) => /[a-f]/.test(value))])(
+    "any UUID with upper-case letters as an organization id is rejected, because better-auth compares ids as strings",
     (organizationId) => {
       expect(
         thrownBy(() =>
@@ -215,7 +230,7 @@ describe("assertWellFormedIds properties", () => {
             undefined,
           ),
         ),
-      ).toBeNull();
+      ).toMatchObject(INVALID_INPUT);
     },
   );
 
@@ -274,12 +289,94 @@ describe("assertWellFormedIds on query ids", () => {
     [
       "/organization/get-active-member-role",
       {
-        organizationId: "87590A0B-B019-8FE3-A98A-A0A463001A0D",
+        organizationId: "87590a0b-b019-8fe3-a98a-a0a463001a0d",
         userId: testId("user"),
       },
     ],
     ["/admin/get-user", { id: testId("user") }],
     ["/admin/list-users", { searchValue: "ala", limit: "10" }],
+  ])("%s lets the query %j through", (path, query) => {
+    expect(
+      thrownBy(() => assertWellFormedIds(path, undefined, query)),
+    ).toBeNull();
+  });
+});
+
+const UPPER = "87590A0B-B019-8FE3-A98A-A0A463001A0D";
+const LOWER = "87590a0b-b019-8fe3-a98a-a0a463001a0d";
+
+describe("assertWellFormedIds rejects upper-case ids, because better-auth compares ids as strings and upper case skipped organization events, audit and self-action checks", () => {
+  it.each([
+    ["/organization/update-member-role", { memberId: UPPER }, undefined],
+    ["/organization/delete", { organizationId: UPPER }, undefined],
+    ["/organization/remove-member", { memberIdOrEmail: UPPER }, undefined],
+    ["/organization/accept-invitation", { invitationId: UPPER }, undefined],
+    ["/organization/get-invitation", undefined, { id: UPPER }],
+    ["/organization/list-members", undefined, { organizationId: UPPER }],
+    [
+      "/organization/get-active-member-role",
+      undefined,
+      { organizationId: LOWER, userId: UPPER },
+    ],
+    ["/admin/ban-user", { userId: UPPER }, undefined],
+    ["/admin/get-user", undefined, { id: UPPER }],
+    [
+      "/admin/ban-user",
+      { userId: "87590a0b-b019-8fe3-a98a-a0a463001a0D" },
+      undefined,
+    ],
+  ])("%s rejects body %j, query %j", (path, body, query) => {
+    expect(
+      thrownBy(() => assertWellFormedIds(path, body, query)),
+    ).toMatchObject(INVALID_INPUT);
+  });
+
+  it.each([
+    ["/organization/update-member-role", { memberId: LOWER }, undefined],
+    ["/organization/delete", { organizationId: LOWER }, undefined],
+    ["/admin/ban-user", { userId: LOWER }, undefined],
+    ["/admin/get-user", undefined, { id: LOWER }],
+  ])(
+    "%s lets the lower-case body %j, query %j through",
+    (path, body, query) => {
+      expect(thrownBy(() => assertWellFormedIds(path, body, query))).toBeNull();
+    },
+  );
+});
+
+describe("assertWellFormedIds on list filters by id", () => {
+  it.each([
+    ["/admin/list-users", { filterField: "id", filterValue: "x" }],
+    ["/admin/list-users", { filterField: "id", filterValue: UPPER }],
+    ["/admin/list-users", { filterField: "userId", filterValue: "user-1" }],
+    ["/organization/list-members", { filterField: "id", filterValue: "x" }],
+    [
+      "/organization/list-members",
+      { filterField: "userId", filterValue: UPPER },
+    ],
+    [
+      "/organization/list-members",
+      { filterField: "organizationId", filterValue: "org-a" },
+    ],
+  ])("%s rejects the query %j", (path, query) => {
+    expect(
+      thrownBy(() => assertWellFormedIds(path, undefined, query)),
+    ).toMatchObject(INVALID_INPUT);
+  });
+
+  it.each([
+    ["/admin/list-users", { filterField: "id", filterValue: LOWER }],
+    [
+      "/organization/list-members",
+      { filterField: "userId", filterValue: LOWER },
+    ],
+    ["/admin/list-users", { filterField: "email", filterValue: "x" }],
+    ["/admin/list-users", { filterField: "email", filterValue: UPPER }],
+    [
+      "/organization/list-members",
+      { filterField: "email", filterValue: "ala" },
+    ],
+    ["/admin/list-users", { filterField: "role", filterValue: "admin" }],
   ])("%s lets the query %j through", (path, query) => {
     expect(
       thrownBy(() => assertWellFormedIds(path, undefined, query)),
