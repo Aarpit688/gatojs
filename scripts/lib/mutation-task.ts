@@ -36,7 +36,7 @@ export function parseDiffRanges(
 }
 
 const GLOB_CHARACTERS = /[?*()[\]{}]/g;
-const UNESCAPABLE_BRACES = /\{[^}]*(?:,|\.\.)[^}]*\}/;
+const UNESCAPABLE_BRACES = /\{[^]*(?:,|\.\.)[^]*\}/;
 
 function escapeGlobPath(file: string): string {
   if (UNESCAPABLE_BRACES.test(file)) {
