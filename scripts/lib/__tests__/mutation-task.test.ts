@@ -120,6 +120,94 @@ describe("parseDiffRanges", () => {
   });
 });
 
+describe("parseDiffRanges with a package path prefix", () => {
+  it("keys the ranges of a repository-root path by its package-relative path", () => {
+    const diff = diffOf(
+      "packages/gato-cli/src/manifest/schema.ts",
+      "@@ -3,2 +3,2 @@",
+      "-x",
+      "-y",
+      "+a",
+      "+b",
+    );
+    expect(parseDiffRanges(diff, "packages/gato-cli/")).toEqual(
+      new Map([["src/manifest/schema.ts", [{ start: 3, end: 4 }]]]),
+    );
+  });
+
+  it("keeps a pure deletion under the package-relative path with no ranges", () => {
+    const diff = diffOf(
+      "packages/gato-cli/src/a.ts",
+      "@@ -5,2 +4,0 @@",
+      "-a",
+      "-b",
+    );
+    const ranges = parseDiffRanges(diff, "packages/gato-cli/");
+    expect(ranges.has("packages/gato-cli/src/a.ts")).toBe(false);
+    expect(ranges.get("src/a.ts") ?? []).toEqual([]);
+  });
+
+  it("strips the prefix from a renamed file's new path", () => {
+    const diff = [
+      "diff --git a/packages/p/src/old.ts b/packages/p/src/new.ts",
+      "similarity index 80%",
+      "rename from packages/p/src/old.ts",
+      "rename to packages/p/src/new.ts",
+      "index 1111111..2222222 100644",
+      "--- a/packages/p/src/old.ts",
+      "+++ b/packages/p/src/new.ts",
+      "@@ -3 +3,2 @@",
+      "-x",
+      "+a",
+      "+b",
+    ].join("\n");
+    expect(parseDiffRanges(diff, "packages/p/")).toEqual(
+      new Map([["src/new.ts", [{ start: 3, end: 4 }]]]),
+    );
+  });
+
+  it("drops files outside the package, including a sibling sharing the name start", () => {
+    const diff = [
+      diffOf("packages/p/src/a.ts", "@@ -1 +1 @@", "-x", "+y"),
+      diffOf("packages/p-other/src/a.ts", "@@ -2 +2 @@", "-x", "+y"),
+      diffOf("src/a.ts", "@@ -7 +7 @@", "-x", "+y"),
+    ].join("\n");
+    expect(parseDiffRanges(diff, "packages/p/")).toEqual(
+      new Map([["src/a.ts", [{ start: 1, end: 1 }]]]),
+    );
+  });
+
+  it("leaves paths untouched with an empty prefix", () => {
+    const diff = diffOf("src/a.ts", "@@ -1 +1,2 @@", "-x", "+y", "+z");
+    expect(parseDiffRanges(diff, "")).toEqual(
+      new Map([["src/a.ts", [{ start: 1, end: 2 }]]]),
+    );
+  });
+
+  const segment = fc.stringMatching(/^[a-z][a-z0-9-]{0,8}$/);
+
+  test.prop([
+    fc.array(segment, { minLength: 1, maxLength: 3 }),
+    fc.array(segment, { minLength: 1, maxLength: 3 }),
+    fc.integer({ min: 1, max: 500 }),
+    fc.integer({ min: 1, max: 50 }),
+  ])(
+    "maps prefix + file to file with the hunk's range",
+    (prefixParts, fileParts, start, count) => {
+      const prefix = `${prefixParts.join("/")}/`;
+      const file = `${fileParts.join("/")}.ts`;
+      const diff = diffOf(
+        `${prefix}${file}`,
+        `@@ -${start},0 +${start},${count} @@`,
+        "+a",
+      );
+      expect(parseDiffRanges(diff, prefix)).toEqual(
+        new Map([[file, [{ start, end: start + count - 1 }]]]),
+      );
+    },
+  );
+});
+
 describe("mutateSpecs", () => {
   const ranges = new Map([
     [

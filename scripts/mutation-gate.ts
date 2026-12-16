@@ -1,5 +1,7 @@
 /* eslint-disable no-console -- a command-line script: the console is its output */
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
   GateConfigError,
   checkMutationGate,
@@ -32,8 +34,17 @@ function splitTaskReports(): string[] {
     .map((name) => `${TASK_REPORT_DIR}/${name}/mutation.json`);
 }
 
-const isRepository = existsSync("gato/gato.json");
-const taskMode = readTaskMode(process.cwd());
+function findRepositoryRoot(): string {
+  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+    encoding: "utf8",
+  });
+  const root = result.status === 0 ? result.stdout.trim() : "";
+  return root === "" ? process.cwd() : root;
+}
+
+const repositoryRoot = findRepositoryRoot();
+const isRepository = existsSync(join(repositoryRoot, "gato/gato.json"));
+const taskMode = readTaskMode(repositoryRoot);
 
 function readGateConfig(path: string): GateConfig {
   return parseGateConfig(readFileSync(path, "utf8"), path);
