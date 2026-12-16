@@ -1,0 +1,9 @@
+{
+  "critical": [
+    "src/args.ts",
+    "src/delegate.ts",
+    "src/project-name.ts",
+    "src/validate.ts"
+  ],
+  "allowed": []
+}

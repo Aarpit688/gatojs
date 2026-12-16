@@ -286,6 +286,81 @@ describe("mutation-task script", () => {
     TIMEOUT,
   );
 
+  describe("with a file under a Next.js dynamic segment", () => {
+    const LOCALE_PAGE = "src/app/[locale]/page.tsx";
+
+    beforeEach(() => {
+      write(
+        LOCALE_PAGE,
+        "export const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\n",
+      );
+      write(
+        "src/app/[locale]/__tests__/page.test.ts",
+        'import { expect, it } from "vitest";\nimport { a } from "../page";\nit("a", () => expect(a).toBe(1));\n',
+      );
+      git("add", "-A");
+      git("commit", "-q", "-m", "locale page");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+    });
+
+    it(
+      "prints the changed range with the brackets escaped as character classes",
+      () => {
+        write(
+          LOCALE_PAGE,
+          "export const a = 1;\nexport const b = 22;\nexport const c = 33;\nexport const d = 4;\n",
+        );
+        const result = run(LOCALE_PAGE, "--dry-print");
+        expect(result.status).toBe(0);
+        expect(JSON.parse(result.stdout).mutate).toEqual([
+          "src/app/[[]locale[]]/page.tsx:2-3",
+        ]);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "prints an unchanged file as an escaped whole-file spec",
+      () => {
+        const result = run(LOCALE_PAGE, "--dry-print");
+        expect(result.status).toBe(0);
+        expect(JSON.parse(result.stdout).mutate).toEqual([
+          "src/app/[[]locale[]]/page.tsx",
+        ]);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "prints an escaped whole-file spec with --all-lines",
+      () => {
+        write(
+          LOCALE_PAGE,
+          "export const a = 1;\nexport const b = 22;\nexport const c = 33;\nexport const d = 4;\n",
+        );
+        const result = run(LOCALE_PAGE, "--dry-print", "--all-lines");
+        expect(result.status).toBe(0);
+        expect(JSON.parse(result.stdout).mutate).toEqual([
+          "src/app/[[]locale[]]/page.tsx",
+        ]);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "keeps the related test of the bracketed file",
+      () => {
+        expect(run(LOCALE_PAGE, "--dry-print").status).toBe(0);
+        const generated = fs.readFileSync(
+          path.join(dir, "reports/mutation-task/vitest.related.config.ts"),
+          "utf8",
+        );
+        expect(generated).toContain("src/app/[locale]/__tests__/page.test.ts");
+      },
+      TIMEOUT,
+    );
+  });
+
   it(
     "mutates an unchanged file as a whole",
     () => {
