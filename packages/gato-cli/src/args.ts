@@ -212,6 +212,37 @@ export function parseDoctorArgs(argv: string[]): DoctorArgs {
   return { files: values.files, jobs: values.jobs, agents: values.agents };
 }
 
+export type LocalesArgs = {
+  codes: string[] | null;
+  defaultLocale: string | null;
+  fill: string | null;
+};
+
+export function parseLocalesArgs(argv: string[]): LocalesArgs {
+  const { values, positionals } = parseOptions(argv, {
+    default: { type: "string" },
+  });
+  const defaultLocale = optionalValue(values.default, "--default");
+  const [first] = positionals;
+  if (first === "fill") {
+    const [, code] = positionals;
+    if (code === undefined) {
+      throw new Error("Specify the locale to fill: gato locales fill <code>");
+    }
+    assertMaxPositionals(positionals, 2);
+    if (defaultLocale !== null) {
+      throw new Error("gato locales fill takes no --default");
+    }
+    return { codes: null, defaultLocale: null, fill: code };
+  }
+  assertMaxPositionals(positionals, 1);
+  return {
+    codes: first === undefined ? null : parseList(first),
+    defaultLocale,
+    fill: null,
+  };
+}
+
 export type EjectArgs = {
   file: string;
   reason: string | null;

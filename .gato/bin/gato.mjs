@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname9, join as join19, resolve as resolve8 } from "node:path";
+import { dirname as dirname10, join as join20, resolve as resolve8 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -273,12 +273,12 @@ function parseList(value) {
   return value.split(",").map((item) => item.trim()).filter((item) => item !== "");
 }
 function parseLocales(value) {
-  const locales = parseList(value);
-  const valid = locales.includes("pl") && new Set(locales).size === locales.length && locales.every((locale) => ALLOWED_LOCALES.includes(locale));
+  const locales2 = parseList(value);
+  const valid = locales2.includes("pl") && new Set(locales2).size === locales2.length && locales2.every((locale) => ALLOWED_LOCALES.includes(locale));
   if (!valid) {
     throw new Error(LOCALES_ERROR);
   }
-  return locales;
+  return locales2;
 }
 function translateParseError(error62, options) {
   if (!(error62 instanceof Error) || !("code" in error62)) {
@@ -415,6 +415,30 @@ function parseDoctorArgs(argv) {
     throw new Error("Run gato doctor with --files, --jobs or --agents");
   }
   return { files: values.files, jobs: values.jobs, agents: values.agents };
+}
+function parseLocalesArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    default: { type: "string" }
+  });
+  const defaultLocale = optionalValue(values.default, "--default");
+  const [first] = positionals;
+  if (first === "fill") {
+    const [, code] = positionals;
+    if (code === void 0) {
+      throw new Error("Specify the locale to fill: gato locales fill <code>");
+    }
+    assertMaxPositionals(positionals, 2);
+    if (defaultLocale !== null) {
+      throw new Error("gato locales fill takes no --default");
+    }
+    return { codes: null, defaultLocale: null, fill: code };
+  }
+  assertMaxPositionals(positionals, 1);
+  return {
+    codes: first === void 0 ? null : parseList(first),
+    defaultLocale,
+    fill: null
+  };
 }
 function parseEjectArgs(argv) {
   const { values, positionals } = parseOptions(argv, {
@@ -21066,11 +21090,11 @@ var localesSchema = external_exports.array(
       ctx.addIssue({ code: "custom", message: problem });
     }
   })
-).min(1, { message: "locales must not be empty" }).refine((locales) => new Set(locales).size === locales.length, {
+).min(1, { message: "locales must not be empty" }).refine((locales2) => new Set(locales2).size === locales2.length, {
   message: "locales must not contain duplicates"
 });
-function resolveDefaultLocale(locales) {
-  return locales.includes("pl") ? "pl" : locales[0] ?? "pl";
+function resolveDefaultLocale(locales2) {
+  return locales2.includes("pl") ? "pl" : locales2[0] ?? "pl";
 }
 var stateObjectSchema = external_exports.object({
   kitVersion: external_exports.string(),
@@ -21300,8 +21324,8 @@ function usedHelpers(uses) {
   ];
   return order.filter((helper) => uses[helper]);
 }
-function hasConfiguredLocale(module, locales) {
-  return module.locales.some((locale) => locales.includes(locale));
+function hasConfiguredLocale(module, locales2) {
+  return module.locales.some((locale) => locales2.includes(locale));
 }
 function isIdentifier(name) {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
@@ -21309,17 +21333,17 @@ function isIdentifier(name) {
 function localeKey(locale) {
   return isIdentifier(locale) ? locale : `"${locale}"`;
 }
-function messageBlock(modules, locales, hasGatoMessages) {
-  const withMessages = modules.filter((m) => hasConfiguredLocale(m, locales));
+function messageBlock(modules, locales2, hasGatoMessages) {
+  const withMessages = modules.filter((m) => hasConfiguredLocale(m, locales2));
   return [
     MESSAGE_LOADER_TYPE,
     "export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {",
-    ...locales.map(
+    ...locales2.map(
       (locale) => `  ${localeKey(locale)}: () => import("@/app/messages/${locale}.json").then((m) => m.default),`
     ),
     "};",
     "export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {",
-    ...locales.flatMap((locale) => {
+    ...locales2.flatMap((locale) => {
       const loaders = modules.filter((m) => m.locales.includes(locale)).map(
         (m) => entry(
           m,
@@ -21337,10 +21361,10 @@ function messageBlock(modules, locales, hasGatoMessages) {
     hasGatoMessages ? PROJECT_MESSAGES_LOADER : NO_PROJECT_MESSAGES
   ];
 }
-function renderMessagesType(features, locales) {
+function renderMessagesType(features, locales2) {
   const suffix = localeIdentifier;
   const property = (m) => isIdentifier(m.name) ? m.name : `"${m.name}"`;
-  const perLocale = locales.map((locale) => ({
+  const perLocale = locales2.map((locale) => ({
     locale,
     core: `core${suffix(locale)}`,
     features: features.filter((m) => m.locales.includes(locale)).map((m) => ({
@@ -21375,13 +21399,13 @@ function renderMessagesType(features, locales) {
     ""
   ].join("\n");
 }
-function renderLocales(locales, defaultLocale) {
+function renderLocales(locales2, defaultLocale) {
   return `${generatedHeader()}
-export const locales = ${array2(locales.map((l) => `"${l}"`))} as const;
+export const locales = ${array2(locales2.map((l) => `"${l}"`))} as const;
 export const defaultLocale = "${defaultLocale}";
 `;
 }
-function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
+function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const header = generatedHeader();
   const withModule = modules.filter((m) => m.hasModuleTs);
   const withEnv = modules.filter((m) => m.hasEnv);
@@ -21404,7 +21428,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
     (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
   );
   const hasMessageLoaders = modules.some(
-    (m) => hasConfiguredLocale(m, locales)
+    (m) => hasConfiguredLocale(m, locales2)
   );
   const dataImports = configImports(
     options,
@@ -21525,7 +21549,7 @@ function renderRegistry(modules, locales, options = { hasGatoConfig: false }) {
         (m) => entry(m, identifier(m.name, "MailAttachmentSources"))
       )
     ),
-    ...messageBlock(modules, locales, options.hasGatoMessages === true),
+    ...messageBlock(modules, locales2, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas);",
     ""
   ].join("\n");
@@ -21985,10 +22009,10 @@ async function messageLocales(projectDir, projectLocales) {
 }
 async function detectFeature(projectDir, name, version2, configuredLocales) {
   const base = join6(projectDir, "src", "features", name);
-  const locales = [];
+  const locales2 = [];
   for (const locale of configuredLocales) {
     if (await exists(join6(base, "i18n", `${locale}.json`))) {
-      locales.push(locale);
+      locales2.push(locale);
     }
   }
   return {
@@ -22011,7 +22035,7 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasMailAttachments: await exists(join6(base, "mail-attachments.ts")),
     version: version2,
     hasComponents: await exists(join6(base, "components.ts")),
-    locales
+    locales: locales2
   };
 }
 async function featureEntries(projectDir, manifests, configuredLocales) {
@@ -22668,9 +22692,9 @@ async function collectAnswers(options, manifests, names) {
   if (options.modules === null && !yes && choices.length > 0) {
     modules = await prompter.select("Modules", choices);
   }
-  let locales = options.locales ?? parseLocales(DEFAULT_LOCALES);
+  let locales2 = options.locales ?? parseLocales(DEFAULT_LOCALES);
   if (options.locales === null && !yes) {
-    locales = parseLocales(
+    locales2 = parseLocales(
       (await prompter.select("Languages", LOCALE_CHOICES)).join(",")
     );
   }
@@ -22687,7 +22711,7 @@ async function collectAnswers(options, manifests, names) {
   if (!setup && !yes && options.install) {
     setup = await prompter.confirm(SETUP_QUESTION, false);
   }
-  return { modules, locales, title, adminEmail, setup };
+  return { modules, locales: locales2, title, adminEmail, setup };
 }
 async function removeDirectoryContents(dir) {
   for (const entry2 of await readdir5(dir)) {
@@ -22702,7 +22726,7 @@ async function discardAssembly(dir, existed) {
   }
 }
 async function assemble(input2) {
-  const { options, projectDir, config: config2, manifests, catalog, names, locales } = input2;
+  const { options, projectDir, config: config2, manifests, catalog, names, locales: locales2 } = input2;
   const available = await assemblableFiles(options.kitDir, config2);
   const modules = {};
   for (const manifest of manifests) {
@@ -22751,7 +22775,7 @@ async function assemble(input2) {
     kitRepo: config2.repo,
     kitFormat: config2.gatoFormat,
     project: { name: names.name, slug: names.slug },
-    locales,
+    locales: locales2,
     defaultLocale: "pl",
     modules,
     projectModules: {},
@@ -27195,6 +27219,258 @@ function list(options) {
   }
 }
 
+// src/locales/files.ts
+import { mkdir as mkdir8, readFile as readFile14, stat as stat7, writeFile as writeFile10 } from "node:fs/promises";
+import { dirname as dirname9, join as join19 } from "node:path";
+
+// src/locales/messages.ts
+function isTree(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function fillTree(source, target, prefix, filled) {
+  const entries = Object.entries(source).map(
+    ([key, sourceValue]) => {
+      const path2 = `${prefix}${key}`;
+      if (!Object.hasOwn(target, key)) {
+        if (isTree(sourceValue)) {
+          return [key, fillTree(sourceValue, {}, `${path2}.`, filled)];
+        }
+        filled.push(path2);
+        return [key, sourceValue];
+      }
+      const targetValue = target[key];
+      if (isTree(sourceValue) && isTree(targetValue)) {
+        return [key, fillTree(sourceValue, targetValue, `${path2}.`, filled)];
+      }
+      return [key, targetValue];
+    }
+  );
+  const targetOnly = Object.entries(target).filter(
+    ([key]) => !Object.hasOwn(source, key)
+  );
+  return Object.fromEntries([...entries, ...targetOnly]);
+}
+function fillMessages(source, target) {
+  const filled = [];
+  const messages = fillTree(
+    isTree(source) ? source : {},
+    isTree(target) ? target : {},
+    "",
+    filled
+  );
+  return { messages, filled };
+}
+
+// src/locales/files.ts
+var SOURCE_LOCALE = "en";
+var CORE_MESSAGES_DIR = "src/app/messages";
+var FEATURE_GLOB2 = /^src\/features\/([^*/]+)\//;
+var SHIPPED_MESSAGE_FILE = /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/([^/]+)\.json$/;
+function shippedPaths(state) {
+  return new Set(
+    Object.values(state.modules).flatMap((entry2) => Object.keys(entry2.files))
+  );
+}
+function shippedLocales(state) {
+  const codes = /* @__PURE__ */ new Set();
+  for (const path2 of shippedPaths(state)) {
+    const code = SHIPPED_MESSAGE_FILE.exec(path2)?.[1];
+    if (code !== void 0) {
+      codes.add(code);
+    }
+  }
+  return [...codes].sort(compareCodePoint);
+}
+function coreMessagePath(locale) {
+  return `${CORE_MESSAGES_DIR}/${locale}.json`;
+}
+function featureMessagePath(feature, locale) {
+  return `src/features/${feature}/i18n/${locale}.json`;
+}
+function isShippedLocale(state, locale) {
+  return shippedPaths(state).has(coreMessagePath(locale));
+}
+function registeredFeatures(state) {
+  const names = registeredModules(state).flatMap(
+    (manifest) => manifest.files.map((glob) => FEATURE_GLOB2.exec(glob)?.[1]).filter((name) => name !== void 0)
+  );
+  return [...new Set(names)];
+}
+async function exists3(path2) {
+  try {
+    await stat7(path2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function readIfExists6(path2) {
+  return readFile14(path2, "utf8").catch((error62) => {
+    if (error62.code === "ENOENT") {
+      return null;
+    }
+    throw error62;
+  });
+}
+async function localeMessageFiles(projectDir, state, locale) {
+  const shipped = shippedPaths(state);
+  const pairs = [
+    { path: coreMessagePath(locale), source: coreMessagePath(SOURCE_LOCALE) }
+  ];
+  for (const feature of registeredFeatures(state)) {
+    const source = featureMessagePath(feature, SOURCE_LOCALE);
+    if (await exists3(join19(projectDir, source))) {
+      pairs.push({ path: featureMessagePath(feature, locale), source });
+    }
+  }
+  return pairs.map((pair) => ({ ...pair, shipped: shipped.has(pair.path) }));
+}
+function parseMessages(raw, path2) {
+  try {
+    return JSON.parse(raw);
+  } catch (error62) {
+    const reason = error62 instanceof Error ? error62.message : String(error62);
+    throw new Error(`${path2} is not valid JSON: ${reason}`);
+  }
+}
+async function planFill(projectDir, file2) {
+  const source = await readIfExists6(join19(projectDir, file2.source));
+  if (source === null) {
+    throw new Error(
+      `Missing ${file2.source}: the English messages are the source for other locales`
+    );
+  }
+  const sourceMessages = parseMessages(source, file2.source);
+  const current = await readIfExists6(join19(projectDir, file2.path));
+  if (current === null) {
+    return { path: file2.path, content: source, report: `created ${file2.path}` };
+  }
+  const { messages, filled } = fillMessages(
+    sourceMessages,
+    parseMessages(current, file2.path)
+  );
+  if (filled.length === 0) {
+    return null;
+  }
+  const noun = filled.length === 1 ? "key" : "keys";
+  return {
+    path: file2.path,
+    content: `${JSON.stringify(messages, null, 2)}
+`,
+    report: `filled ${filled.length} ${noun} in ${file2.path}`
+  };
+}
+async function planLocaleFill(projectDir, state, locale) {
+  const files = await localeMessageFiles(projectDir, state, locale);
+  const planned2 = [];
+  for (const file2 of files) {
+    if (file2.shipped || file2.path === file2.source) {
+      continue;
+    }
+    const write = await planFill(projectDir, file2);
+    if (write !== null) {
+      planned2.push(write);
+    }
+  }
+  return planned2;
+}
+async function applyLocaleFill(projectDir, planned2) {
+  for (const { path: path2, content } of planned2) {
+    const target = join19(projectDir, path2);
+    await mkdir8(dirname9(target), { recursive: true });
+    await writeFile10(target, content);
+  }
+  return planned2.map(({ report }) => report);
+}
+
+// src/commands/locales.ts
+function assertLocaleCode(code) {
+  const problem = localeCodeProblem(code);
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+}
+function validLocales(codes) {
+  const parsed = localesSchema.safeParse(codes);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? "invalid locales");
+  }
+  return parsed.data;
+}
+function chooseDefault(state, codes, requested) {
+  if (requested !== null) {
+    if (!codes.includes(requested)) {
+      throw new Error(
+        `default locale "${requested}" is not in locales: ${codes.join(", ")}`
+      );
+    }
+    return requested;
+  }
+  return codes.includes(state.defaultLocale) ? state.defaultLocale : codes[0];
+}
+function summary(codes, defaultLocale) {
+  return `locales: ${codes.join(", ")} (default ${defaultLocale})`;
+}
+function listLocales(state) {
+  const shipped = shippedLocales(state);
+  return [
+    summary(state.locales, state.defaultLocale),
+    `shipped by GatoJS: ${shipped.length === 0 ? "none" : shipped.join(", ")}`
+  ];
+}
+async function regenerate(projectDir) {
+  const { changed } = await generate(projectDir);
+  return changed.map((file2) => `changed ${file2}`);
+}
+async function fillOne(projectDir, locale) {
+  assertLocaleCode(locale);
+  const state = await readState(projectDir);
+  if (isShippedLocale(state, locale)) {
+    return [`${locale} is shipped by GatoJS: nothing to fill`];
+  }
+  if (!state.locales.includes(locale)) {
+    throw new Error(
+      `locale "${locale}" is not in locales: ${state.locales.join(", ")}; add it with gato locales`
+    );
+  }
+  const report = await applyLocaleFill(
+    projectDir,
+    await planLocaleFill(projectDir, state, locale)
+  );
+  if (report.length === 0) {
+    return [`${locale}: nothing to fill`];
+  }
+  return [...report, ...await regenerate(projectDir)];
+}
+async function setLocales(projectDir, requestedCodes, requestedDefault) {
+  const validated = requestedCodes === null ? null : validLocales(requestedCodes);
+  const state = await readState(projectDir);
+  const codes = validated ?? state.locales;
+  const defaultLocale = chooseDefault(state, codes, requestedDefault);
+  const planned2 = [];
+  for (const locale of codes) {
+    if (!isShippedLocale(state, locale)) {
+      planned2.push(...await planLocaleFill(projectDir, state, locale));
+    }
+  }
+  const report = await applyLocaleFill(projectDir, planned2);
+  await writeState(projectDir, { ...state, locales: codes, defaultLocale });
+  return [
+    ...report,
+    ...await regenerate(projectDir),
+    summary(codes, defaultLocale)
+  ];
+}
+async function locales(options) {
+  if (options.fill !== null) {
+    return fillOne(options.projectDir, options.fill);
+  }
+  if (options.codes === null && options.defaultLocale === null) {
+    return listLocales(await readState(options.projectDir));
+  }
+  return setLocales(options.projectDir, options.codes, options.defaultLocale);
+}
+
 // src/cli.ts
 import { resolve as resolve7 } from "node:path";
 var HELP_ALIASES = ["help", "--help", "-h"];
@@ -27206,6 +27482,7 @@ var COMMANDS = [
   "list",
   "update",
   "generate",
+  "locales",
   "doctor",
   "eject"
 ];
@@ -27221,6 +27498,8 @@ function usage(distribution) {
     `  ${name} list [--source <path|url>]`,
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
+    `  ${name} locales [<codes>] [--default <code>]`,
+    `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
     `  ${name} eject <file> --reason "<why>"`,
     `  ${name} eject --undo <file> [--source <path|url>]`,
@@ -27299,7 +27578,7 @@ var identity = {
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join19(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join20(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -27332,7 +27611,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join19(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join20(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),
@@ -27354,7 +27633,7 @@ function printSkillLinks(report) {
   return info.length + warnings.length > 0;
 }
 function bundleKitDir() {
-  return resolve8(dirname9(fileURLToPath(import.meta.url)), "../..");
+  return resolve8(dirname10(fileURLToPath(import.meta.url)), "../..");
 }
 async function main(argv) {
   const meta3 = runMetaCommand(argv, identity);
@@ -27434,6 +27713,14 @@ async function main(argv) {
     await ejectCommand(argv.slice(1));
     return 0;
   }
+  if (command === "locales") {
+    const output2 = await locales({
+      projectDir: process.cwd(),
+      ...parseLocalesArgs(argv.slice(1))
+    });
+    output2.forEach((line) => console.log(line));
+    return 0;
+  }
   if (command === "list") {
     await listCommand(parseListArgs(argv.slice(1)).kit);
     return 0;
@@ -27465,7 +27752,7 @@ async function main(argv) {
       kitDir: createKitDir({
         kitFlag: kit,
         distribution: identity.distribution,
-        bundleDir: dirname9(fileURLToPath(import.meta.url))
+        bundleDir: dirname10(fileURLToPath(import.meta.url))
       }),
       runner: spawnRunner,
       prompter: readlinePrompter,

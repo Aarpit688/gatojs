@@ -42,7 +42,7 @@ export type ModuleManifest = z.infer<typeof moduleManifestSchema>;
 
 export const DEFAULT_KIT_REPO = "https://github.com/webamigos/wa-kit.git";
 
-const localesSchema = z
+export const localesSchema = z
   .array(
     z.string().superRefine((code, ctx) => {
       const problem = localeCodeProblem(code);
