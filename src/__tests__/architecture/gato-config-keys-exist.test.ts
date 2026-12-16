@@ -178,7 +178,7 @@ describe("findGatoConfigKeyProblems", () => {
     );
     write(
       "src/gato.config.ts",
-      'export default { modules: { zeta: { nav: { "zeta.list": { hidden: true } } }, dashboard: { enabled: false } } };\n',
+      'export default { modules: { zeta: { nav: { "zeta.list": { hidden: true } } }, dashboard: { enabled: false } }, app: { homePath: "/zeta" } };\n',
     );
     await expect(findGatoConfigKeyProblems(root)).resolves.toEqual([]);
   });
