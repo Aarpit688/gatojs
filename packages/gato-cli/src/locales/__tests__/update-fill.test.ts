@@ -1,3 +1,8 @@
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createProjectFromTag,
@@ -11,6 +16,7 @@ import type { Runner } from "../../process/runner.js";
 import { cloneSourceVersion } from "../../source/fetch.js";
 import {
   AUTH_DE,
+  AUTH_EN,
   AUTH_DE_PATH,
   AUTH_EN_PATH,
   AUTH_EN_WITH_NEW_KEY,
@@ -18,6 +24,14 @@ import {
   AUTH_PL_PATH,
   CORE_DE,
   CORE_DE_PATH,
+  CORE_EN,
+  CORE_EN_PATH,
+  CORE_PL,
+  CORE_PL_PATH,
+  DEMO_DE_PATH,
+  DEMO_EN,
+  DEMO_EN_PATH,
+  STATE_PATH,
   NOTES_PL_PATH,
   addEnglishOnlyProjectModule,
   commitAll,
@@ -63,7 +77,7 @@ function lines(): string[] {
 function fillLines(): string[] {
   return lines()
     .map((line) => line.trim())
-    .filter((line) => /^(filled|created|would fill)\b/.test(line));
+    .filter((line) => /^(filled|created|would fill|would create)\b/.test(line));
 }
 
 type Setup = { dir: string; baseKitDir: string; targetKitDir: string };
@@ -90,12 +104,22 @@ const changeAuthModule = async (kitDir: string) => {
   );
 };
 
+const exec = promisify(execFile);
+
+async function seedWithoutCoreMessages(kitDir: string): Promise<void> {
+  await seedLocaleKit(kitDir);
+  await rm(join(kitDir, CORE_EN_PATH));
+  await rm(join(kitDir, CORE_PL_PATH));
+}
+
 async function prepare(input: {
   kit: (kitDir: string) => Promise<void>;
   project: (dir: string) => Promise<void>;
+  seed?: (kitDir: string) => Promise<void>;
+  modules?: string[];
 }): Promise<Setup> {
-  const kitDir = await makeTaggedKit(input.kit, seedLocaleKit);
-  const dir = await createProjectFromTag(kitDir, "app", []);
+  const kitDir = await makeTaggedKit(input.kit, input.seed ?? seedLocaleKit);
+  const dir = await createProjectFromTag(kitDir, "app", input.modules ?? []);
   await input.project(dir);
   await commitAll(dir);
   return {
@@ -269,5 +293,127 @@ describe("gato update fills project-supplied locales from English", () => {
 
     expect(lines()).toEqual(["Project is already on GatoJS 0.2.0"]);
     expect(await read(setup.dir, AUTH_DE_PATH)).toBe(AUTH_DE_FILLED);
+  });
+
+  it("with --dry-run and a conflict prints the dry-run plan without any fill lines", async () => {
+    const setup = await prepare({
+      kit: async (kitDir) => {
+        await addNewAuthKey(kitDir);
+        await changeAuthModule(kitDir);
+      },
+      project: async (dir) => {
+        await useGermanLocale(dir);
+        await put(
+          dir,
+          AUTH_MODULE,
+          'export default { key: "auth", local: true };\n',
+        );
+      },
+    });
+
+    expect(await run(setup, true)).toEqual({ exitCode: 0 });
+
+    expect(lines()).toEqual([
+      "Update plan for GatoJS 0.1.0 → 0.2.0 (project not changed)",
+      "  updated        src/features/auth/i18n/en.json",
+      "  conflict       src/features/auth/module.ts",
+    ]);
+    expect(await read(setup.dir, AUTH_DE_PATH)).toBe(AUTH_DE);
+  });
+
+  it("with --dry-run reports the de.json it would create for module messages new upstream", async () => {
+    const setup = await prepare({
+      kit: async (kitDir) => {
+        await put(kitDir, DEMO_EN_PATH, DEMO_EN);
+      },
+      project: useGermanLocale,
+      modules: ["demo"],
+    });
+
+    expect(await run(setup, true)).toEqual({ exitCode: 0 });
+
+    expect(fillLines()).toEqual([
+      "would create src/features/demo/i18n/de.json",
+    ]);
+    expect(existsSync(join(setup.dir, DEMO_DE_PATH))).toBe(false);
+  });
+
+  it("creates the de.json for module messages new upstream as a copy of en.json", async () => {
+    const setup = await prepare({
+      kit: async (kitDir) => {
+        await put(kitDir, DEMO_EN_PATH, DEMO_EN);
+      },
+      project: useGermanLocale,
+      modules: ["demo"],
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    expect(await read(setup.dir, DEMO_DE_PATH)).toBe(DEMO_EN);
+    expect(fillLines()).toEqual(["created src/features/demo/i18n/de.json"]);
+  });
+
+  it("with --dry-run reports the core de.json it would create when core messages are new upstream", async () => {
+    const setup = await prepare({
+      seed: seedWithoutCoreMessages,
+      kit: async (kitDir) => {
+        await put(kitDir, CORE_EN_PATH, CORE_EN);
+        await put(kitDir, CORE_PL_PATH, CORE_PL);
+      },
+      project: async (dir) => {
+        await setProjectLocales(dir, ["de", "en"], "de");
+        await put(dir, AUTH_DE_PATH, AUTH_DE);
+      },
+    });
+
+    expect(await run(setup, true)).toEqual({ exitCode: 0 });
+
+    expect(fillLines()).toEqual(["would create src/app/messages/de.json"]);
+    expect(existsSync(join(setup.dir, CORE_DE_PATH))).toBe(false);
+  });
+
+  it("a malformed core de.json fails the update before any file or the state is written", async () => {
+    const setup = await prepare({
+      kit: addNewAuthKey,
+      project: async (dir) => {
+        await useGermanLocale(dir);
+        await put(dir, CORE_DE_PATH, '{ "common": \n');
+      },
+    });
+    const stateBefore = await read(setup.dir, STATE_PATH);
+
+    await expect(run(setup)).rejects.toThrow(
+      "src/app/messages/de.json is not valid JSON",
+    );
+
+    expect(await read(setup.dir, STATE_PATH)).toBe(stateBefore);
+    expect(await read(setup.dir, AUTH_EN_PATH)).toBe(AUTH_EN);
+    expect(await read(setup.dir, CORE_DE_PATH)).toBe('{ "common": \n');
+    const { stdout } = await exec("git", ["status", "--porcelain"], {
+      cwd: setup.dir,
+    });
+    expect(stdout).toBe("");
+  });
+
+  it("a malformed module de.json fails the update before any file or the state is written", async () => {
+    const setup = await prepare({
+      kit: addNewAuthKey,
+      project: async (dir) => {
+        await useGermanLocale(dir);
+        await put(dir, AUTH_DE_PATH, "not json\n");
+      },
+    });
+    const stateBefore = await read(setup.dir, STATE_PATH);
+
+    await expect(run(setup)).rejects.toThrow(
+      "src/features/auth/i18n/de.json is not valid JSON",
+    );
+
+    expect(await read(setup.dir, STATE_PATH)).toBe(stateBefore);
+    expect(await read(setup.dir, AUTH_EN_PATH)).toBe(AUTH_EN);
+    const { stdout } = await exec("git", ["status", "--porcelain"], {
+      cwd: setup.dir,
+    });
+    expect(stdout).toBe("");
   });
 });

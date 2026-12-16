@@ -66,6 +66,10 @@ export const AUDIT_PL = `{
   }
 }
 `;
+export const DEMO_EN = `{
+  "title": "Demo"
+}
+`;
 export const NOTES_EN = `{
   "title": "Notes"
 }
@@ -80,6 +84,8 @@ export const AUTH_DE_PATH = "src/features/auth/i18n/de.json";
 export const AUDIT_EN_PATH = "src/features/audit-logs/i18n/en.json";
 export const AUDIT_PL_PATH = "src/features/audit-logs/i18n/pl.json";
 export const AUDIT_DE_PATH = "src/features/audit-logs/i18n/de.json";
+export const DEMO_EN_PATH = "src/features/demo/i18n/en.json";
+export const DEMO_DE_PATH = "src/features/demo/i18n/de.json";
 export const NOTES_EN_PATH = "src/features/notes/i18n/en.json";
 export const NOTES_PL_PATH = "src/features/notes/i18n/pl.json";
 

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createProjectFromTag,
@@ -14,6 +16,7 @@ import {
   AUDIT_PL_PATH,
   AUTH_DE,
   AUTH_DE_PATH,
+  STATE_PATH,
   CORE_DE,
   CORE_DE_PATH,
   CORE_EN,
@@ -53,7 +56,7 @@ function lines(): string[] {
 function fillLines(): string[] {
   return lines()
     .map((line) => line.trim())
-    .filter((line) => /^(filled|created|would fill)\b/.test(line));
+    .filter((line) => /^(filled|created|would fill|would create)\b/.test(line));
 }
 
 async function project(
@@ -200,4 +203,28 @@ describe("gato add fills project-supplied locales from English", () => {
     expect(await readOrNull(setup.dir, AUDIT_DE_PATH)).toBeNull();
     expect(fillLines()).toEqual([]);
   });
+
+  it.each([
+    ["src/app/messages/de.json", CORE_DE_PATH],
+    ["src/features/auth/i18n/de.json", AUTH_DE_PATH],
+  ])(
+    "a malformed %s fails the add before module files or the state are written",
+    async (message, path) => {
+      const setup = await project(async (dir) => {
+        await useGermanLocale(dir);
+        await put(dir, path, "{ broken\n");
+      });
+      const stateBefore = await read(setup.dir, STATE_PATH);
+
+      await expect(addAuditLogs(setup)).rejects.toThrow(
+        `${message} is not valid JSON`,
+      );
+
+      expect(await read(setup.dir, STATE_PATH)).toBe(stateBefore);
+      expect(existsSync(join(setup.dir, "src/features/audit-logs"))).toBe(
+        false,
+      );
+      expect(await read(setup.dir, path)).toBe("{ broken\n");
+    },
+  );
 });
