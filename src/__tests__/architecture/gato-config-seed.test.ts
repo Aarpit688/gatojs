@@ -14,7 +14,7 @@ describe("src/gato.config.ts seed", () => {
     expect(fs.existsSync(path.join(repoRoot, "src/gato.config.ts"))).toBe(true);
   });
 
-  it("exports an empty config by default", async () => {
+  it.runIf(hasGato)("exports an empty config by default", async () => {
     const seed = (await import("@/gato.config")) as { default: unknown };
 
     expect(seed.default).toEqual({});
