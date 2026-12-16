@@ -159,6 +159,7 @@ Seams:
 
 - `src/shared/lib/app/home-path.ts` (new): `export function homePathOf(config: GatoConfig): string`; `export function homePath(): string`.
 - `src/shared/lib/auth/safe-next-path.ts`: `safeNextPath(value: unknown, fallback: string = homePath()): string`; `DEFAULT_NEXT_PATH` removed.
+- `src/shared/lib/modules/gato-config-app.ts`: `appProblems` also rejects a `.` or `..` path segment in `app.homePath`.
 - `src/app/[locale]/page.tsx`, `src/app/[locale]/no-organization/page.tsx`, `src/features/organizations/components/{accept-invitation-button,create-organization-form,enter-organization-list}.tsx`: `homePath()` instead of `"/dashboard"`.
 
 ### Behaviors
@@ -168,12 +169,14 @@ Seams:
 3. `/` page, locale `en`, config `homePath: "/projects"` -> redirect `{ href: "/projects", locale: "en" }`.
 4. No-organization page for a user who has an organization -> redirect to `"/projects"`.
 5. Accept invitation, create organization, enter organization (success) -> `router.push("/projects")`; on failure -> no push.
-6. `git grep '"/dashboard"' src -- ':!**/__tests__/**'` -> only `src/features/dashboard/module.ts` and `gato-config-app.ts` (`DEFAULT_HOME_PATH`).
+6. `appProblems(modules, { app: { homePath: "/dashboard/.." } })` -> `['app.homePath: must not contain "." or ".." segments: /dashboard/..']`; `"/./dashboard"` -> the same line with `/./dashboard`; `"/dashboard/v1.2"` and `"/dashboard/...x"` -> no dot-segment problem; `applyGatoConfig` with `homePath: "/dashboard/.."` throws `GatoConfigError` with that line.
+7. `git grep '"/dashboard"' src -- ':!**/__tests__/**'` -> only `src/features/dashboard/module.ts` and `gato-config-app.ts` (`DEFAULT_HOME_PATH`).
 
 ### Mutations to kill
 
 - `homePathOf` ignoring the config -> behavior 1.
-- A site keeping the literal -> behaviors 3 to 6.
+- A site keeping the literal -> behaviors 3 to 5, 7.
+- The dot-segment check removed, or matching any `.` in the path instead of whole segments -> behavior 6.
 
 Gates: `npm run verify`; the `gato-code-review` skill.
 
@@ -190,6 +193,7 @@ Seams:
 - `src/shared/lib/proxy/proxy-hooks.ts` (new): `export interface ProxyHooks { before?: (request: NextRequest) => Response | undefined | Promise<Response | undefined>; after?: (request: NextRequest, response: Response) => void | Promise<void> }`; `export function defineProxyHooks(hooks: ProxyHooks): ProxyHooks`.
 - `src/shared/lib/proxy/gato-proxy.ts` (new): `export function createGatoProxy(deps: { intl: (request: NextRequest) => Response | Promise<Response>; hooks: ProxyHooks; config: GatoConfig; development: boolean; nonce?: () => string }): (request: NextRequest) => Promise<Response>`; validates `securityProblems` at creation; order: nonce, `before`, intl with request headers `x-nonce` and the CSP, security headers and CSP on the response, `after`.
 - `src/proxy.ts`: default export from `createGatoProxy`; `config.matcher` unchanged.
+- `src/shared/lib/proxy/csp-nonce.ts` (new): `export async function getCspNonce(): Promise<string | undefined>` (reads `x-nonce` with `headers()` from `next/headers`; for Server Components that render a project `next/script`).
 - `src/gato.proxy.ts` (new seed): `export default defineProxyHooks({});`; `gato/gato.json` `seedFiles` gains it.
 - `e2e/csp.spec.ts` (new), both e2e projects.
 
@@ -197,7 +201,7 @@ Seams:
 
 1. `buildContentSecurityPolicy({ nonce: "abc", development: false, csp: undefined })` -> `{ header: "Content-Security-Policy", value: "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" }`.
 2. `development: true` -> `script-src 'self' 'nonce-abc' 'strict-dynamic' 'unsafe-eval'`, the rest equal to behavior 1.
-3. `csp: { directives: { "img-src": ["https://cdn.example.com", "'self'"], "frame-src": ["https://www.youtube.com"] } }` -> `img-src 'self' data: blob: https://cdn.example.com` (no duplicate `'self'`) and the value ends with `; frame-ancestors 'none'; frame-src https://www.youtube.com`.
+3. `csp: { directives: { "img-src": ["https://cdn.example.com", "'self'"], "frame-src": ["https://www.youtube.com"] } }` -> `img-src 'self' data: blob: https://cdn.example.com` (no duplicate `'self'`) and the value ends with `; frame-ancestors 'none'; frame-src 'self' https://www.youtube.com`. `csp: { directives: { "media-src": ["https://cdn.example.com"] } }` -> the value ends with `; media-src 'self' https://cdn.example.com` (seeded from the `default-src` fallback); `"worker-src": ["blob:"]` -> `; worker-src 'self' blob:`.
 4. `csp: { mode: "report-only" }` -> header `"Content-Security-Policy-Report-Only"`, value as behavior 1; `mode: "off"` -> `null`; `reportUri: "/api/csp"` -> value ends with `; report-uri /api/csp`.
 5. Proxy, `GET /dashboard`, nonce stub `"abc"`, intl stub returning `200` -> response `content-security-policy` equals behavior 1; the request the intl stub received has `x-nonce: abc` and the same `content-security-policy`.
 6. Config `security: { headers: { "X-Frame-Options": "SAMEORIGIN" } }` -> response `x-frame-options: SAMEORIGIN`, even when the intl response set `DENY`.
@@ -208,6 +212,7 @@ Seams:
 11. `src/__tests__/proxy-matcher.test.ts` cases -> unchanged results.
 12. e2e (production build, both projects): `/sign-in` response `content-security-policy` contains `'strict-dynamic'`; sign-in, dashboard, users, account and terms pages log no console message containing `Content Security Policy`; sign-in and sign-out work.
 13. `npm run test:e2e` dev console workflow (development) -> green with `'unsafe-eval'`.
+14. `getCspNonce()` with request header `x-nonce: abc` -> `"abc"`; without the header -> `undefined`.
 
 ### Mutations to kill
 
@@ -216,6 +221,8 @@ Seams:
 - Additions replacing the GatoJS sources -> behavior 3.
 - Report-only header name swapped -> behavior 4.
 - Nonce not forwarded on the request headers -> behavior 5, 12 (Next does not apply it and scripts are blocked).
+- A directive missing from the default policy created with project sources only (no `'self'` seed) -> behavior 3.
+- `getCspNonce` reading another header or returning `""` when missing -> behavior 14.
 - Header overrides applied before the intl response -> behavior 6.
 - Short-circuit response skipping security headers, or intl called after `before` returned -> behavior 7.
 - A `catch` around the hooks -> behavior 8.
@@ -301,7 +308,7 @@ Seams:
 
 - `docs/adrs/<next free>-project-settings-live-in-gato-config-and-code-hooks-in-seed-files.md` (new; 100 if DX 3 took 99).
 - `AGENTS.md` Task Router: one row "Project settings (name, metadata, home path, headers, CSP, next.config, proxy, font)" -> `src/gato.config.ts`, `src/gato.next.ts`, `src/gato.proxy.ts`, `src/gato.fonts.ts`, skill `gato-extend`.
-- `.agents/skills/gato-extend/SKILL.md`: rows for `app.name` and metadata, `app.homePath`, `security.headers`, `security.csp`, `src/gato.next.ts`, `src/gato.proxy.ts`, `src/gato.fonts.ts`, the `app.user-menu` slot; the config file is a seed, not created by hand.
+- `.agents/skills/gato-extend/SKILL.md`: rows for `app.name` and metadata, `app.homePath`, `security.headers`, `security.csp` with `getCspNonce()` for project `next/script` tags, `src/gato.next.ts`, `src/gato.proxy.ts`, `src/gato.fonts.ts`, the `app.user-menu` slot; the config file is a seed, not created by hand.
 
 ### Behaviors
 
@@ -323,7 +330,7 @@ Versions: the one bump (see Versions).
 Seams:
 
 - `gato/modules/core.json` version; `npm run gato -- state sync`.
-- Release note: CSP enforced on pages for every project; what to add for third-party scripts (load them with `next/script`; add analytics origins under `security.csp.directives` `connect-src` and `img-src`; embeds under `frame-src`); `mode: "report-only"` as a first step; the new seed files `gato update` adds; the Account link is now an `app.user-menu` contribution.
+- Release note: CSP enforced on pages for every project; what to add for third-party scripts (pass `nonce={await getCspNonce()}` to every project `next/script`, because Next does not add it and `'strict-dynamic'` ignores host allowlists in `script-src`; load them with `next/script`; add analytics origins under `security.csp.directives` `connect-src` and `img-src`; embeds under `frame-src`); `mode: "report-only"` as a first step; the new seed files `gato update` adds; the Account link is now an `app.user-menu` contribution.
 
 ### Behaviors
 
