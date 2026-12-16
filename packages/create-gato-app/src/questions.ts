@@ -1,9 +1,5 @@
-import type {
-  CreateCliArgs,
-  Locale,
-  MailProvider,
-  StorageProvider,
-} from "./args.js";
+import type { CreateCliArgs, MailProvider, StorageProvider } from "./args.js";
+import { defaultLocaleProblem, listOf, localesProblem } from "./locale-code.js";
 import { withRequired, type KitModule } from "./source-modules.js";
 import {
   adminEmailError,
@@ -78,7 +74,8 @@ export type MailAnswer =
 
 export type Answers = {
   modules: string[];
-  locales: Locale[];
+  locales: string[];
+  defaultLocale: string;
   title: string;
   adminEmail: string | null;
   storage: StorageAnswer | null;
@@ -87,6 +84,7 @@ export type Answers = {
 };
 
 const STORAGE = "storage";
+const SOURCE_LOCALE = "en";
 const HTTP_URL = /^https?:\/\/\S+$/;
 
 export function isHttpUrl(value: string): boolean {
@@ -128,18 +126,69 @@ async function askModules(
   return withRequired(chosen, modules);
 }
 
-async function askLocales({ args, prompter, ask }: Context): Promise<Locale[]> {
-  if (args.locales !== null) {
-    return args.locales;
-  }
-  if (!ask) {
-    return ["pl", "en"];
-  }
-  const english = await prompter.confirm({
-    message: "Add English? Polish is always included.",
-    initialValue: true,
+function otherLocalesError(
+  value: string,
+  chosen: string[],
+): string | undefined {
+  return orUndefined(
+    localesProblemIgnoringEmpty([...chosen, ...listOf(value)]),
+  );
+}
+
+function localesProblemIgnoringEmpty(codes: string[]): string | null {
+  return codes.length === 0 ? null : localesProblem(codes);
+}
+
+async function chooseLocales(
+  { prompter }: Context,
+  shippedLocales: string[],
+): Promise<string[]> {
+  const chosen = await prompter.multiselect({
+    message: "Languages (space to toggle, enter to confirm)",
+    options: shippedLocales.map((code) => ({ value: code, label: code })),
+    initialValues: shippedLocales.includes(SOURCE_LOCALE)
+      ? [SOURCE_LOCALE]
+      : [],
   });
-  return english ? ["pl", "en"] : ["pl"];
+  const other = await prompter.text({
+    message: "Other language codes (comma separated, empty = none)",
+    defaultValue: "",
+    validate: (value) => otherLocalesError(value, chosen),
+  });
+  return [...chosen, ...listOf(other)];
+}
+
+async function askLocales(
+  context: Context,
+  shippedLocales: string[],
+): Promise<{ locales: string[]; defaultLocale: string }> {
+  const { args, prompter, ask } = context;
+  let locales = args.locales;
+  let asked = false;
+  if (locales === null) {
+    asked = ask;
+    locales = ask
+      ? await chooseLocales(context, shippedLocales)
+      : [SOURCE_LOCALE];
+  }
+  const problem = localesProblem(locales);
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+  let defaultLocale = args.defaultLocale ?? null;
+  if (defaultLocale === null && asked && locales.length > 1) {
+    defaultLocale = await prompter.select({
+      message: "Default language",
+      options: locales.map((code) => ({ value: code, label: code })),
+      initialValue: locales[0] as string,
+    });
+  }
+  defaultLocale ??= locales[0] as string;
+  const defaultProblem = defaultLocaleProblem(defaultLocale, locales);
+  if (defaultProblem !== null) {
+    throw new Error(defaultProblem);
+  }
+  return { locales, defaultLocale };
 }
 
 async function askTitle(
@@ -405,6 +454,7 @@ export async function collectAnswers(input: {
   args: CreateCliArgs;
   slug: string;
   modules: KitModule[];
+  shippedLocales: string[];
   prompter: Prompter;
 }): Promise<Answers> {
   const context: Context = {
@@ -413,11 +463,23 @@ export async function collectAnswers(input: {
     ask: !input.args.yes,
   };
   const modules = await askModules(context, input.modules);
-  const locales = await askLocales(context);
+  const { locales, defaultLocale } = await askLocales(
+    context,
+    input.shippedLocales,
+  );
   const title = await askTitle(context, input.slug);
   const adminEmail = await askAdminEmail(context);
   const storage = await askStorage(context, modules);
   const mail = await askMail(context);
   const setup = await askSetup(context);
-  return { modules, locales, title, adminEmail, storage, mail, setup };
+  return {
+    modules,
+    locales,
+    defaultLocale,
+    title,
+    adminEmail,
+    storage,
+    mail,
+    setup,
+  };
 }

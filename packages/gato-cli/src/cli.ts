@@ -30,7 +30,7 @@ export function usage(distribution: CliDistribution): string {
     `Usage: ${name} <command> [options]`,
     "",
     "Commands:",
-    `  ${name} create <dir> [--modules <a,b>] [--locales <pl,en>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
+    `  ${name} create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
     `  ${name} add <module> [--source <path|url>] [--no-install]`,
     `  ${name} remove <module> [--force] [--no-install]`,
     `  ${name} list [--source <path|url>]`,

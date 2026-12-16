@@ -1,4 +1,4 @@
-import { chmod, readFile, writeFile } from "node:fs/promises";
+import { chmod, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { CreateCliArgs } from "./args.js";
 import type { CliDeps } from "./cli.js";
@@ -304,6 +304,16 @@ function profilesFor(answers: Answers): string[] {
     : [];
 }
 
+async function readShippedLocales(kitDir: string): Promise<string[]> {
+  const entries = await readdir(join(kitDir, "src", "app", "messages")).catch(
+    () => [] as string[],
+  );
+  return entries
+    .filter((entry) => entry.endsWith(".json"))
+    .map((entry) => entry.slice(0, -".json".length))
+    .sort();
+}
+
 export async function runWizard(
   deps: CliDeps,
   args: CreateCliArgs,
@@ -316,6 +326,7 @@ export async function runWizard(
     args,
     slug: basename(projectDir),
     modules: await readSourceModules(kitDir),
+    shippedLocales: await readShippedLocales(kitDir),
     prompter: deps.prompter,
   });
   await assemble(context, args, kitDir, answers);

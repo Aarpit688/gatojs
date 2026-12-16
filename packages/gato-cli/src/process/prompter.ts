@@ -1,4 +1,5 @@
 import checkbox from "@inquirer/checkbox";
+import select from "@inquirer/select";
 import { createInterface } from "node:readline/promises";
 
 export type SelectChoice = {
@@ -12,6 +13,7 @@ export type Prompter = {
   ask(question: string, fallback: string): Promise<string>;
   confirm(question: string, fallback: boolean): Promise<boolean>;
   select(question: string, choices: SelectChoice[]): Promise<string[]>;
+  choose?(question: string, choices: SelectChoice[]): Promise<string>;
 };
 
 const YES_ANSWERS = ["t", "tak", "y", "yes"];
@@ -35,6 +37,18 @@ async function readAnswer(question: string): Promise<string> {
   }
 }
 
+async function promptOrAbort<T>(prompt: () => Promise<T>): Promise<T> {
+  assertTerminal();
+  try {
+    return await prompt();
+  } catch (error) {
+    if (error instanceof Error && error.name === "ExitPromptError") {
+      throw new Error("Aborted");
+    }
+    throw error;
+  }
+}
+
 export const readlinePrompter: Prompter = {
   async ask(question, fallback) {
     const suffix = fallback === "" ? "" : ` [${fallback}]`;
@@ -48,10 +62,9 @@ export const readlinePrompter: Prompter = {
     }
     return YES_ANSWERS.includes(answer.toLowerCase());
   },
-  async select(question, choices) {
-    assertTerminal();
-    try {
-      return await checkbox({
+  select(question, choices) {
+    return promptOrAbort(() =>
+      checkbox({
         message: question,
         choices: choices.map((choice) => ({
           value: choice.value,
@@ -63,12 +76,19 @@ export const readlinePrompter: Prompter = {
         theme: {
           i18n: { disabledError: "This item cannot be unselected" },
         },
-      });
-    } catch (error) {
-      if (error instanceof Error && error.name === "ExitPromptError") {
-        throw new Error("Aborted");
-      }
-      throw error;
-    }
+      }),
+    );
+  },
+  choose(question, choices) {
+    return promptOrAbort(() =>
+      select({
+        message: question,
+        choices: choices.map((choice) => ({
+          value: choice.value,
+          name: choice.label,
+          short: choice.value,
+        })),
+      }),
+    );
   },
 };

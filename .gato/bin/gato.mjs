@@ -215,1135 +215,6 @@ import { tmpdir as tmpdir2 } from "node:os";
 // src/args.ts
 import { parseArgs } from "node:util";
 
-// src/update/version.ts
-var VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
-function parseVersion(value) {
-  if (!VERSION_PATTERN.test(value)) {
-    throw new Error(`Invalid version: ${value}; use a version like 0.2.0`);
-  }
-  return value;
-}
-function compareIdentifiers(a, b) {
-  const aNumeric = /^\d+$/.test(a);
-  const bNumeric = /^\d+$/.test(b);
-  if (aNumeric && bNumeric) {
-    return Number(a) - Number(b);
-  }
-  if (aNumeric !== bNumeric) {
-    return aNumeric ? -1 : 1;
-  }
-  return Number(a > b) - Number(a < b);
-}
-function comparePrerelease(a, b) {
-  if (a.length === 0 || b.length === 0) {
-    return b.length - a.length;
-  }
-  for (let index = 0; index < Math.min(a.length, b.length); index++) {
-    const result = compareIdentifiers(a[index], b[index]);
-    if (result !== 0) {
-      return result;
-    }
-  }
-  return a.length - b.length;
-}
-function splitVersion(value) {
-  const [core, ...rest] = value.split("-");
-  const prerelease = rest.join("-");
-  return {
-    core: core.split(".").map(Number),
-    prerelease: prerelease === "" ? [] : prerelease.split(".")
-  };
-}
-function compareVersions(a, b) {
-  const left = splitVersion(a);
-  const right = splitVersion(b);
-  for (let index = 0; index < 3; index++) {
-    const result = left.core[index] - right.core[index];
-    if (result !== 0) {
-      return result;
-    }
-  }
-  return comparePrerelease(left.prerelease, right.prerelease);
-}
-
-// src/args.ts
-var LOCALES_ERROR = "--locales: allowed values are pl,en; pl is required";
-var ALLOWED_LOCALES = ["pl", "en"];
-function parseList(value) {
-  return value.split(",").map((item) => item.trim()).filter((item) => item !== "");
-}
-function parseLocales(value) {
-  const locales2 = parseList(value);
-  const valid = locales2.includes("pl") && new Set(locales2).size === locales2.length && locales2.every((locale) => ALLOWED_LOCALES.includes(locale));
-  if (!valid) {
-    throw new Error(LOCALES_ERROR);
-  }
-  return locales2;
-}
-function translateParseError(error62, options) {
-  if (!(error62 instanceof Error) || !("code" in error62)) {
-    return error62;
-  }
-  const option = error62.message.split("'")[1].split(" ")[0];
-  if (error62.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
-    return new Error(`Unknown option: ${option}`);
-  }
-  const takesValue = Object.entries(options).some(
-    ([name, config2]) => `--${name}` === option && config2.type === "string"
-  );
-  return new Error(
-    takesValue ? `Option ${option} needs a value` : `Option ${option} takes no value`
-  );
-}
-function optionalValue(value, option) {
-  if (value === "") {
-    throw new Error(`Option ${option} needs a value`);
-  }
-  return value ?? null;
-}
-function parseOptions(argv, options) {
-  try {
-    return parseArgs({ args: argv, allowPositionals: true, options });
-  } catch (error62) {
-    throw translateParseError(error62, options);
-  }
-}
-function assertMaxPositionals(positionals, allowed) {
-  const unexpected = positionals[allowed];
-  if (unexpected !== void 0) {
-    throw new Error(`Unexpected argument: ${unexpected}`);
-  }
-}
-function parseCreateArgs(argv) {
-  const { values, positionals } = parseOptions(argv, {
-    modules: { type: "string" },
-    locales: { type: "string" },
-    title: { type: "string" },
-    "admin-email": { type: "string" },
-    setup: { type: "boolean", default: false },
-    yes: { type: "boolean", default: false },
-    "no-install": { type: "boolean", default: false },
-    "no-git": { type: "boolean", default: false },
-    source: { type: "string" },
-    "cli-source": { type: "string" }
-  });
-  const [target] = positionals;
-  if (target === void 0) {
-    throw new Error("Specify the project directory");
-  }
-  assertMaxPositionals(positionals, 1);
-  if (values.setup && values["no-install"]) {
-    throw new Error("--setup needs dependencies installed (drop --no-install)");
-  }
-  return {
-    target,
-    modules: values.modules === void 0 ? null : parseList(values.modules),
-    locales: values.locales === void 0 ? null : parseLocales(values.locales),
-    title: values.title ?? null,
-    adminEmail: values["admin-email"] ?? null,
-    yes: values.yes,
-    setup: values.setup,
-    install: !values["no-install"],
-    git: !values["no-git"],
-    kit: optionalValue(values.source, "--source"),
-    cliSource: optionalValue(values["cli-source"], "--cli-source")
-  };
-}
-function parseAddArgs(argv) {
-  const { values, positionals } = parseOptions(argv, {
-    source: { type: "string" },
-    "no-install": { type: "boolean", default: false }
-  });
-  const [module] = positionals;
-  if (module === void 0) {
-    throw new Error("Specify the module name");
-  }
-  assertMaxPositionals(positionals, 1);
-  return {
-    module,
-    kit: optionalValue(values.source, "--source"),
-    install: !values["no-install"]
-  };
-}
-function parseRemoveArgs(argv) {
-  const { values, positionals } = parseOptions(argv, {
-    force: { type: "boolean", default: false },
-    "no-install": { type: "boolean", default: false }
-  });
-  const [module] = positionals;
-  if (module === void 0) {
-    throw new Error("Specify the module name");
-  }
-  assertMaxPositionals(positionals, 1);
-  return { module, force: values.force, install: !values["no-install"] };
-}
-function parseListArgs(argv) {
-  const { values, positionals } = parseOptions(argv, {
-    source: { type: "string" }
-  });
-  assertMaxPositionals(positionals, 0);
-  return { kit: optionalValue(values.source, "--source") };
-}
-function parseUpdateArgs(argv) {
-  const { values, positionals } = parseOptions(argv, {
-    source: { type: "string" },
-    "from-source": { type: "string" },
-    "dry-run": { type: "boolean", default: false },
-    "no-install": { type: "boolean", default: false }
-  });
-  const [version2] = positionals;
-  if (version2 === void 0) {
-    throw new Error("Specify the GatoJS version");
-  }
-  assertMaxPositionals(positionals, 1);
-  return {
-    version: parseVersion(version2),
-    kit: optionalValue(values.source, "--source"),
-    fromKit: optionalValue(values["from-source"], "--from-source"),
-    dryRun: values["dry-run"],
-    install: !values["no-install"]
-  };
-}
-function parseDoctorArgs(argv) {
-  const { values, positionals } = parseOptions(argv, {
-    files: { type: "boolean", default: false },
-    jobs: { type: "boolean", default: false },
-    agents: { type: "boolean", default: false }
-  });
-  assertMaxPositionals(positionals, 0);
-  if (!values.files && !values.jobs && !values.agents) {
-    throw new Error("Run gato doctor with --files, --jobs or --agents");
-  }
-  return { files: values.files, jobs: values.jobs, agents: values.agents };
-}
-function parseLocalesArgs(argv) {
-  const { values, positionals } = parseOptions(argv, {
-    default: { type: "string" }
-  });
-  const defaultLocale = optionalValue(values.default, "--default");
-  const [first] = positionals;
-  if (first === "fill") {
-    const [, code] = positionals;
-    if (code === void 0) {
-      throw new Error("Specify the locale to fill: gato locales fill <code>");
-    }
-    assertMaxPositionals(positionals, 2);
-    if (defaultLocale !== null) {
-      throw new Error("gato locales fill takes no --default");
-    }
-    return { codes: null, defaultLocale: null, fill: code };
-  }
-  assertMaxPositionals(positionals, 1);
-  return {
-    codes: first === void 0 ? null : parseList(first),
-    defaultLocale,
-    fill: null
-  };
-}
-function parseEjectArgs(argv) {
-  const { values, positionals } = parseOptions(argv, {
-    reason: { type: "string" },
-    undo: { type: "boolean", default: false },
-    source: { type: "string" }
-  });
-  const [file2] = positionals;
-  if (file2 === void 0) {
-    throw new Error("Specify the file to eject");
-  }
-  assertMaxPositionals(positionals, 1);
-  if (values.undo && values.reason !== void 0) {
-    throw new Error("--undo takes no --reason");
-  }
-  if (!values.undo && values.source !== void 0) {
-    throw new Error("--source is only used with --undo");
-  }
-  const reason = values.reason?.trim() ?? "";
-  if (!values.undo && reason === "") {
-    throw new Error('Specify why the file is ejected: --reason "<why>"');
-  }
-  return {
-    file: file2,
-    reason: values.undo ? null : reason,
-    undo: values.undo,
-    kit: optionalValue(values.source, "--source")
-  };
-}
-
-// src/locales/files.ts
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-
-// src/compare.ts
-function compareCodePoint(a, b) {
-  if (a < b) {
-    return -1;
-  }
-  if (a > b) {
-    return 1;
-  }
-  return 0;
-}
-function compareModuleNames(a, b) {
-  if (a === b) {
-    return 0;
-  }
-  if (a === "core") {
-    return -1;
-  }
-  if (b === "core") {
-    return 1;
-  }
-  return compareCodePoint(a, b);
-}
-
-// src/locales/messages.ts
-function isTree(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function fillTree(source, target, prefix, filled) {
-  const entries = Object.entries(source).map(
-    ([key, sourceValue]) => {
-      const path2 = `${prefix}${key}`;
-      if (!Object.hasOwn(target, key)) {
-        if (isTree(sourceValue)) {
-          return [key, fillTree(sourceValue, {}, `${path2}.`, filled)];
-        }
-        filled.push(path2);
-        return [key, sourceValue];
-      }
-      const targetValue = target[key];
-      if (isTree(sourceValue) && isTree(targetValue)) {
-        return [key, fillTree(sourceValue, targetValue, `${path2}.`, filled)];
-      }
-      return [key, targetValue];
-    }
-  );
-  const targetOnly = Object.entries(target).filter(
-    ([key]) => !Object.hasOwn(source, key)
-  );
-  return Object.fromEntries([...entries, ...targetOnly]);
-}
-function fillMessages(source, target) {
-  const filled = [];
-  const messages = fillTree(
-    isTree(source) ? source : {},
-    isTree(target) ? target : {},
-    "",
-    filled
-  );
-  return { messages, filled };
-}
-
-// src/locales/files.ts
-var SOURCE_LOCALE = "en";
-var CORE_MESSAGES_DIR = "src/app/messages";
-var FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
-var SHIPPED_MESSAGE_FILE = /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/([^/]+)\.json$/;
-function pathsOf(files) {
-  return Array.isArray(files) ? [...files] : Object.keys(files);
-}
-function shippedPaths(state) {
-  return new Set(
-    Object.values(state.modules).flatMap((entry2) => pathsOf(entry2.files))
-  );
-}
-function shippedLocales(state) {
-  const codes = /* @__PURE__ */ new Set();
-  for (const path2 of shippedPaths(state)) {
-    const code = SHIPPED_MESSAGE_FILE.exec(path2)?.[1];
-    if (code !== void 0) {
-      codes.add(code);
-    }
-  }
-  return [...codes].sort(compareCodePoint);
-}
-function coreMessagePath(locale) {
-  return `${CORE_MESSAGES_DIR}/${locale}.json`;
-}
-function featureMessagePath(feature, locale) {
-  return `src/features/${feature}/i18n/${locale}.json`;
-}
-function isShippedLocale(state, locale) {
-  return shippedPaths(state).has(coreMessagePath(locale));
-}
-function registeredFeatures(state) {
-  const manifests = [
-    ...Object.values(state.modules),
-    ...Object.values(state.projectModules)
-  ].map((entry2) => entry2.manifest);
-  const names = manifests.flatMap(
-    (manifest) => manifest.files.map((glob) => FEATURE_GLOB.exec(glob)?.[1]).filter((name) => name !== void 0)
-  );
-  return [...new Set(names)];
-}
-async function exists(path2) {
-  try {
-    await stat(path2);
-    return true;
-  } catch {
-    return false;
-  }
-}
-async function readIfExists(path2) {
-  return readFile(path2, "utf8").catch((error62) => {
-    if (error62.code === "ENOENT") {
-      return null;
-    }
-    throw error62;
-  });
-}
-async function localeMessageFiles(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
-  const shipped = shippedPaths(state);
-  const pairs = [
-    { path: coreMessagePath(locale), source: coreMessagePath(SOURCE_LOCALE) }
-  ];
-  for (const feature of registeredFeatures(state)) {
-    const source = featureMessagePath(feature, SOURCE_LOCALE);
-    if (overrides.has(source) || await exists(join(projectDir, source))) {
-      pairs.push({ path: featureMessagePath(feature, locale), source });
-    }
-  }
-  return pairs.map((pair) => ({ ...pair, shipped: shipped.has(pair.path) }));
-}
-function parseMessages(raw, path2) {
-  try {
-    return JSON.parse(raw);
-  } catch (error62) {
-    const reason = error62 instanceof Error ? error62.message : String(error62);
-    throw new Error(`${path2} is not valid JSON: ${reason}`);
-  }
-}
-async function planFill(projectDir, file2, overrides) {
-  const source = overrides.get(file2.source) ?? await readIfExists(join(projectDir, file2.source));
-  if (source === null) {
-    throw new Error(
-      `Missing ${file2.source}: the English messages are the source for other locales`
-    );
-  }
-  const sourceMessages = parseMessages(source, file2.source);
-  const current = await readIfExists(join(projectDir, file2.path));
-  if (current === null) {
-    return {
-      path: file2.path,
-      content: source,
-      report: `created ${file2.path}`,
-      preview: `would create ${file2.path}`
-    };
-  }
-  const { messages, filled } = fillMessages(
-    sourceMessages,
-    parseMessages(current, file2.path)
-  );
-  if (filled.length === 0) {
-    return null;
-  }
-  const noun = filled.length === 1 ? "key" : "keys";
-  return {
-    path: file2.path,
-    content: `${JSON.stringify(messages, null, 2)}
-`,
-    report: `filled ${filled.length} ${noun} in ${file2.path}`,
-    preview: `would fill ${filled.length} ${noun} in ${file2.path}`
-  };
-}
-async function planLocaleFill(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
-  const files = await localeMessageFiles(projectDir, state, locale, overrides);
-  const planned2 = [];
-  for (const file2 of files) {
-    if (file2.shipped || file2.path === file2.source) {
-      continue;
-    }
-    const write = await planFill(projectDir, file2, overrides);
-    if (write !== null) {
-      planned2.push(write);
-    }
-  }
-  return planned2;
-}
-async function applyLocaleFill(projectDir, planned2) {
-  for (const { path: path2, content } of planned2) {
-    const target = join(projectDir, path2);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, content);
-  }
-  return planned2.map(({ report }) => report);
-}
-
-// src/locales/project-fill.ts
-import { existsSync } from "node:fs";
-import { join as join2 } from "node:path";
-var CORE_SOURCE_PATH = "src/app/messages/en.json";
-function hasEnglishSource(projectDir, overrides) {
-  return overrides.has(CORE_SOURCE_PATH) || existsSync(join2(projectDir, CORE_SOURCE_PATH));
-}
-async function planProjectFill(projectDir, state, overrides) {
-  const planned2 = [];
-  if (!hasEnglishSource(projectDir, overrides)) {
-    return planned2;
-  }
-  for (const locale of state.locales) {
-    if (isShippedLocale(state, locale)) {
-      continue;
-    }
-    planned2.push(
-      ...await planLocaleFill(projectDir, state, locale, overrides)
-    );
-  }
-  return planned2;
-}
-function previewReport(planned2) {
-  return planned2.map(({ preview }) => preview);
-}
-function filledReport(lines) {
-  return lines.length === 0 ? [] : ["Filled from English:", ...lines.map((line) => `  ${line}`)];
-}
-
-// src/commands/add.ts
-import { existsSync as existsSync3 } from "node:fs";
-import {
-  lstat as lstat2,
-  mkdtemp,
-  readFile as readFile8,
-  rm,
-  rmdir as rmdir2,
-  writeFile as writeFile5
-} from "node:fs/promises";
-import { dirname as dirname6, join as join11 } from "node:path";
-
-// src/assemble/copy.ts
-import { chmod, mkdir as mkdir2, readFile as readFile3, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
-import { dirname as dirname2, join as join4 } from "node:path";
-
-// src/assemble/hash.ts
-import { createHash } from "node:crypto";
-
-// src/generate/targets.ts
-import { readdir, readFile as readFile2, stat as stat2 } from "node:fs/promises";
-import { join as join3 } from "node:path";
-
-// src/generate/regions.ts
-function hasRegion(content, marker) {
-  return content.split(/\r?\n/).some(
-    (line) => line.includes(`gato:${marker}:start`) || line.includes(`gato:${marker}:end`)
-  );
-}
-function replaceRegion(content, file2, marker, body) {
-  const region = `gato:${marker}`;
-  const startToken = `${region}:start`;
-  const endToken = `${region}:end`;
-  const eol = content.includes("\r\n") ? "\r\n" : "\n";
-  const lines = content.split(/\r?\n/);
-  const starts = indicesOf(lines, startToken);
-  const ends = indicesOf(lines, endToken);
-  const [start] = starts;
-  const [end] = ends;
-  if (starts.length !== 1 || ends.length !== 1 || start === void 0 || end === void 0 || end <= start) {
-    throw new Error(`${file2}: malformed region ${region}`);
-  }
-  const bodyLines = body === "" ? [] : body.split(/\r?\n/).map((line) => line.replace(/\r$/, ""));
-  if (bodyLines.some(
-    (line) => line.includes(startToken) || line.includes(endToken)
-  )) {
-    throw new Error(
-      `${file2}: content of region ${region} contains a region marker`
-    );
-  }
-  return [...lines.slice(0, start + 1), ...bodyLines, ...lines.slice(end)].join(
-    eol
-  );
-}
-function indicesOf(lines, token) {
-  const found = [];
-  lines.forEach((line, index) => {
-    if (line.includes(token)) {
-      found.push(index);
-    }
-  });
-  return found;
-}
-
-// src/generate/targets.ts
-var INDENT = "  ";
-var CI_STEPS_INDENT = "      ";
-function indent(text, prefix = INDENT) {
-  return text.split("\n").map((line) => line === "" ? line : `${prefix}${line}`).join("\n");
-}
-function relationsBody(model) {
-  return async ({ modules }) => modules.flatMap((m) => m.schemaRelations).filter((relation) => relation.model === model).map((relation) => `${INDENT}${relation.field}`).join("\n");
-}
-function fillPlaceholders(text, project) {
-  return text.replaceAll("{{projectSlug}}", project.slug).replaceAll("{{projectName}}", project.name);
-}
-function envBodyWith(pickValue) {
-  return async ({ modules, project }) => modules.filter((m) => m.name !== "core" && m.env.length > 0).map(
-    (m) => [
-      `# ${m.name}`,
-      ...m.env.map(
-        (v) => `${v.name}=${fillPlaceholders(pickValue(v), project)}`
-      )
-    ].join("\n")
-  ).join("\n\n");
-}
-var envBody = envBodyWith((v) => v.example);
-var selfhostEnvBody = envBodyWith(
-  (v) => v.selfhostExample ?? v.example
-);
-function composeBodyWith(pickFile) {
-  return async ({ modules, projectDir }) => {
-    const parts = [];
-    for (const m of modules) {
-      const file2 = pickFile(m);
-      if (file2 === null) {
-        continue;
-      }
-      const content = await readFile2(join3(projectDir, file2), "utf8");
-      parts.push(indent(content.replace(/\n+$/, "")));
-    }
-    return parts.join("\n");
-  };
-}
-var composeBody = composeBodyWith((m) => m.compose);
-var selfhostComposeBody = composeBodyWith((m) => m.selfhostCompose);
-async function ciStepsBody({
-  modules,
-  projectDir
-}) {
-  const parts = [];
-  for (const m of modules) {
-    if (m.ciSteps === null) {
-      continue;
-    }
-    const content = await readFile2(join3(projectDir, m.ciSteps), "utf8");
-    parts.push(indent(content.replace(/\n+$/, ""), CI_STEPS_INDENT));
-  }
-  return parts.join("\n\n");
-}
-async function isFile(file2) {
-  try {
-    return (await stat2(file2)).isFile();
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return false;
-    }
-    throw error62;
-  }
-}
-async function packageDirectories(projectDir) {
-  const packagesDir = join3(projectDir, "packages");
-  let entries;
-  try {
-    entries = await readdir(packagesDir, { withFileTypes: true });
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return [];
-    }
-    throw error62;
-  }
-  const names = [];
-  for (const entry2 of entries) {
-    if (entry2.isDirectory() && await isFile(join3(packagesDir, entry2.name, "package.json"))) {
-      names.push(entry2.name);
-    }
-  }
-  return names.sort(compareCodePoint);
-}
-async function workspacesBody({
-  projectDir
-}) {
-  return (await packageDirectories(projectDir)).map(
-    (name) => `COPY packages/${name}/package.json ./packages/${name}/package.json`
-  ).join("\n");
-}
-var regionTargets = [
-  {
-    file: "prisma/schema/auth.prisma",
-    marker: "relations",
-    body: relationsBody("User")
-  },
-  {
-    file: "prisma/schema/organizations.prisma",
-    marker: "relations",
-    body: relationsBody("Organization")
-  },
-  { file: ".env.example", marker: "modules", body: envBody },
-  { file: "docker-compose.yml", marker: "services", body: composeBody },
-  {
-    file: "docker-compose.selfhost.yml",
-    marker: "services",
-    body: selfhostComposeBody
-  },
-  { file: ".env.selfhost.example", marker: "modules", body: selfhostEnvBody },
-  {
-    file: ".github/workflows/ci.yml",
-    marker: "ci-integration",
-    body: ciStepsBody
-  },
-  {
-    file: ".github/workflows/mutation.yml",
-    marker: "ci-integration",
-    body: ciStepsBody
-  },
-  { file: "Dockerfile", marker: "workspaces", body: workspacesBody },
-  {
-    file: "docker/worker.Dockerfile",
-    marker: "workspaces",
-    body: workspacesBody
-  }
-];
-var REGION_FILES = regionTargets.map((target) => target.file).sort(compareCodePoint);
-async function renderRegionTarget(target, context) {
-  let current;
-  try {
-    current = await readFile2(join3(context.projectDir, target.file), "utf8");
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return null;
-    }
-    throw error62;
-  }
-  const body = await target.body(context);
-  if (!hasRegion(current, target.marker)) {
-    if (body === "") {
-      return null;
-    }
-    throw new Error(
-      `${target.file}: missing region gato:${target.marker}; add lines with the markers gato:${target.marker}:start and gato:${target.marker}:end`
-    );
-  }
-  return {
-    file: target.file,
-    current,
-    next: replaceRegion(current, target.file, target.marker, body)
-  };
-}
-
-// src/assemble/hash.ts
-var REGION_START = /(wa|gato):([^:\s]+):start/;
-function stripRegions(content) {
-  const lines = content.split("\n");
-  const kept = [];
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index];
-    kept.push(line);
-    index += 1;
-    const match = REGION_START.exec(line);
-    if (match === null) {
-      continue;
-    }
-    const endToken = `${match[1]}:${match[2]}:end`;
-    const end = lines.findIndex(
-      (candidate, position) => position >= index && candidate.includes(endToken)
-    );
-    if (end === -1) {
-      continue;
-    }
-    kept.push(lines[end]);
-    index = end + 1;
-  }
-  return kept.join("\n");
-}
-function sha256(data) {
-  return createHash("sha256").update(data).digest("hex");
-}
-function contentHash(file2, content) {
-  if (REGION_FILES.includes(file2)) {
-    return sha256(stripRegions(content.toString("utf8")));
-  }
-  return sha256(content);
-}
-function fileHash(file2, content, config2) {
-  if (config2.managedFiles.includes(file2)) {
-    return "managed";
-  }
-  if (config2.seedFiles.includes(file2)) {
-    return "seed";
-  }
-  return contentHash(file2, content);
-}
-
-// src/assemble/placeholders.ts
-function applyPlaceholders(file2, content, config2, names) {
-  if (!config2.placeholderFiles.includes(file2)) {
-    return content;
-  }
-  return content.replaceAll(config2.placeholders.projectName, names.name).replaceAll(config2.placeholders.projectSlug, names.slug).replaceAll(config2.placeholders.projectSnake, names.snake);
-}
-
-// src/assemble/copy.ts
-var PERMISSION_BITS = 511;
-async function readAssembledFile(input2) {
-  const source = join4(input2.kitDir, input2.file);
-  const original = await readFile3(source);
-  const text = original.toString("utf8");
-  const replaced = applyPlaceholders(
-    input2.file,
-    text,
-    input2.config,
-    input2.names
-  );
-  return {
-    content: replaced === text ? original : Buffer.from(replaced),
-    mode: (await stat3(source)).mode & PERMISSION_BITS
-  };
-}
-async function copyFiles(input2) {
-  const hashes = {};
-  for (const file2 of input2.files) {
-    const destination = join4(input2.projectDir, file2);
-    const { content, mode } = await readAssembledFile({ ...input2, file: file2 });
-    await mkdir2(dirname2(destination), { recursive: true });
-    await writeFile2(destination, content);
-    await chmod(destination, mode);
-    hashes[file2] = fileHash(file2, content, input2.config);
-  }
-  return hashes;
-}
-
-// src/assemble/package-json.ts
-var SECTIONS = ["dependencies", "devDependencies"];
-var CLI_PACKAGE = "gato-cli";
-function sortedKeys(dependencies) {
-  return Object.fromEntries(
-    Object.entries(dependencies).sort(([a], [b]) => compareCodePoint(a, b))
-  );
-}
-function serialize(packageJson) {
-  return `${JSON.stringify(packageJson, null, 2)}
-`;
-}
-function sumDependencies(manifests, section) {
-  return sortedKeys(
-    Object.assign({}, ...manifests.map((manifest) => manifest[section]))
-  );
-}
-function projectPackageJson(kitPackageJson, manifests, names) {
-  const packageJson = JSON.parse(kitPackageJson);
-  packageJson.name = names.slug;
-  packageJson.version = "0.1.0";
-  packageJson.dependencies = sumDependencies(manifests, "dependencies");
-  packageJson.devDependencies = sumDependencies(manifests, "devDependencies");
-  return applyModuleScripts(serialize(packageJson), manifests);
-}
-function withCliDependency(packageJson, value) {
-  if (value === null) {
-    return packageJson;
-  }
-  const parsed = JSON.parse(packageJson);
-  const existing = parsed.devDependencies ?? {};
-  parsed.devDependencies = sortedKeys({ ...existing, [CLI_PACKAGE]: value });
-  return serialize(parsed);
-}
-function addDependencies(packageJson, manifest) {
-  const parsed = JSON.parse(packageJson);
-  for (const section of SECTIONS) {
-    if (Object.keys(manifest[section]).length === 0) {
-      continue;
-    }
-    const existing = parsed[section] ?? {};
-    parsed[section] = sortedKeys({ ...manifest[section], ...existing });
-  }
-  return serialize(parsed);
-}
-function dependencyConflicts(packageJson, manifest) {
-  const parsed = JSON.parse(packageJson);
-  return SECTIONS.flatMap((section) => {
-    const existing = parsed[section] ?? {};
-    return Object.entries(manifest[section]).filter(
-      ([name, version2]) => existing[name] !== void 0 && existing[name] !== version2
-    ).sort(([a], [b]) => compareCodePoint(a, b)).map(([name, version2]) => ({
-      section,
-      name,
-      project: existing[name],
-      module: version2
-    }));
-  });
-}
-function removeDependencies(packageJson, removed, remaining) {
-  const parsed = JSON.parse(packageJson);
-  for (const section of SECTIONS) {
-    const existing = parsed[section];
-    if (!existing) {
-      continue;
-    }
-    const stillNeeded = new Set(
-      remaining.flatMap((manifest) => Object.keys(manifest[section]))
-    );
-    const next = { ...existing };
-    for (const name of Object.keys(removed[section])) {
-      if (!stillNeeded.has(name)) {
-        delete next[name];
-      }
-    }
-    parsed[section] = next;
-  }
-  return serialize(parsed);
-}
-var VERIFY_MODULES_SCRIPT = "verify:modules";
-function declaredScripts(manifests) {
-  const declared = /* @__PURE__ */ new Map();
-  for (const manifest of manifests) {
-    for (const [name, command] of Object.entries(manifest.scripts)) {
-      const earlier = declared.get(name);
-      if (!earlier) {
-        declared.set(name, { owner: manifest.name, command });
-      } else if (earlier.command !== command) {
-        throw new Error(
-          `script ${name} is declared by modules ${earlier.owner} and ${manifest.name}`
-        );
-      }
-    }
-  }
-  return declared;
-}
-function applyModuleScripts(packageJson, manifests) {
-  const parsed = JSON.parse(packageJson);
-  const existing = parsed.scripts ?? {};
-  const next = { ...existing };
-  let changed = false;
-  for (const [name, { owner, command }] of declaredScripts(manifests)) {
-    if (next[name] === void 0) {
-      next[name] = command;
-      changed = true;
-    } else if (next[name] !== command) {
-      throw new Error(
-        `package.json script ${name} is owned by module ${owner}`
-      );
-    }
-  }
-  const verify = manifests.map((manifest) => manifest.verify).filter((command) => command !== null);
-  if (verify.length === 0) {
-    if (VERIFY_MODULES_SCRIPT in next) {
-      delete next[VERIFY_MODULES_SCRIPT];
-      changed = true;
-    }
-  } else {
-    const composed = verify.join(" && ");
-    if (next[VERIFY_MODULES_SCRIPT] !== composed) {
-      next[VERIFY_MODULES_SCRIPT] = composed;
-      changed = true;
-    }
-  }
-  if (!changed) {
-    return packageJson;
-  }
-  parsed.scripts = next;
-  return serialize(parsed);
-}
-function removeModuleScripts(packageJson, removed, remaining) {
-  const parsed = JSON.parse(packageJson);
-  const existing = parsed.scripts;
-  if (!existing) {
-    return serialize(parsed);
-  }
-  const stillDeclared = new Set(
-    remaining.flatMap((manifest) => Object.keys(manifest.scripts))
-  );
-  const next = { ...existing };
-  for (const name of Object.keys(removed.scripts)) {
-    if (!stillDeclared.has(name)) {
-      delete next[name];
-    }
-  }
-  parsed.scripts = next;
-  return serialize(parsed);
-}
-function stripUninstalledModuleScripts(packageJson, installed, catalog) {
-  const parsed = JSON.parse(packageJson);
-  const existing = parsed.scripts;
-  if (!existing) {
-    return packageJson;
-  }
-  const installedNames = new Set(
-    installed.flatMap((manifest) => Object.keys(manifest.scripts))
-  );
-  const catalogNames = new Set(
-    catalog.flatMap((manifest) => Object.keys(manifest.scripts))
-  );
-  const next = Object.fromEntries(
-    Object.entries(existing).filter(
-      ([name]) => installedNames.has(name) || !catalogNames.has(name)
-    )
-  );
-  if (Object.keys(next).length === Object.keys(existing).length) {
-    return packageJson;
-  }
-  parsed.scripts = next;
-  return serialize(parsed);
-}
-
-// src/source/files.ts
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-var run = promisify(execFile);
-var GIT_FATAL_EXIT_CODE = 128;
-var REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/;
-function globToRegExp(glob) {
-  let source = "";
-  let index = 0;
-  while (index < glob.length) {
-    if (glob.startsWith("**/", index)) {
-      source += "(?:.*/)?";
-      index += 3;
-    } else if (glob.startsWith("**", index)) {
-      source += ".*";
-      index += 2;
-    } else if (glob[index] === "*") {
-      source += "[^/]*";
-      index += 1;
-    } else {
-      const char = glob[index];
-      source += REGEXP_SPECIAL.test(char) ? `\\${char}` : char;
-      index += 1;
-    }
-  }
-  return new RegExp(`^${source}$`);
-}
-function matchFiles(globs, files) {
-  const patterns = globs.map(globToRegExp);
-  return files.filter((file2) => patterns.some((pattern) => pattern.test(file2))).sort(compareCodePoint);
-}
-async function listSourceFiles(kitDir) {
-  let stdout;
-  try {
-    ({ stdout } = await run("git", ["-C", kitDir, "ls-files", "-z"], {
-      maxBuffer: 64 * 1024 * 1024
-    }));
-  } catch (error62) {
-    if (error62.code === GIT_FATAL_EXIT_CODE) {
-      throw new Error(`${kitDir} is not a git repository`);
-    }
-    throw error62;
-  }
-  return stdout.split("\0").filter(Boolean).sort(compareCodePoint);
-}
-async function assemblableFiles(kitDir, config2) {
-  const files = await listSourceFiles(kitDir);
-  const excluded = new Set(
-    matchFiles([...config2.gatoOnly, ...config2.generatedFiles], files)
-  );
-  return files.filter((file2) => !excluded.has(file2));
-}
-
-// src/assemble/resolve-modules.ts
-var CORE = "core";
-function resolveModules(requested, available) {
-  const byName = new Map(
-    available.map((manifest) => [manifest.name, manifest])
-  );
-  const resolved = /* @__PURE__ */ new Map();
-  const pending = [...requested].reverse();
-  pending.push(CORE);
-  while (pending.length > 0) {
-    const name = pending.pop();
-    if (resolved.has(name)) {
-      continue;
-    }
-    const manifest = byName.get(name);
-    if (!manifest) {
-      const names = available.map((candidate) => candidate.name).filter((candidate) => candidate !== CORE).sort(compareModuleNames);
-      throw new Error(
-        `Unknown module: ${name}. Available: ${names.join(", ")}`
-      );
-    }
-    resolved.set(name, manifest);
-    pending.push(...manifest.requires);
-  }
-  return [...resolved.values()].sort(
-    (a, b) => compareModuleNames(a.name, b.name)
-  );
-}
-function moduleFiles(manifest, files) {
-  return matchFiles(manifest.files, files);
-}
-
-// src/manifest/core-range.ts
-var COMPARATOR = /^(>=|<=|>|<|=|\^|~)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-function upperBound(operator, parts) {
-  const [major, minor, patch] = parts;
-  if (operator === "~") {
-    return `${major}.${minor + 1}.0`;
-  }
-  if (operator !== "^") {
-    return null;
-  }
-  if (major > 0) {
-    return `${major + 1}.0.0`;
-  }
-  return minor > 0 ? `0.${minor + 1}.0` : `0.0.${patch + 1}`;
-}
-function boundsOf(comparator) {
-  const match = COMPARATOR.exec(comparator);
-  if (!match) {
-    return null;
-  }
-  const operator = match[1] ?? "=";
-  const parts = [match[2], match[3], match[4]].map(Number);
-  const version2 = parts.join(".");
-  if (operator === "^" || operator === "~") {
-    const upper = upperBound(operator, parts);
-    return [
-      { operator: ">=", version: version2 },
-      { operator: "<", version: upper }
-    ];
-  }
-  if (operator === "=") {
-    return [
-      { operator: ">=", version: version2 },
-      { operator: "<=", version: version2 }
-    ];
-  }
-  return [{ operator, version: version2 }];
-}
-function parseRange(range) {
-  const comparators = range.trim().split(/\s+/);
-  const bounds = [];
-  for (const comparator of comparators) {
-    const parsed = boundsOf(comparator);
-    if (!parsed) {
-      return null;
-    }
-    bounds.push(...parsed);
-  }
-  return bounds;
-}
-function isValidCoreRange(range) {
-  return parseRange(range) !== null;
-}
-function holds(bound, version2) {
-  const order = compareVersions(version2, bound.version);
-  switch (bound.operator) {
-    case ">=":
-      return order >= 0;
-    case ">":
-      return order > 0;
-    case "<=":
-      return order <= 0;
-    case "<":
-      return order < 0;
-  }
-}
-function satisfiesCoreRange(version2, range) {
-  const bounds = parseRange(range);
-  if (!bounds) {
-    throw new Error(`Invalid core range: ${range}`);
-  }
-  return bounds.every((bound) => holds(bound, version2));
-}
-function assertCoreSatisfies(manifests, coreVersion) {
-  for (const { name, requiresCore } of manifests) {
-    if (requiresCore !== void 0 && !satisfiesCoreRange(coreVersion, requiresCore)) {
-      throw new Error(
-        `module ${name} requires core ${requiresCore}, installed ${coreVersion}`
-      );
-    }
-  }
-}
-
-// src/generate/index.ts
-import { mkdir as mkdir5, readdir as readdir3, readFile as readFile6, stat as stat5, writeFile as writeFile4 } from "node:fs/promises";
-import { dirname as dirname5, join as join8 } from "node:path";
-
 // src/manifest/locale-code.ts
 var LOCALE_CODE = /^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$/;
 var GENERIC_HINT = 'use a language code like "en" or "pt-BR"';
@@ -1366,180 +237,6 @@ function localeIdentifier(code) {
   return code.split("-").map(
     (part) => `${part.charAt(0).toUpperCase()}${part.slice(1).toLowerCase()}`
   ).join("");
-}
-
-// src/skills/links.ts
-import {
-  lstat,
-  mkdir as mkdir3,
-  readdir as readdir2,
-  readlink,
-  rmdir,
-  stat as stat4,
-  symlink,
-  unlink
-} from "node:fs/promises";
-import { dirname as dirname3, join as join5, relative, resolve, sep } from "node:path";
-var AGENT_SKILLS_DIR = ".agents/skills";
-var CLAUDE_SKILLS_DIR = ".claude/skills";
-function emptyReport() {
-  return { linked: [], replaced: [], removed: [], skipped: [] };
-}
-async function orMissing(read) {
-  try {
-    return await read;
-  } catch (error62) {
-    if (error62.code === "ENOENT") {
-      return null;
-    }
-    throw error62;
-  }
-}
-async function agentSkillNames(agentsDir) {
-  const entries = await orMissing(readdir2(agentsDir, { withFileTypes: true }));
-  if (entries === null) {
-    return null;
-  }
-  const names = [];
-  for (const entry2 of entries.filter((dirent) => dirent.isDirectory())) {
-    const skillFile = await orMissing(
-      stat4(join5(agentsDir, entry2.name, "SKILL.md"))
-    );
-    if (skillFile?.isFile()) {
-      names.push(entry2.name);
-    }
-  }
-  return names;
-}
-async function linkTarget(link) {
-  return resolve(dirname3(link), await readlink(link));
-}
-async function createLink(link, skillDir, platform) {
-  await mkdir3(dirname3(link), { recursive: true });
-  if (platform === "win32") {
-    await symlink(skillDir, link, "junction");
-    return;
-  }
-  await symlink(relative(dirname3(link), skillDir), link, "dir");
-}
-async function isEmptyDirectory(path2) {
-  return (await readdir2(path2)).length === 0;
-}
-async function prepareLinkSlot(link, existing, skillDir) {
-  if (existing.isSymbolicLink()) {
-    if (await linkTarget(link) === skillDir) {
-      return "correct";
-    }
-    await unlink(link);
-    return "free";
-  }
-  if (existing.isDirectory() && await isEmptyDirectory(link)) {
-    await rmdir(link);
-    return "free";
-  }
-  return "occupied";
-}
-async function removeStaleLinks(claudeDir, agentsDir, skills) {
-  const names = await orMissing(readdir2(claudeDir)) ?? [];
-  const removed = [];
-  for (const name of names) {
-    const link = join5(claudeDir, name);
-    if (skills.has(name) || !(await lstat(link)).isSymbolicLink()) {
-      continue;
-    }
-    const target = await linkTarget(link);
-    const targetSkill = relative(agentsDir, target).split(sep)[0];
-    if (target.startsWith(agentsDir + sep) && !skills.has(targetSkill)) {
-      await unlink(link);
-      removed.push(name);
-    }
-  }
-  return removed;
-}
-async function linkAgentSkills(input2) {
-  const agentsDir = resolve(input2.projectDir, AGENT_SKILLS_DIR);
-  const claudeDir = resolve(input2.projectDir, CLAUDE_SKILLS_DIR);
-  const names = await agentSkillNames(agentsDir);
-  if (names === null) {
-    return emptyReport();
-  }
-  const report = emptyReport();
-  const toReportPath = (name) => `${CLAUDE_SKILLS_DIR}/${name}`;
-  for (const name of names) {
-    const link = join5(claudeDir, name);
-    const skillDir = join5(agentsDir, name);
-    const existing = await orMissing(lstat(link));
-    const slot = existing === null ? "free" : await prepareLinkSlot(link, existing, skillDir);
-    if (slot === "occupied") {
-      report.skipped.push(toReportPath(name));
-    } else if (slot === "free") {
-      await createLink(link, skillDir, input2.platform);
-      (existing === null ? report.linked : report.replaced).push(
-        toReportPath(name)
-      );
-    }
-  }
-  const removed = await removeStaleLinks(claudeDir, agentsDir, new Set(names));
-  report.removed.push(...removed.map(toReportPath));
-  for (const list2 of Object.values(report)) {
-    list2.sort(compareCodePoint);
-  }
-  return report;
-}
-function skillLinkMessages(report) {
-  return {
-    info: [
-      ...report.linked.map((path2) => `linked ${path2}`),
-      ...report.replaced.map((path2) => `relinked ${path2}`),
-      ...report.removed.map((path2) => `removed stale link ${path2}`)
-    ],
-    warnings: report.skipped.map((path2) => {
-      const skill = `${AGENT_SKILLS_DIR}/${path2.slice(CLAUDE_SKILLS_DIR.length + 1)}`;
-      return `${path2} is not a link to ${skill}; left as is (move it to ${skill} to share it with every agent)`;
-    })
-  };
-}
-
-// src/manifest/state.ts
-import { existsSync as existsSync2 } from "node:fs";
-import { mkdir as mkdir4, readFile as readFile4, writeFile as writeFile3 } from "node:fs/promises";
-import { dirname as dirname4, join as join6 } from "node:path";
-
-// src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [
-  13,
-  14,
-  15,
-  16,
-  17,
-  18
-];
-var SUPPORTED_BASE_FORMATS = [
-  1,
-  2,
-  3,
-  4,
-  5,
-  6,
-  7,
-  8,
-  9,
-  10,
-  11,
-  12,
-  13,
-  14,
-  15,
-  16,
-  17,
-  18
-];
-function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
-  if (!supported.includes(format)) {
-    throw new Error(
-      `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
-    );
-  }
 }
 
 // ../../node_modules/zod/v4/classic/external.js
@@ -21259,6 +19956,140 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
+// src/update/version.ts
+var VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
+function parseVersion(value) {
+  if (!VERSION_PATTERN.test(value)) {
+    throw new Error(`Invalid version: ${value}; use a version like 0.2.0`);
+  }
+  return value;
+}
+function compareIdentifiers(a, b) {
+  const aNumeric = /^\d+$/.test(a);
+  const bNumeric = /^\d+$/.test(b);
+  if (aNumeric && bNumeric) {
+    return Number(a) - Number(b);
+  }
+  if (aNumeric !== bNumeric) {
+    return aNumeric ? -1 : 1;
+  }
+  return Number(a > b) - Number(a < b);
+}
+function comparePrerelease(a, b) {
+  if (a.length === 0 || b.length === 0) {
+    return b.length - a.length;
+  }
+  for (let index = 0; index < Math.min(a.length, b.length); index++) {
+    const result = compareIdentifiers(a[index], b[index]);
+    if (result !== 0) {
+      return result;
+    }
+  }
+  return a.length - b.length;
+}
+function splitVersion(value) {
+  const [core, ...rest] = value.split("-");
+  const prerelease = rest.join("-");
+  return {
+    core: core.split(".").map(Number),
+    prerelease: prerelease === "" ? [] : prerelease.split(".")
+  };
+}
+function compareVersions(a, b) {
+  const left = splitVersion(a);
+  const right = splitVersion(b);
+  for (let index = 0; index < 3; index++) {
+    const result = left.core[index] - right.core[index];
+    if (result !== 0) {
+      return result;
+    }
+  }
+  return comparePrerelease(left.prerelease, right.prerelease);
+}
+
+// src/manifest/core-range.ts
+var COMPARATOR = /^(>=|<=|>|<|=|\^|~)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+function upperBound(operator, parts) {
+  const [major, minor, patch] = parts;
+  if (operator === "~") {
+    return `${major}.${minor + 1}.0`;
+  }
+  if (operator !== "^") {
+    return null;
+  }
+  if (major > 0) {
+    return `${major + 1}.0.0`;
+  }
+  return minor > 0 ? `0.${minor + 1}.0` : `0.0.${patch + 1}`;
+}
+function boundsOf(comparator) {
+  const match = COMPARATOR.exec(comparator);
+  if (!match) {
+    return null;
+  }
+  const operator = match[1] ?? "=";
+  const parts = [match[2], match[3], match[4]].map(Number);
+  const version2 = parts.join(".");
+  if (operator === "^" || operator === "~") {
+    const upper = upperBound(operator, parts);
+    return [
+      { operator: ">=", version: version2 },
+      { operator: "<", version: upper }
+    ];
+  }
+  if (operator === "=") {
+    return [
+      { operator: ">=", version: version2 },
+      { operator: "<=", version: version2 }
+    ];
+  }
+  return [{ operator, version: version2 }];
+}
+function parseRange(range) {
+  const comparators = range.trim().split(/\s+/);
+  const bounds = [];
+  for (const comparator of comparators) {
+    const parsed = boundsOf(comparator);
+    if (!parsed) {
+      return null;
+    }
+    bounds.push(...parsed);
+  }
+  return bounds;
+}
+function isValidCoreRange(range) {
+  return parseRange(range) !== null;
+}
+function holds(bound, version2) {
+  const order = compareVersions(version2, bound.version);
+  switch (bound.operator) {
+    case ">=":
+      return order >= 0;
+    case ">":
+      return order > 0;
+    case "<=":
+      return order <= 0;
+    case "<":
+      return order < 0;
+  }
+}
+function satisfiesCoreRange(version2, range) {
+  const bounds = parseRange(range);
+  if (!bounds) {
+    throw new Error(`Invalid core range: ${range}`);
+  }
+  return bounds.every((bound) => holds(bound, version2));
+}
+function assertCoreSatisfies(manifests, coreVersion) {
+  for (const { name, requiresCore } of manifests) {
+    if (requiresCore !== void 0 && !satisfiesCoreRange(coreVersion, requiresCore)) {
+      throw new Error(
+        `module ${name} requires core ${requiresCore}, installed ${coreVersion}`
+      );
+    }
+  }
+}
+
 // src/manifest/schema.ts
 var moduleManifestSchema = external_exports.object({
   name: external_exports.string().min(1),
@@ -21335,6 +20166,1190 @@ var stateSchema = stateObjectSchema.transform((state, ctx) => {
   }
   return { ...state, defaultLocale };
 });
+
+// src/args.ts
+function parseList(value) {
+  return value.split(",").map((item) => item.trim()).filter((item) => item !== "");
+}
+function parseLocales(value) {
+  const parsed = localesSchema.safeParse(parseList(value));
+  if (!parsed.success) {
+    throw new Error(
+      parsed.error.issues.map((issue2) => issue2.message).join("; ")
+    );
+  }
+  return parsed.data;
+}
+function parseDefaultLocale(value) {
+  const code = optionalValue(value, "--default-locale");
+  const problem = code === null ? null : localeCodeProblem(code);
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+  return code;
+}
+function translateParseError(error62, options) {
+  if (!(error62 instanceof Error) || !("code" in error62)) {
+    return error62;
+  }
+  const option = error62.message.split("'")[1].split(" ")[0];
+  if (error62.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
+    return new Error(`Unknown option: ${option}`);
+  }
+  const takesValue = Object.entries(options).some(
+    ([name, config2]) => `--${name}` === option && config2.type === "string"
+  );
+  return new Error(
+    takesValue ? `Option ${option} needs a value` : `Option ${option} takes no value`
+  );
+}
+function optionalValue(value, option) {
+  if (value === "") {
+    throw new Error(`Option ${option} needs a value`);
+  }
+  return value ?? null;
+}
+function parseOptions(argv, options) {
+  try {
+    return parseArgs({ args: argv, allowPositionals: true, options });
+  } catch (error62) {
+    throw translateParseError(error62, options);
+  }
+}
+function assertMaxPositionals(positionals, allowed) {
+  const unexpected = positionals[allowed];
+  if (unexpected !== void 0) {
+    throw new Error(`Unexpected argument: ${unexpected}`);
+  }
+}
+function parseCreateArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    modules: { type: "string" },
+    locales: { type: "string" },
+    "default-locale": { type: "string" },
+    title: { type: "string" },
+    "admin-email": { type: "string" },
+    setup: { type: "boolean", default: false },
+    yes: { type: "boolean", default: false },
+    "no-install": { type: "boolean", default: false },
+    "no-git": { type: "boolean", default: false },
+    source: { type: "string" },
+    "cli-source": { type: "string" }
+  });
+  const [target] = positionals;
+  if (target === void 0) {
+    throw new Error("Specify the project directory");
+  }
+  assertMaxPositionals(positionals, 1);
+  if (values.setup && values["no-install"]) {
+    throw new Error("--setup needs dependencies installed (drop --no-install)");
+  }
+  return {
+    target,
+    modules: values.modules === void 0 ? null : parseList(values.modules),
+    locales: values.locales === void 0 ? null : parseLocales(values.locales),
+    defaultLocale: parseDefaultLocale(values["default-locale"]),
+    title: values.title ?? null,
+    adminEmail: values["admin-email"] ?? null,
+    yes: values.yes,
+    setup: values.setup,
+    install: !values["no-install"],
+    git: !values["no-git"],
+    kit: optionalValue(values.source, "--source"),
+    cliSource: optionalValue(values["cli-source"], "--cli-source")
+  };
+}
+function parseAddArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    source: { type: "string" },
+    "no-install": { type: "boolean", default: false }
+  });
+  const [module] = positionals;
+  if (module === void 0) {
+    throw new Error("Specify the module name");
+  }
+  assertMaxPositionals(positionals, 1);
+  return {
+    module,
+    kit: optionalValue(values.source, "--source"),
+    install: !values["no-install"]
+  };
+}
+function parseRemoveArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    force: { type: "boolean", default: false },
+    "no-install": { type: "boolean", default: false }
+  });
+  const [module] = positionals;
+  if (module === void 0) {
+    throw new Error("Specify the module name");
+  }
+  assertMaxPositionals(positionals, 1);
+  return { module, force: values.force, install: !values["no-install"] };
+}
+function parseListArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    source: { type: "string" }
+  });
+  assertMaxPositionals(positionals, 0);
+  return { kit: optionalValue(values.source, "--source") };
+}
+function parseUpdateArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    source: { type: "string" },
+    "from-source": { type: "string" },
+    "dry-run": { type: "boolean", default: false },
+    "no-install": { type: "boolean", default: false }
+  });
+  const [version2] = positionals;
+  if (version2 === void 0) {
+    throw new Error("Specify the GatoJS version");
+  }
+  assertMaxPositionals(positionals, 1);
+  return {
+    version: parseVersion(version2),
+    kit: optionalValue(values.source, "--source"),
+    fromKit: optionalValue(values["from-source"], "--from-source"),
+    dryRun: values["dry-run"],
+    install: !values["no-install"]
+  };
+}
+function parseDoctorArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    files: { type: "boolean", default: false },
+    jobs: { type: "boolean", default: false },
+    agents: { type: "boolean", default: false }
+  });
+  assertMaxPositionals(positionals, 0);
+  if (!values.files && !values.jobs && !values.agents) {
+    throw new Error("Run gato doctor with --files, --jobs or --agents");
+  }
+  return { files: values.files, jobs: values.jobs, agents: values.agents };
+}
+function parseLocalesArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    default: { type: "string" }
+  });
+  const defaultLocale = optionalValue(values.default, "--default");
+  const [first] = positionals;
+  if (first === "fill") {
+    const [, code] = positionals;
+    if (code === void 0) {
+      throw new Error("Specify the locale to fill: gato locales fill <code>");
+    }
+    assertMaxPositionals(positionals, 2);
+    if (defaultLocale !== null) {
+      throw new Error("gato locales fill takes no --default");
+    }
+    return { codes: null, defaultLocale: null, fill: code };
+  }
+  assertMaxPositionals(positionals, 1);
+  return {
+    codes: first === void 0 ? null : parseList(first),
+    defaultLocale,
+    fill: null
+  };
+}
+function parseEjectArgs(argv) {
+  const { values, positionals } = parseOptions(argv, {
+    reason: { type: "string" },
+    undo: { type: "boolean", default: false },
+    source: { type: "string" }
+  });
+  const [file2] = positionals;
+  if (file2 === void 0) {
+    throw new Error("Specify the file to eject");
+  }
+  assertMaxPositionals(positionals, 1);
+  if (values.undo && values.reason !== void 0) {
+    throw new Error("--undo takes no --reason");
+  }
+  if (!values.undo && values.source !== void 0) {
+    throw new Error("--source is only used with --undo");
+  }
+  const reason = values.reason?.trim() ?? "";
+  if (!values.undo && reason === "") {
+    throw new Error('Specify why the file is ejected: --reason "<why>"');
+  }
+  return {
+    file: file2,
+    reason: values.undo ? null : reason,
+    undo: values.undo,
+    kit: optionalValue(values.source, "--source")
+  };
+}
+
+// src/locales/files.ts
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+
+// src/compare.ts
+function compareCodePoint(a, b) {
+  if (a < b) {
+    return -1;
+  }
+  if (a > b) {
+    return 1;
+  }
+  return 0;
+}
+function compareModuleNames(a, b) {
+  if (a === b) {
+    return 0;
+  }
+  if (a === "core") {
+    return -1;
+  }
+  if (b === "core") {
+    return 1;
+  }
+  return compareCodePoint(a, b);
+}
+
+// src/locales/messages.ts
+function isTree(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function fillTree(source, target, prefix, filled) {
+  const entries = Object.entries(source).map(
+    ([key, sourceValue]) => {
+      const path2 = `${prefix}${key}`;
+      if (!Object.hasOwn(target, key)) {
+        if (isTree(sourceValue)) {
+          return [key, fillTree(sourceValue, {}, `${path2}.`, filled)];
+        }
+        filled.push(path2);
+        return [key, sourceValue];
+      }
+      const targetValue = target[key];
+      if (isTree(sourceValue) && isTree(targetValue)) {
+        return [key, fillTree(sourceValue, targetValue, `${path2}.`, filled)];
+      }
+      return [key, targetValue];
+    }
+  );
+  const targetOnly = Object.entries(target).filter(
+    ([key]) => !Object.hasOwn(source, key)
+  );
+  return Object.fromEntries([...entries, ...targetOnly]);
+}
+function fillMessages(source, target) {
+  const filled = [];
+  const messages = fillTree(
+    isTree(source) ? source : {},
+    isTree(target) ? target : {},
+    "",
+    filled
+  );
+  return { messages, filled };
+}
+
+// src/locales/files.ts
+var SOURCE_LOCALE = "en";
+var CORE_MESSAGES_DIR = "src/app/messages";
+var FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
+var SHIPPED_MESSAGE_FILE = /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/([^/]+)\.json$/;
+function pathsOf(files) {
+  return Array.isArray(files) ? [...files] : Object.keys(files);
+}
+function shippedPaths(state) {
+  return new Set(
+    Object.values(state.modules).flatMap((entry2) => pathsOf(entry2.files))
+  );
+}
+function shippedLocales(state) {
+  const codes = /* @__PURE__ */ new Set();
+  for (const path2 of shippedPaths(state)) {
+    const code = SHIPPED_MESSAGE_FILE.exec(path2)?.[1];
+    if (code !== void 0) {
+      codes.add(code);
+    }
+  }
+  return [...codes].sort(compareCodePoint);
+}
+function coreMessagePath(locale) {
+  return `${CORE_MESSAGES_DIR}/${locale}.json`;
+}
+function featureMessagePath(feature, locale) {
+  return `src/features/${feature}/i18n/${locale}.json`;
+}
+function isShippedLocale(state, locale) {
+  return shippedPaths(state).has(coreMessagePath(locale));
+}
+function registeredFeatures(state) {
+  const manifests = [
+    ...Object.values(state.modules),
+    ...Object.values(state.projectModules)
+  ].map((entry2) => entry2.manifest);
+  const names = manifests.flatMap(
+    (manifest) => manifest.files.map((glob) => FEATURE_GLOB.exec(glob)?.[1]).filter((name) => name !== void 0)
+  );
+  return [...new Set(names)];
+}
+async function exists(path2) {
+  try {
+    await stat(path2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function readIfExists(path2) {
+  return readFile(path2, "utf8").catch((error62) => {
+    if (error62.code === "ENOENT") {
+      return null;
+    }
+    throw error62;
+  });
+}
+async function localeMessageFiles(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
+  const shipped = shippedPaths(state);
+  const pairs = [
+    { path: coreMessagePath(locale), source: coreMessagePath(SOURCE_LOCALE) }
+  ];
+  for (const feature of registeredFeatures(state)) {
+    const source = featureMessagePath(feature, SOURCE_LOCALE);
+    if (overrides.has(source) || await exists(join(projectDir, source))) {
+      pairs.push({ path: featureMessagePath(feature, locale), source });
+    }
+  }
+  return pairs.map((pair) => ({ ...pair, shipped: shipped.has(pair.path) }));
+}
+function parseMessages(raw, path2) {
+  try {
+    return JSON.parse(raw);
+  } catch (error62) {
+    const reason = error62 instanceof Error ? error62.message : String(error62);
+    throw new Error(`${path2} is not valid JSON: ${reason}`);
+  }
+}
+async function planFill(projectDir, file2, overrides) {
+  const source = overrides.get(file2.source) ?? await readIfExists(join(projectDir, file2.source));
+  if (source === null) {
+    throw new Error(
+      `Missing ${file2.source}: the English messages are the source for other locales`
+    );
+  }
+  const sourceMessages = parseMessages(source, file2.source);
+  const current = await readIfExists(join(projectDir, file2.path));
+  if (current === null) {
+    return {
+      path: file2.path,
+      content: source,
+      report: `created ${file2.path}`,
+      preview: `would create ${file2.path}`
+    };
+  }
+  const { messages, filled } = fillMessages(
+    sourceMessages,
+    parseMessages(current, file2.path)
+  );
+  if (filled.length === 0) {
+    return null;
+  }
+  const noun = filled.length === 1 ? "key" : "keys";
+  return {
+    path: file2.path,
+    content: `${JSON.stringify(messages, null, 2)}
+`,
+    report: `filled ${filled.length} ${noun} in ${file2.path}`,
+    preview: `would fill ${filled.length} ${noun} in ${file2.path}`
+  };
+}
+async function planLocaleFill(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
+  const files = await localeMessageFiles(projectDir, state, locale, overrides);
+  const planned2 = [];
+  for (const file2 of files) {
+    if (file2.shipped || file2.path === file2.source) {
+      continue;
+    }
+    const write = await planFill(projectDir, file2, overrides);
+    if (write !== null) {
+      planned2.push(write);
+    }
+  }
+  return planned2;
+}
+async function applyLocaleFill(projectDir, planned2) {
+  for (const { path: path2, content } of planned2) {
+    const target = join(projectDir, path2);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+  return planned2.map(({ report }) => report);
+}
+async function fillLocale(projectDir, state, locale) {
+  return applyLocaleFill(
+    projectDir,
+    await planLocaleFill(projectDir, state, locale)
+  );
+}
+
+// src/locales/project-fill.ts
+import { existsSync } from "node:fs";
+import { join as join2 } from "node:path";
+var CORE_SOURCE_PATH = "src/app/messages/en.json";
+function hasEnglishSource(projectDir, overrides) {
+  return overrides.has(CORE_SOURCE_PATH) || existsSync(join2(projectDir, CORE_SOURCE_PATH));
+}
+async function planProjectFill(projectDir, state, overrides) {
+  const planned2 = [];
+  if (!hasEnglishSource(projectDir, overrides)) {
+    return planned2;
+  }
+  for (const locale of state.locales) {
+    if (isShippedLocale(state, locale)) {
+      continue;
+    }
+    planned2.push(
+      ...await planLocaleFill(projectDir, state, locale, overrides)
+    );
+  }
+  return planned2;
+}
+function previewReport(planned2) {
+  return planned2.map(({ preview }) => preview);
+}
+function filledReport(lines) {
+  return lines.length === 0 ? [] : ["Filled from English:", ...lines.map((line) => `  ${line}`)];
+}
+
+// src/commands/add.ts
+import { existsSync as existsSync3 } from "node:fs";
+import {
+  lstat as lstat2,
+  mkdtemp,
+  readFile as readFile8,
+  rm,
+  rmdir as rmdir2,
+  writeFile as writeFile5
+} from "node:fs/promises";
+import { dirname as dirname6, join as join11 } from "node:path";
+
+// src/assemble/copy.ts
+import { chmod, mkdir as mkdir2, readFile as readFile3, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
+import { dirname as dirname2, join as join4 } from "node:path";
+
+// src/assemble/hash.ts
+import { createHash } from "node:crypto";
+
+// src/generate/targets.ts
+import { readdir, readFile as readFile2, stat as stat2 } from "node:fs/promises";
+import { join as join3 } from "node:path";
+
+// src/generate/regions.ts
+function hasRegion(content, marker) {
+  return content.split(/\r?\n/).some(
+    (line) => line.includes(`gato:${marker}:start`) || line.includes(`gato:${marker}:end`)
+  );
+}
+function replaceRegion(content, file2, marker, body) {
+  const region = `gato:${marker}`;
+  const startToken = `${region}:start`;
+  const endToken = `${region}:end`;
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.split(/\r?\n/);
+  const starts = indicesOf(lines, startToken);
+  const ends = indicesOf(lines, endToken);
+  const [start] = starts;
+  const [end] = ends;
+  if (starts.length !== 1 || ends.length !== 1 || start === void 0 || end === void 0 || end <= start) {
+    throw new Error(`${file2}: malformed region ${region}`);
+  }
+  const bodyLines = body === "" ? [] : body.split(/\r?\n/).map((line) => line.replace(/\r$/, ""));
+  if (bodyLines.some(
+    (line) => line.includes(startToken) || line.includes(endToken)
+  )) {
+    throw new Error(
+      `${file2}: content of region ${region} contains a region marker`
+    );
+  }
+  return [...lines.slice(0, start + 1), ...bodyLines, ...lines.slice(end)].join(
+    eol
+  );
+}
+function indicesOf(lines, token) {
+  const found = [];
+  lines.forEach((line, index) => {
+    if (line.includes(token)) {
+      found.push(index);
+    }
+  });
+  return found;
+}
+
+// src/generate/targets.ts
+var INDENT = "  ";
+var CI_STEPS_INDENT = "      ";
+function indent(text, prefix = INDENT) {
+  return text.split("\n").map((line) => line === "" ? line : `${prefix}${line}`).join("\n");
+}
+function relationsBody(model) {
+  return async ({ modules }) => modules.flatMap((m) => m.schemaRelations).filter((relation) => relation.model === model).map((relation) => `${INDENT}${relation.field}`).join("\n");
+}
+function fillPlaceholders(text, project) {
+  return text.replaceAll("{{projectSlug}}", project.slug).replaceAll("{{projectName}}", project.name);
+}
+function envBodyWith(pickValue) {
+  return async ({ modules, project }) => modules.filter((m) => m.name !== "core" && m.env.length > 0).map(
+    (m) => [
+      `# ${m.name}`,
+      ...m.env.map(
+        (v) => `${v.name}=${fillPlaceholders(pickValue(v), project)}`
+      )
+    ].join("\n")
+  ).join("\n\n");
+}
+var envBody = envBodyWith((v) => v.example);
+var selfhostEnvBody = envBodyWith(
+  (v) => v.selfhostExample ?? v.example
+);
+function composeBodyWith(pickFile) {
+  return async ({ modules, projectDir }) => {
+    const parts = [];
+    for (const m of modules) {
+      const file2 = pickFile(m);
+      if (file2 === null) {
+        continue;
+      }
+      const content = await readFile2(join3(projectDir, file2), "utf8");
+      parts.push(indent(content.replace(/\n+$/, "")));
+    }
+    return parts.join("\n");
+  };
+}
+var composeBody = composeBodyWith((m) => m.compose);
+var selfhostComposeBody = composeBodyWith((m) => m.selfhostCompose);
+async function ciStepsBody({
+  modules,
+  projectDir
+}) {
+  const parts = [];
+  for (const m of modules) {
+    if (m.ciSteps === null) {
+      continue;
+    }
+    const content = await readFile2(join3(projectDir, m.ciSteps), "utf8");
+    parts.push(indent(content.replace(/\n+$/, ""), CI_STEPS_INDENT));
+  }
+  return parts.join("\n\n");
+}
+async function isFile(file2) {
+  try {
+    return (await stat2(file2)).isFile();
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return false;
+    }
+    throw error62;
+  }
+}
+async function packageDirectories(projectDir) {
+  const packagesDir = join3(projectDir, "packages");
+  let entries;
+  try {
+    entries = await readdir(packagesDir, { withFileTypes: true });
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return [];
+    }
+    throw error62;
+  }
+  const names = [];
+  for (const entry2 of entries) {
+    if (entry2.isDirectory() && await isFile(join3(packagesDir, entry2.name, "package.json"))) {
+      names.push(entry2.name);
+    }
+  }
+  return names.sort(compareCodePoint);
+}
+async function workspacesBody({
+  projectDir
+}) {
+  return (await packageDirectories(projectDir)).map(
+    (name) => `COPY packages/${name}/package.json ./packages/${name}/package.json`
+  ).join("\n");
+}
+var regionTargets = [
+  {
+    file: "prisma/schema/auth.prisma",
+    marker: "relations",
+    body: relationsBody("User")
+  },
+  {
+    file: "prisma/schema/organizations.prisma",
+    marker: "relations",
+    body: relationsBody("Organization")
+  },
+  { file: ".env.example", marker: "modules", body: envBody },
+  { file: "docker-compose.yml", marker: "services", body: composeBody },
+  {
+    file: "docker-compose.selfhost.yml",
+    marker: "services",
+    body: selfhostComposeBody
+  },
+  { file: ".env.selfhost.example", marker: "modules", body: selfhostEnvBody },
+  {
+    file: ".github/workflows/ci.yml",
+    marker: "ci-integration",
+    body: ciStepsBody
+  },
+  {
+    file: ".github/workflows/mutation.yml",
+    marker: "ci-integration",
+    body: ciStepsBody
+  },
+  { file: "Dockerfile", marker: "workspaces", body: workspacesBody },
+  {
+    file: "docker/worker.Dockerfile",
+    marker: "workspaces",
+    body: workspacesBody
+  }
+];
+var REGION_FILES = regionTargets.map((target) => target.file).sort(compareCodePoint);
+async function renderRegionTarget(target, context) {
+  let current;
+  try {
+    current = await readFile2(join3(context.projectDir, target.file), "utf8");
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return null;
+    }
+    throw error62;
+  }
+  const body = await target.body(context);
+  if (!hasRegion(current, target.marker)) {
+    if (body === "") {
+      return null;
+    }
+    throw new Error(
+      `${target.file}: missing region gato:${target.marker}; add lines with the markers gato:${target.marker}:start and gato:${target.marker}:end`
+    );
+  }
+  return {
+    file: target.file,
+    current,
+    next: replaceRegion(current, target.file, target.marker, body)
+  };
+}
+
+// src/assemble/hash.ts
+var REGION_START = /(wa|gato):([^:\s]+):start/;
+function stripRegions(content) {
+  const lines = content.split("\n");
+  const kept = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    kept.push(line);
+    index += 1;
+    const match = REGION_START.exec(line);
+    if (match === null) {
+      continue;
+    }
+    const endToken = `${match[1]}:${match[2]}:end`;
+    const end = lines.findIndex(
+      (candidate, position) => position >= index && candidate.includes(endToken)
+    );
+    if (end === -1) {
+      continue;
+    }
+    kept.push(lines[end]);
+    index = end + 1;
+  }
+  return kept.join("\n");
+}
+function sha256(data) {
+  return createHash("sha256").update(data).digest("hex");
+}
+function contentHash(file2, content) {
+  if (REGION_FILES.includes(file2)) {
+    return sha256(stripRegions(content.toString("utf8")));
+  }
+  return sha256(content);
+}
+function fileHash(file2, content, config2) {
+  if (config2.managedFiles.includes(file2)) {
+    return "managed";
+  }
+  if (config2.seedFiles.includes(file2)) {
+    return "seed";
+  }
+  return contentHash(file2, content);
+}
+
+// src/assemble/placeholders.ts
+function applyPlaceholders(file2, content, config2, names) {
+  if (!config2.placeholderFiles.includes(file2)) {
+    return content;
+  }
+  return content.replaceAll(config2.placeholders.projectName, names.name).replaceAll(config2.placeholders.projectSlug, names.slug).replaceAll(config2.placeholders.projectSnake, names.snake);
+}
+
+// src/assemble/copy.ts
+var PERMISSION_BITS = 511;
+async function readAssembledFile(input2) {
+  const source = join4(input2.kitDir, input2.file);
+  const original = await readFile3(source);
+  const text = original.toString("utf8");
+  const replaced = applyPlaceholders(
+    input2.file,
+    text,
+    input2.config,
+    input2.names
+  );
+  return {
+    content: replaced === text ? original : Buffer.from(replaced),
+    mode: (await stat3(source)).mode & PERMISSION_BITS
+  };
+}
+async function copyFiles(input2) {
+  const hashes = {};
+  for (const file2 of input2.files) {
+    const destination = join4(input2.projectDir, file2);
+    const { content, mode } = await readAssembledFile({ ...input2, file: file2 });
+    await mkdir2(dirname2(destination), { recursive: true });
+    await writeFile2(destination, content);
+    await chmod(destination, mode);
+    hashes[file2] = fileHash(file2, content, input2.config);
+  }
+  return hashes;
+}
+
+// src/assemble/package-json.ts
+var SECTIONS = ["dependencies", "devDependencies"];
+var CLI_PACKAGE = "gato-cli";
+function sortedKeys(dependencies) {
+  return Object.fromEntries(
+    Object.entries(dependencies).sort(([a], [b]) => compareCodePoint(a, b))
+  );
+}
+function serialize(packageJson) {
+  return `${JSON.stringify(packageJson, null, 2)}
+`;
+}
+function sumDependencies(manifests, section) {
+  return sortedKeys(
+    Object.assign({}, ...manifests.map((manifest) => manifest[section]))
+  );
+}
+function projectPackageJson(kitPackageJson, manifests, names) {
+  const packageJson = JSON.parse(kitPackageJson);
+  packageJson.name = names.slug;
+  packageJson.version = "0.1.0";
+  packageJson.dependencies = sumDependencies(manifests, "dependencies");
+  packageJson.devDependencies = sumDependencies(manifests, "devDependencies");
+  return applyModuleScripts(serialize(packageJson), manifests);
+}
+function withCliDependency(packageJson, value) {
+  if (value === null) {
+    return packageJson;
+  }
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.devDependencies ?? {};
+  parsed.devDependencies = sortedKeys({ ...existing, [CLI_PACKAGE]: value });
+  return serialize(parsed);
+}
+function addDependencies(packageJson, manifest) {
+  const parsed = JSON.parse(packageJson);
+  for (const section of SECTIONS) {
+    if (Object.keys(manifest[section]).length === 0) {
+      continue;
+    }
+    const existing = parsed[section] ?? {};
+    parsed[section] = sortedKeys({ ...manifest[section], ...existing });
+  }
+  return serialize(parsed);
+}
+function dependencyConflicts(packageJson, manifest) {
+  const parsed = JSON.parse(packageJson);
+  return SECTIONS.flatMap((section) => {
+    const existing = parsed[section] ?? {};
+    return Object.entries(manifest[section]).filter(
+      ([name, version2]) => existing[name] !== void 0 && existing[name] !== version2
+    ).sort(([a], [b]) => compareCodePoint(a, b)).map(([name, version2]) => ({
+      section,
+      name,
+      project: existing[name],
+      module: version2
+    }));
+  });
+}
+function removeDependencies(packageJson, removed, remaining) {
+  const parsed = JSON.parse(packageJson);
+  for (const section of SECTIONS) {
+    const existing = parsed[section];
+    if (!existing) {
+      continue;
+    }
+    const stillNeeded = new Set(
+      remaining.flatMap((manifest) => Object.keys(manifest[section]))
+    );
+    const next = { ...existing };
+    for (const name of Object.keys(removed[section])) {
+      if (!stillNeeded.has(name)) {
+        delete next[name];
+      }
+    }
+    parsed[section] = next;
+  }
+  return serialize(parsed);
+}
+var VERIFY_MODULES_SCRIPT = "verify:modules";
+function declaredScripts(manifests) {
+  const declared = /* @__PURE__ */ new Map();
+  for (const manifest of manifests) {
+    for (const [name, command] of Object.entries(manifest.scripts)) {
+      const earlier = declared.get(name);
+      if (!earlier) {
+        declared.set(name, { owner: manifest.name, command });
+      } else if (earlier.command !== command) {
+        throw new Error(
+          `script ${name} is declared by modules ${earlier.owner} and ${manifest.name}`
+        );
+      }
+    }
+  }
+  return declared;
+}
+function applyModuleScripts(packageJson, manifests) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts ?? {};
+  const next = { ...existing };
+  let changed = false;
+  for (const [name, { owner, command }] of declaredScripts(manifests)) {
+    if (next[name] === void 0) {
+      next[name] = command;
+      changed = true;
+    } else if (next[name] !== command) {
+      throw new Error(
+        `package.json script ${name} is owned by module ${owner}`
+      );
+    }
+  }
+  const verify = manifests.map((manifest) => manifest.verify).filter((command) => command !== null);
+  if (verify.length === 0) {
+    if (VERIFY_MODULES_SCRIPT in next) {
+      delete next[VERIFY_MODULES_SCRIPT];
+      changed = true;
+    }
+  } else {
+    const composed = verify.join(" && ");
+    if (next[VERIFY_MODULES_SCRIPT] !== composed) {
+      next[VERIFY_MODULES_SCRIPT] = composed;
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+function removeModuleScripts(packageJson, removed, remaining) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts;
+  if (!existing) {
+    return serialize(parsed);
+  }
+  const stillDeclared = new Set(
+    remaining.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const next = { ...existing };
+  for (const name of Object.keys(removed.scripts)) {
+    if (!stillDeclared.has(name)) {
+      delete next[name];
+    }
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+function stripUninstalledModuleScripts(packageJson, installed, catalog) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts;
+  if (!existing) {
+    return packageJson;
+  }
+  const installedNames = new Set(
+    installed.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const catalogNames = new Set(
+    catalog.flatMap((manifest) => Object.keys(manifest.scripts))
+  );
+  const next = Object.fromEntries(
+    Object.entries(existing).filter(
+      ([name]) => installedNames.has(name) || !catalogNames.has(name)
+    )
+  );
+  if (Object.keys(next).length === Object.keys(existing).length) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+
+// src/source/files.ts
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+var run = promisify(execFile);
+var GIT_FATAL_EXIT_CODE = 128;
+var REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/;
+function globToRegExp(glob) {
+  let source = "";
+  let index = 0;
+  while (index < glob.length) {
+    if (glob.startsWith("**/", index)) {
+      source += "(?:.*/)?";
+      index += 3;
+    } else if (glob.startsWith("**", index)) {
+      source += ".*";
+      index += 2;
+    } else if (glob[index] === "*") {
+      source += "[^/]*";
+      index += 1;
+    } else {
+      const char = glob[index];
+      source += REGEXP_SPECIAL.test(char) ? `\\${char}` : char;
+      index += 1;
+    }
+  }
+  return new RegExp(`^${source}$`);
+}
+function matchFiles(globs, files) {
+  const patterns = globs.map(globToRegExp);
+  return files.filter((file2) => patterns.some((pattern) => pattern.test(file2))).sort(compareCodePoint);
+}
+async function listSourceFiles(kitDir) {
+  let stdout;
+  try {
+    ({ stdout } = await run("git", ["-C", kitDir, "ls-files", "-z"], {
+      maxBuffer: 64 * 1024 * 1024
+    }));
+  } catch (error62) {
+    if (error62.code === GIT_FATAL_EXIT_CODE) {
+      throw new Error(`${kitDir} is not a git repository`);
+    }
+    throw error62;
+  }
+  return stdout.split("\0").filter(Boolean).sort(compareCodePoint);
+}
+async function assemblableFiles(kitDir, config2) {
+  const files = await listSourceFiles(kitDir);
+  const excluded = new Set(
+    matchFiles([...config2.gatoOnly, ...config2.generatedFiles], files)
+  );
+  return files.filter((file2) => !excluded.has(file2));
+}
+
+// src/assemble/resolve-modules.ts
+var CORE = "core";
+function resolveModules(requested, available) {
+  const byName = new Map(
+    available.map((manifest) => [manifest.name, manifest])
+  );
+  const resolved = /* @__PURE__ */ new Map();
+  const pending = [...requested].reverse();
+  pending.push(CORE);
+  while (pending.length > 0) {
+    const name = pending.pop();
+    if (resolved.has(name)) {
+      continue;
+    }
+    const manifest = byName.get(name);
+    if (!manifest) {
+      const names = available.map((candidate) => candidate.name).filter((candidate) => candidate !== CORE).sort(compareModuleNames);
+      throw new Error(
+        `Unknown module: ${name}. Available: ${names.join(", ")}`
+      );
+    }
+    resolved.set(name, manifest);
+    pending.push(...manifest.requires);
+  }
+  return [...resolved.values()].sort(
+    (a, b) => compareModuleNames(a.name, b.name)
+  );
+}
+function moduleFiles(manifest, files) {
+  return matchFiles(manifest.files, files);
+}
+
+// src/generate/index.ts
+import { mkdir as mkdir5, readdir as readdir3, readFile as readFile6, stat as stat5, writeFile as writeFile4 } from "node:fs/promises";
+import { dirname as dirname5, join as join8 } from "node:path";
+
+// src/skills/links.ts
+import {
+  lstat,
+  mkdir as mkdir3,
+  readdir as readdir2,
+  readlink,
+  rmdir,
+  stat as stat4,
+  symlink,
+  unlink
+} from "node:fs/promises";
+import { dirname as dirname3, join as join5, relative, resolve, sep } from "node:path";
+var AGENT_SKILLS_DIR = ".agents/skills";
+var CLAUDE_SKILLS_DIR = ".claude/skills";
+function emptyReport() {
+  return { linked: [], replaced: [], removed: [], skipped: [] };
+}
+async function orMissing(read) {
+  try {
+    return await read;
+  } catch (error62) {
+    if (error62.code === "ENOENT") {
+      return null;
+    }
+    throw error62;
+  }
+}
+async function agentSkillNames(agentsDir) {
+  const entries = await orMissing(readdir2(agentsDir, { withFileTypes: true }));
+  if (entries === null) {
+    return null;
+  }
+  const names = [];
+  for (const entry2 of entries.filter((dirent) => dirent.isDirectory())) {
+    const skillFile = await orMissing(
+      stat4(join5(agentsDir, entry2.name, "SKILL.md"))
+    );
+    if (skillFile?.isFile()) {
+      names.push(entry2.name);
+    }
+  }
+  return names;
+}
+async function linkTarget(link) {
+  return resolve(dirname3(link), await readlink(link));
+}
+async function createLink(link, skillDir, platform) {
+  await mkdir3(dirname3(link), { recursive: true });
+  if (platform === "win32") {
+    await symlink(skillDir, link, "junction");
+    return;
+  }
+  await symlink(relative(dirname3(link), skillDir), link, "dir");
+}
+async function isEmptyDirectory(path2) {
+  return (await readdir2(path2)).length === 0;
+}
+async function prepareLinkSlot(link, existing, skillDir) {
+  if (existing.isSymbolicLink()) {
+    if (await linkTarget(link) === skillDir) {
+      return "correct";
+    }
+    await unlink(link);
+    return "free";
+  }
+  if (existing.isDirectory() && await isEmptyDirectory(link)) {
+    await rmdir(link);
+    return "free";
+  }
+  return "occupied";
+}
+async function removeStaleLinks(claudeDir, agentsDir, skills) {
+  const names = await orMissing(readdir2(claudeDir)) ?? [];
+  const removed = [];
+  for (const name of names) {
+    const link = join5(claudeDir, name);
+    if (skills.has(name) || !(await lstat(link)).isSymbolicLink()) {
+      continue;
+    }
+    const target = await linkTarget(link);
+    const targetSkill = relative(agentsDir, target).split(sep)[0];
+    if (target.startsWith(agentsDir + sep) && !skills.has(targetSkill)) {
+      await unlink(link);
+      removed.push(name);
+    }
+  }
+  return removed;
+}
+async function linkAgentSkills(input2) {
+  const agentsDir = resolve(input2.projectDir, AGENT_SKILLS_DIR);
+  const claudeDir = resolve(input2.projectDir, CLAUDE_SKILLS_DIR);
+  const names = await agentSkillNames(agentsDir);
+  if (names === null) {
+    return emptyReport();
+  }
+  const report = emptyReport();
+  const toReportPath = (name) => `${CLAUDE_SKILLS_DIR}/${name}`;
+  for (const name of names) {
+    const link = join5(claudeDir, name);
+    const skillDir = join5(agentsDir, name);
+    const existing = await orMissing(lstat(link));
+    const slot = existing === null ? "free" : await prepareLinkSlot(link, existing, skillDir);
+    if (slot === "occupied") {
+      report.skipped.push(toReportPath(name));
+    } else if (slot === "free") {
+      await createLink(link, skillDir, input2.platform);
+      (existing === null ? report.linked : report.replaced).push(
+        toReportPath(name)
+      );
+    }
+  }
+  const removed = await removeStaleLinks(claudeDir, agentsDir, new Set(names));
+  report.removed.push(...removed.map(toReportPath));
+  for (const list2 of Object.values(report)) {
+    list2.sort(compareCodePoint);
+  }
+  return report;
+}
+function skillLinkMessages(report) {
+  return {
+    info: [
+      ...report.linked.map((path2) => `linked ${path2}`),
+      ...report.replaced.map((path2) => `relinked ${path2}`),
+      ...report.removed.map((path2) => `removed stale link ${path2}`)
+    ],
+    warnings: report.skipped.map((path2) => {
+      const skill = `${AGENT_SKILLS_DIR}/${path2.slice(CLAUDE_SKILLS_DIR.length + 1)}`;
+      return `${path2} is not a link to ${skill}; left as is (move it to ${skill} to share it with every agent)`;
+    })
+  };
+}
+
+// src/manifest/state.ts
+import { existsSync as existsSync2 } from "node:fs";
+import { mkdir as mkdir4, readFile as readFile4, writeFile as writeFile3 } from "node:fs/promises";
+import { dirname as dirname4, join as join6 } from "node:path";
+
+// src/source/format.ts
+var SUPPORTED_GATO_FORMATS = [
+  13,
+  14,
+  15,
+  16,
+  17,
+  18
+];
+var SUPPORTED_BASE_FORMATS = [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18
+];
+function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
+  if (!supported.includes(format)) {
+    throw new Error(
+      `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
+    );
+  }
+}
 
 // src/manifest/state.ts
 var GATO_STATE_PATH = ".gato/state.json";
@@ -22902,7 +22917,11 @@ function projectNames(target, title) {
 }
 
 // src/commands/create.ts
-var DEFAULT_LOCALES = "pl,en";
+var DEFAULT_LOCALES = "en";
+var SOURCE_LOCALE2 = "en";
+var CORE_MESSAGES_DIR2 = "src/app/messages";
+var OTHER_LOCALES_QUESTION = "Other language codes (comma separated, empty = none)";
+var DEFAULT_LOCALE_QUESTION = "Default language";
 var SETUP_QUESTION = "Start the database, run migrations and admin:create now? [y/N]";
 async function isNonEmptyDirectory(dir) {
   if (!existsSync4(dir)) {
@@ -22910,10 +22929,55 @@ async function isNonEmptyDirectory(dir) {
   }
   return (await readdir5(dir)).length > 0;
 }
-var LOCALE_CHOICES = [
-  { value: "pl", label: "pl", checked: true, locked: true },
-  { value: "en", label: "en", checked: true }
-];
+async function shippedLocaleChoices(kitDir) {
+  const entries = await readdir5(join12(kitDir, CORE_MESSAGES_DIR2)).catch(
+    () => []
+  );
+  return entries.filter((entry2) => entry2.endsWith(".json")).map((entry2) => entry2.slice(0, -".json".length)).sort(compareCodePoint).map((code) => ({
+    value: code,
+    label: code,
+    checked: code === SOURCE_LOCALE2
+  }));
+}
+async function askLocales(options) {
+  const { prompter, yes } = options;
+  if (options.locales !== null) {
+    return parseLocales(options.locales.join(","));
+  }
+  if (yes) {
+    return parseLocales(DEFAULT_LOCALES);
+  }
+  const chosen = await prompter.select(
+    "Languages",
+    await shippedLocaleChoices(options.kitDir)
+  );
+  const other = await prompter.ask(OTHER_LOCALES_QUESTION, "");
+  return parseLocales([...chosen, ...parseList(other)].join(","));
+}
+async function chooseOne(prompter, question, choices) {
+  if (prompter.choose !== void 0) {
+    return prompter.choose(question, choices);
+  }
+  const [first] = await prompter.select(question, choices);
+  return first;
+}
+async function askDefaultLocale(options, locales2) {
+  let defaultLocale = options.defaultLocale;
+  if (defaultLocale === null && options.locales === null && locales2.length > 1) {
+    defaultLocale = await chooseOne(
+      options.prompter,
+      DEFAULT_LOCALE_QUESTION,
+      locales2.map((code) => ({ value: code, label: code }))
+    );
+  }
+  defaultLocale ??= locales2[0];
+  if (!locales2.includes(defaultLocale)) {
+    throw new Error(
+      `default locale "${defaultLocale}" is not in locales: ${locales2.join(", ")}`
+    );
+  }
+  return defaultLocale;
+}
 function moduleChoices(manifests) {
   return manifests.filter((manifest) => manifest.name !== "core").map((manifest) => ({
     value: manifest.name,
@@ -22927,12 +22991,8 @@ async function collectAnswers(options, manifests, names) {
   if (options.modules === null && !yes && choices.length > 0) {
     modules = await prompter.select("Modules", choices);
   }
-  let locales2 = options.locales ?? parseLocales(DEFAULT_LOCALES);
-  if (options.locales === null && !yes) {
-    locales2 = parseLocales(
-      (await prompter.select("Languages", LOCALE_CHOICES)).join(",")
-    );
-  }
+  const locales2 = await askLocales(options);
+  const defaultLocale = await askDefaultLocale(options, locales2);
   let title = options.title;
   if (title === null && !yes) {
     title = await prompter.ask("Display name", names.name);
@@ -22946,7 +23006,7 @@ async function collectAnswers(options, manifests, names) {
   if (!setup && !yes && options.install) {
     setup = await prompter.confirm(SETUP_QUESTION, false);
   }
-  return { modules, locales: locales2, title, adminEmail, setup };
+  return { modules, locales: locales2, defaultLocale, title, adminEmail, setup };
 }
 async function removeDirectoryContents(dir) {
   for (const entry2 of await readdir5(dir)) {
@@ -22961,7 +23021,16 @@ async function discardAssembly(dir, existed) {
   }
 }
 async function assemble(input2) {
-  const { options, projectDir, config: config2, manifests, catalog, names, locales: locales2 } = input2;
+  const {
+    options,
+    projectDir,
+    config: config2,
+    manifests,
+    catalog,
+    names,
+    locales: locales2,
+    defaultLocale
+  } = input2;
   const available = await assemblableFiles(options.kitDir, config2);
   const modules = {};
   for (const manifest of manifests) {
@@ -23011,11 +23080,15 @@ async function assemble(input2) {
     kitFormat: config2.gatoFormat,
     project: { name: names.name, slug: names.slug },
     locales: locales2,
-    defaultLocale: "pl",
+    defaultLocale,
     modules,
     projectModules: {},
     ejected: {}
   });
+  const state = await readState(projectDir);
+  for (const locale of locales2) {
+    await fillLocale(projectDir, state, locale);
+  }
   await generate(projectDir);
 }
 async function writeEnvFile(projectDir, adminEmail, manifests) {
@@ -23130,7 +23203,8 @@ async function create(options) {
       manifests: resolved,
       catalog: available,
       names: finalNames,
-      locales: answers.locales
+      locales: answers.locales,
+      defaultLocale: answers.defaultLocale
     });
   } catch (error62) {
     await discardAssembly(projectDir, existed).catch(() => void 0);
@@ -25563,6 +25637,7 @@ var isDownKey = (key, keybindings2 = []) => (
   keybindings2.includes("emacs") && key.ctrl && key.name === "n"
 );
 var isSpaceKey = (key) => key.name === "space";
+var isBackspaceKey = (key) => key.name === "backspace";
 var isNumberKey = (key) => "1234567890".includes(key.name);
 var isEnterKey = (key) => key.name === "enter" || key.name === "return";
 
@@ -27316,6 +27391,178 @@ var dist_default4 = createPrompt((config2, done) => {
   return `${lines}${cursorHide}`;
 });
 
+// ../../node_modules/@inquirer/select/dist/index.js
+import { styleText as styleText4 } from "node:util";
+var selectTheme = {
+  icon: { cursor: dist_default.pointer },
+  style: {
+    disabled: (text) => styleText4("dim", text),
+    description: (text) => styleText4("cyan", text),
+    keysHelpTip: (keys) => keys.map(([key, action]) => `${styleText4("bold", key)} ${styleText4("dim", action)}`).join(styleText4("dim", " \u2022 "))
+  },
+  i18n: { disabledError: "This option is disabled and cannot be selected." },
+  indexMode: "hidden"
+};
+function isSelectable2(item) {
+  return !Separator.isSeparator(item) && !item.disabled;
+}
+function isNavigable2(item) {
+  return !Separator.isSeparator(item);
+}
+function normalizeChoices2(choices) {
+  return choices.map((choice) => {
+    if (Separator.isSeparator(choice))
+      return choice;
+    if (typeof choice !== "object" || choice === null || !("value" in choice)) {
+      const name2 = String(choice);
+      return {
+        value: choice,
+        name: name2,
+        short: name2,
+        disabled: false
+      };
+    }
+    const name = choice.name ?? String(choice.value);
+    const normalizedChoice = {
+      value: choice.value,
+      name,
+      short: choice.short ?? name,
+      disabled: choice.disabled ?? false
+    };
+    if (choice.description) {
+      normalizedChoice.description = choice.description;
+    }
+    return normalizedChoice;
+  });
+}
+var dist_default5 = createPrompt((config2, done) => {
+  const { loop = true, pageSize = 7 } = config2;
+  const theme = makeTheme(selectTheme, config2.theme);
+  const { keybindings: keybindings2 } = theme;
+  const [status, setStatus] = useState("idle");
+  const prefix = usePrefix({ status, theme });
+  const searchTimeoutRef = useRef();
+  const searchEnabled = !keybindings2.includes("vim");
+  const items = useMemo(() => normalizeChoices2(config2.choices), [config2.choices]);
+  const bounds = useMemo(() => {
+    const first = items.findIndex(isNavigable2);
+    const last = items.findLastIndex(isNavigable2);
+    if (first === -1) {
+      throw new ValidationError("[select prompt] No selectable choices. All choices are disabled.");
+    }
+    return { first, last };
+  }, [items]);
+  const defaultItemIndex = useMemo(() => {
+    if (!("default" in config2))
+      return -1;
+    return items.findIndex((item) => isSelectable2(item) && item.value === config2.default);
+  }, [config2.default, items]);
+  const [active, setActive] = useState(defaultItemIndex === -1 ? bounds.first : defaultItemIndex);
+  const selectedChoice = items[active];
+  if (selectedChoice == null || Separator.isSeparator(selectedChoice)) {
+    throw new Error("Active index does not point to a choice");
+  }
+  const [errorMsg, setError] = useState();
+  useKeypress((key, rl) => {
+    clearTimeout(searchTimeoutRef.current);
+    if (errorMsg) {
+      setError(void 0);
+    }
+    if (isEnterKey(key)) {
+      if (selectedChoice.disabled) {
+        setError(theme.i18n.disabledError);
+      } else {
+        setStatus("done");
+        done(selectedChoice.value);
+      }
+    } else if (isUpKey(key, keybindings2) || isDownKey(key, keybindings2)) {
+      rl.clearLine(0);
+      if (loop || isUpKey(key, keybindings2) && active !== bounds.first || isDownKey(key, keybindings2) && active !== bounds.last) {
+        const offset = isUpKey(key, keybindings2) ? -1 : 1;
+        let next = active;
+        do {
+          next = (next + offset + items.length) % items.length;
+        } while (!isNavigable2(items[next]));
+        setActive(next);
+      }
+    } else if (isNumberKey(key) && !Number.isNaN(Number(rl.line))) {
+      const selectedIndex = Number(rl.line) - 1;
+      let selectableIndex = -1;
+      const position = items.findIndex((item2) => {
+        if (Separator.isSeparator(item2))
+          return false;
+        selectableIndex++;
+        return selectableIndex === selectedIndex;
+      });
+      const item = items[position];
+      if (item != null && isSelectable2(item)) {
+        setActive(position);
+      }
+      searchTimeoutRef.current = setTimeout(() => {
+        rl.clearLine(0);
+      }, 700);
+    } else if (isBackspaceKey(key)) {
+      rl.clearLine(0);
+    } else if (searchEnabled) {
+      const searchTerm = rl.line.toLowerCase();
+      const matchIndex = items.findIndex((item) => {
+        if (Separator.isSeparator(item) || !isSelectable2(item))
+          return false;
+        return item.name.toLowerCase().startsWith(searchTerm);
+      });
+      if (matchIndex !== -1) {
+        setActive(matchIndex);
+      }
+      searchTimeoutRef.current = setTimeout(() => {
+        rl.clearLine(0);
+      }, 700);
+    }
+  });
+  useEffect(() => () => {
+    clearTimeout(searchTimeoutRef.current);
+  }, []);
+  const message = theme.style.message(config2.message, status);
+  const helpLine = theme.style.keysHelpTip([
+    ["\u2191\u2193", "navigate"],
+    ["\u23CE", "select"]
+  ]);
+  let separatorCount = 0;
+  const page = usePagination({
+    items,
+    active,
+    renderItem({ item, isActive, index }) {
+      if (Separator.isSeparator(item)) {
+        separatorCount++;
+        return ` ${item.separator}`;
+      }
+      const cursor = isActive ? theme.icon.cursor : " ";
+      const indexLabel = theme.indexMode === "number" ? `${index + 1 - separatorCount}. ` : "";
+      if (item.disabled) {
+        const disabledLabel = typeof item.disabled === "string" ? item.disabled : "(disabled)";
+        const disabledCursor = isActive ? theme.icon.cursor : "-";
+        return theme.style.disabled(`${disabledCursor} ${indexLabel}${item.name} ${disabledLabel}`);
+      }
+      const color = isActive ? theme.style.highlight : (x) => x;
+      return color(`${cursor} ${indexLabel}${item.name}`);
+    },
+    pageSize,
+    loop
+  });
+  if (status === "done") {
+    return [prefix, message, theme.style.answer(selectedChoice.short)].filter(Boolean).join(" ");
+  }
+  const { description } = selectedChoice;
+  const lines = [
+    [prefix, message].filter(Boolean).join(" "),
+    page,
+    " ",
+    description ? theme.style.description(description) : "",
+    errorMsg ? theme.style.error(errorMsg) : "",
+    helpLine
+  ].filter(Boolean).join("\n").trimEnd();
+  return `${lines}${cursorHide}`;
+});
+
 // src/process/prompter.ts
 import { createInterface as createInterface2 } from "node:readline/promises";
 var YES_ANSWERS = ["t", "tak", "y", "yes"];
@@ -27336,6 +27583,17 @@ async function readAnswer(question) {
     lines.close();
   }
 }
+async function promptOrAbort(prompt) {
+  assertTerminal();
+  try {
+    return await prompt();
+  } catch (error62) {
+    if (error62 instanceof Error && error62.name === "ExitPromptError") {
+      throw new Error("Aborted");
+    }
+    throw error62;
+  }
+}
 var readlinePrompter = {
   async ask(question, fallback) {
     const suffix = fallback === "" ? "" : ` [${fallback}]`;
@@ -27349,10 +27607,9 @@ var readlinePrompter = {
     }
     return YES_ANSWERS.includes(answer.toLowerCase());
   },
-  async select(question, choices) {
-    assertTerminal();
-    try {
-      return await dist_default4({
+  select(question, choices) {
+    return promptOrAbort(
+      () => dist_default4({
         message: question,
         choices: choices.map((choice) => ({
           value: choice.value,
@@ -27364,13 +27621,20 @@ var readlinePrompter = {
         theme: {
           i18n: { disabledError: "This item cannot be unselected" }
         }
-      });
-    } catch (error62) {
-      if (error62 instanceof Error && error62.name === "ExitPromptError") {
-        throw new Error("Aborted");
-      }
-      throw error62;
-    }
+      })
+    );
+  },
+  choose(question, choices) {
+    return promptOrAbort(
+      () => dist_default5({
+        message: question,
+        choices: choices.map((choice) => ({
+          value: choice.value,
+          name: choice.label,
+          short: choice.value
+        }))
+      })
+    );
   }
 };
 
@@ -27591,7 +27855,7 @@ function usage(distribution) {
     `Usage: ${name} <command> [options]`,
     "",
     "Commands:",
-    `  ${name} create <dir> [--modules <a,b>] [--locales <pl,en>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
+    `  ${name} create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
     `  ${name} add <module> [--source <path|url>] [--no-install]`,
     `  ${name} remove <module> [--force] [--no-install]`,
     `  ${name} list [--source <path|url>]`,

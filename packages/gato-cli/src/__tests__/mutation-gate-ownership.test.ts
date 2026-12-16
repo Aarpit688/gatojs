@@ -33,6 +33,7 @@ describe.runIf(existsSync(join(repoRoot, "gato/gato.json")))(
           kitDir: repoRoot,
           modules: [],
           locales: null,
+          defaultLocale: null,
           title: null,
           adminEmail: null,
           yes: true,
