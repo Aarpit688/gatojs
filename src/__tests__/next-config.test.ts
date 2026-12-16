@@ -10,6 +10,11 @@ vi.mock("next-intl/plugin", () => ({
   }),
 }));
 
+vi.mock("../gato.next", () => {
+  const projectNextConfig = (config: unknown) => config;
+  return { default: projectNextConfig, projectNextConfig };
+});
+
 const STRIPPED_SPECIFIER = "@/features/devtools/client";
 
 async function configFor(phase: string) {

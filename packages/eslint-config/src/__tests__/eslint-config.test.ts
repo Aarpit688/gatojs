@@ -490,6 +490,106 @@ describe("next config", () => {
   );
 });
 
+async function restrictedImports(code: string, filePath: string) {
+  const messages = await lint("next", code, filePath);
+  return messages
+    .filter((message) => message.ruleId === "no-restricted-imports")
+    .map(({ line, severity, message }) => ({ line, severity, message }));
+}
+
+describe("next config on files next.config.ts loads", () => {
+  it.each([
+    "next.config.ts",
+    "src/gato.next.ts",
+    "src/shared/lib/next-config/apply-project-next-config.ts",
+    "src/shared/lib/next-config/nested/helper.ts",
+  ])(
+    "reports an @/ import in %s with the relative import message",
+    async (filePath) => {
+      expect(
+        await restrictedImports(
+          'import { env } from "@/env";\nexport const x = env;\n',
+          filePath,
+        ),
+      ).toEqual([
+        {
+          line: 1,
+          severity: 2,
+          message:
+            "'@/env' import is restricted from being used by a pattern. next.config.ts loads this file without the @/ alias; use a relative import",
+        },
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    "reports a nested @/ path and an @/ re-export in src/gato.next.ts",
+    async () => {
+      expect(
+        await restrictedImports(
+          [
+            'import { securityHeaders } from "@/shared/lib/security-headers";',
+            'export { project } from "@/shared/config/project";',
+            "export const x = securityHeaders;",
+            "",
+          ].join("\n"),
+          "src/gato.next.ts",
+        ),
+      ).toEqual([
+        {
+          line: 1,
+          severity: 2,
+          message:
+            "'@/shared/lib/security-headers' import is restricted from being used by a pattern. next.config.ts loads this file without the @/ alias; use a relative import",
+        },
+        {
+          line: 2,
+          severity: 2,
+          message:
+            "'@/shared/config/project' import is restricted from being used by a pattern. next.config.ts loads this file without the @/ alias; use a relative import",
+        },
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    "accepts relative, package and scoped package imports in src/gato.next.ts",
+    async () => {
+      expect(
+        await restrictedImports(
+          [
+            'import type { NextConfig } from "next";',
+            'import withBundleAnalyzer from "@next/bundle-analyzer";',
+            'import { withSentryConfig } from "@sentry/nextjs";',
+            'import { securityHeaders } from "./shared/lib/security-headers";',
+            "export const x: NextConfig = { headers: undefined };",
+            "export const y = securityHeaders;",
+            "export const z = [withBundleAnalyzer, withSentryConfig];",
+            "",
+          ].join("\n"),
+          "src/gato.next.ts",
+        ),
+      ).toEqual([]);
+    },
+    SLOW,
+  );
+
+  it.each(["src/a.ts", "src/gato.config.ts", "src/gato.fonts.ts"])(
+    "keeps @/ imports allowed in %s",
+    async (filePath) => {
+      expect(
+        await restrictedImports(
+          'import { env } from "@/env";\nexport const x = env;\n',
+          filePath,
+        ),
+      ).toEqual([]);
+    },
+    SLOW,
+  );
+});
+
 describe("Node globals", () => {
   it(
     "node config knows process in an .mjs file",
