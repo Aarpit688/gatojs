@@ -201,6 +201,8 @@
           "src/features/organizations/**",
           "src/features/users/**",
           "src/gato.config.ts",
+          "src/gato.next.ts",
+          "src/gato.fonts.ts",
           "src/i18n/**",
           "src/instrumentation.ts",
           "src/proxy.ts",

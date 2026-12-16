@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { getLocale } from "next-intl/server";
 import gatoConfig from "@/gato.config";
 import { env } from "@/env";
+import { fontVariables } from "@/gato.fonts";
 import { defaultLocale } from "@/i18n/config";
 import { project } from "@/shared/config/project";
 import { appMetadataOf } from "@/shared/lib/app/identity";
-import { fontVariables } from "./fonts/fonts";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {

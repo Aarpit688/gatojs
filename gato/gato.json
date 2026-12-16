@@ -83,6 +83,8 @@
     "src/features/legal/content/terms.en.tsx",
     "src/features/legal/content/privacy.pl.tsx",
     "src/features/legal/content/privacy.en.tsx",
-    "src/gato.config.ts"
+    "src/gato.config.ts",
+    "src/gato.next.ts",
+    "src/gato.fonts.ts"
   ]
 }
