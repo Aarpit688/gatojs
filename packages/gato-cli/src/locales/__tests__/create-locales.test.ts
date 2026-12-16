@@ -425,4 +425,49 @@ describe("gato create wizard: language questions", () => {
     ).rejects.toThrow("locales must not contain duplicates");
     expect(existsSync(dir)).toBe(false);
   });
+
+  it("a prompter without choose takes the first select answer as the default language", async () => {
+    const dir = join(tmp, "acme-shop");
+    const prompter = {
+      select: async (question: string) => {
+        if (question === LANGUAGES) return ["en", "pl"];
+        if (question.startsWith(DEFAULT_LANGUAGE)) return ["pl", "en"];
+        return [];
+      },
+      ask: async (_question: string, fallback: string) => fallback,
+      confirm: async (_question: string, fallback: boolean) => fallback,
+    } as Prompter;
+
+    await create(opts({ target: dir, yes: false, prompter }));
+
+    const state = await stateOf(dir);
+    expect([state.locales, state.defaultLocale]).toEqual([["en", "pl"], "pl"]);
+  });
+
+  it("a prompter with choose uses its answer even when select would answer differently", async () => {
+    const dir = join(tmp, "acme-shop");
+    const prompter = {
+      select: async (question: string) => {
+        if (question === LANGUAGES) return ["en", "pl"];
+        return ["en"];
+      },
+      choose: async () => "pl",
+      ask: async (_question: string, fallback: string) => fallback,
+      confirm: async (_question: string, fallback: boolean) => fallback,
+    } as Prompter;
+
+    await create(opts({ target: dir, yes: false, prompter }));
+
+    expect((await stateOf(dir)).defaultLocale).toBe("pl");
+  });
+
+  it("a default outside two locales names both of them", async () => {
+    const dir = join(tmp, "acme-shop");
+
+    await expect(
+      create(opts({ target: dir, locales: ["de", "pl"], defaultLocale: "en" })),
+    ).rejects.toThrow(
+      new Error('default locale "en" is not in locales: de, pl'),
+    );
+  });
 });

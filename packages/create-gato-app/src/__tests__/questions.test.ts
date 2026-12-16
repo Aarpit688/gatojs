@@ -1663,4 +1663,31 @@ describe("collectAnswers: languages and the default language", () => {
     ]);
     await expect(answers).rejects.toBeInstanceOf(CancelledError);
   });
+
+  it("no shipped language and empty other codes pass the validator, then collectAnswers rejects empty locales", async () => {
+    const { answers, calls } = ask({ modules: [] }, [
+      { method: "multiselect", answer: [] },
+      { method: "text", answer: "" },
+    ]);
+    await expect(answers).rejects.toThrow(
+      new Error("locales must not be empty"),
+    );
+    const validate = validatorOf(callMatching(calls, /^Other language codes/));
+    expect(validate("")).toBeUndefined();
+  });
+
+  it("without en among the shipped locales nothing is preselected", async () => {
+    const { prompter, calls } = scriptedPrompter([
+      ...POLISH_ONLY,
+      ...AFTER_LOCALES,
+    ]);
+    await collectAnswers({
+      args: args({ modules: [] }),
+      slug: "acme-shop",
+      modules: MODULES,
+      shippedLocales: ["pl"],
+      prompter,
+    });
+    expect(callMatching(calls, /^Languages/).input.initialValues).toEqual([]);
+  });
 });

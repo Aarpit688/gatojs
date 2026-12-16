@@ -170,6 +170,20 @@ describe("parseCliArgs: --locales and --default-locale", () => {
     expect(() => parseCliArgs(["my-app", "--locales", value])).toThrow(message);
   });
 
+  it("two invalid codes are both reported in one message", () => {
+    expect(() => parseCliArgs(["my-app", "--locales", "EN,en_us"])).toThrow(
+      new Error(
+        'invalid locale "EN": use "en"; invalid locale "en_us": use "en-US"',
+      ),
+    );
+  });
+
+  it("a default outside two locales names both of them", () => {
+    expect(() =>
+      parseCliArgs(["my-app", "--locales", "de,pl", "--default-locale", "en"]),
+    ).toThrow(new Error('default locale "en" is not in locales: de, pl'));
+  });
+
   it.each(["en,en", "pl,en,pl"])("%s is rejected as a duplicate", (value) => {
     expect(() => parseCliArgs(["my-app", "--locales", value])).toThrow(
       "locales must not contain duplicates",

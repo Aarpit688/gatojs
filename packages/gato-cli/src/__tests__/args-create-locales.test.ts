@@ -36,6 +36,19 @@ describe("parseLocales", () => {
     );
   });
 
+  it.each([
+    [
+      "EN,en_us",
+      'invalid locale "EN": use "en"; invalid locale "en_us": use "en-US"',
+    ],
+    [
+      "en,EN,en",
+      'invalid locale "EN": use "en"; locales must not contain duplicates',
+    ],
+  ])("%j reports every problem in one message", (value, message) => {
+    expect(() => parseLocales(value)).toThrow(new Error(message));
+  });
+
   it.each(["", ","])("%j is rejected as empty", (value) => {
     expect(() => parseLocales(value)).toThrow("locales must not be empty");
   });

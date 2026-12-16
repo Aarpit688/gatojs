@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { USAGE } from "../args.js";
 import { run, type CliDeps } from "../cli.js";
 import type { FetchLike, HttpResponse } from "../github.js";
@@ -31,6 +31,20 @@ import {
   writeKit,
   writeLegacyKit,
 } from "./kit-fixture.js";
+
+// WHY: macOS lists a directory in name order, so the message listing is reversed to prove the wizard sorts the offered locales itself.
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...original,
+    readdir: (async (...args: Parameters<typeof original.readdir>) => {
+      const entries = await original.readdir(...args);
+      return String(args[0]).endsWith(join("src", "app", "messages"))
+        ? [...entries].reverse()
+        : entries;
+    }) as typeof original.readdir,
+  };
+});
 
 const SECRET = "ghp_SECRET_TOKEN_123";
 const NODE = "/usr/local/bin/node";
@@ -1205,6 +1219,39 @@ describe("run: locales passed to gato create", () => {
     expect([...offered].sort()).toEqual(["de", "en", "pl"]);
     expect(createArgs(h)).toContain("--locales=en,pl,cs");
     expect(createArgs(h)).toContain("--default-locale=pl");
+  });
+});
+
+describe("run: offered languages", () => {
+  it("offers only the .json message files of the checkout, in code point order", async () => {
+    const offered: string[][] = [];
+    const h = await harness({
+      script: [
+        { method: "multiselect", answer: [] },
+        {
+          method: "multiselect",
+          answer: (input: PromptInput) => {
+            offered.push((input.options ?? []).map((option) => option.value));
+            return ["en"];
+          },
+        },
+        { method: "text", answer: "" },
+        { method: "text", answer: "Sklep" },
+        { method: "text", answer: "" },
+        { method: "select", answer: "console" },
+        { method: "confirm", answer: false },
+      ],
+    });
+    const messagesDir = join(h.kitDir, "src", "app", "messages");
+    await writeFile(
+      join(messagesDir, "de.json"),
+      '{ "common": { "save": "Speichern" } }\n',
+    );
+    await writeFile(join(messagesDir, "README.md"), "# Messages\n");
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(offered).toEqual([["de", "en", "pl"]]);
   });
 });
 
