@@ -64,6 +64,12 @@ describe("parseLocalesArgs", () => {
     );
   });
 
+  it("an empty --default= value is rejected naming the option", () => {
+    expect(() => parseLocalesArgs(["de", "--default="])).toThrow(
+      new Error("Option --default needs a value"),
+    );
+  });
+
   it("an unknown option is rejected", () => {
     expect(() => parseLocalesArgs(["de", "--force"])).toThrow(
       "Unknown option: --force",

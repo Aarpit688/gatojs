@@ -140,6 +140,19 @@ describe("gato locales: default, shipped locales and generate output", () => {
     });
   });
 
+  it("reports every invalid code in one message joined by a semicolon", async () => {
+    const dir = await makeLocaleProject();
+    const stateBefore = await read(dir, STATE_PATH);
+
+    await expect(setLocales(dir, ["EN", "en_us"])).rejects.toThrow(
+      new Error(
+        'invalid locale "EN": use "en"; invalid locale "en_us": use "en-US"',
+      ),
+    );
+
+    expect(await read(dir, STATE_PATH)).toBe(stateBefore);
+  });
+
   it("rejects a default outside two locales with the full list", async () => {
     const dir = await makeLocaleProject();
 
