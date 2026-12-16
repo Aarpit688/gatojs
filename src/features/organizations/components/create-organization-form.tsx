@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
+import { homePath } from "@/shared/lib/app/home-path";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,7 @@ export function CreateOrganizationForm({
       toast.success(t("toast-created"));
       setName("");
       onCreated?.();
-      router.push("/dashboard");
+      router.push(homePath());
       router.refresh();
     } catch {
       toast.error(t("toast-generic-error"));

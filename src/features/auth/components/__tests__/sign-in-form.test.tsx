@@ -16,6 +16,7 @@ vi.mock("@/shared/lib/auth/client", () => ({
   },
 }));
 
+vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ push: mockPush }),
   Link: ({

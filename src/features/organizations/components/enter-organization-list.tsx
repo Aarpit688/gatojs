@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
+import { homePath } from "@/shared/lib/app/home-path";
 import { Button } from "@/components/ui/button";
 import { enterOrganizationCommand } from "../services/commands/enter-organization-command";
 import type { SwitchableOrganization } from "../contracts/organization-switcher.types";
@@ -27,7 +28,7 @@ export function EnterOrganizationList({
         toast.error(result.error ?? t("toast-generic-error"));
         return;
       }
-      router.push("/dashboard");
+      router.push(homePath());
       router.refresh();
     } finally {
       setPendingId(null);

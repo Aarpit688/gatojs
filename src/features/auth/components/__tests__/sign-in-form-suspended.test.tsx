@@ -17,6 +17,7 @@ vi.mock("@/shared/lib/auth/client", () => ({
   authClient: { signIn: { email: mockSignIn } },
 }));
 
+vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ push: mockPush }),
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
