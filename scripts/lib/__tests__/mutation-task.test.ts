@@ -367,6 +367,76 @@ describe("mutateSpecs", () => {
     ).toEqual([`${file}:${line}-${line}`]);
     expect(mutateSpecs([file], new Map(), { allLines: false })).toEqual([file]);
   });
+
+  describe.each([
+    "src/{a,b}.ts",
+    "src/{a..b}.ts",
+    "src/{ab,cd}.ts",
+    "src/{,b}.ts",
+    "src/{a,}.ts",
+    "src/{a}{b,c}.ts",
+    "src/{x}a,b}.ts",
+  ])("for the unescapable brace path %s", (file) => {
+    const message = `cannot mutate ${file}: braces with "," or ".." cannot be escaped for Stryker`;
+
+    it("throws a clear error for a ranged spec", () => {
+      expect(() =>
+        mutateSpecs([file], new Map([[file, [{ start: 2, end: 3 }]]]), {
+          allLines: false,
+        }),
+      ).toThrow(new Error(message));
+    });
+
+    it("throws a clear error for an all-lines spec", () => {
+      expect(() => mutateSpecs([file], new Map(), { allLines: true })).toThrow(
+        new Error(message),
+      );
+    });
+  });
+
+  it.each([
+    ["src/{x}.ts", "src/[{]x[}].ts"],
+    ["src/a,b.ts", "src/a,b.ts"],
+    ["src/a..b.ts", "src/a..b.ts"],
+    ["src/a,b}.ts", "src/a,b[}].ts"],
+    ["src/{a,b.ts", "src/[{]a,b.ts"],
+    ["src/{a.b}.ts", "src/[{]a.b[}].ts"],
+  ])("escapes %s without throwing as %s", (file, expected) => {
+    expect(
+      mutateSpecs([file], new Map([[file, [{ start: 2, end: 3 }]]]), {
+        allLines: false,
+      }),
+    ).toEqual([`${expected}:2-3`]);
+    expect(mutateSpecs([file], new Map(), { allLines: true })).toEqual([
+      expected,
+    ]);
+  });
+
+  const segmentWithSeparators = fc.string({
+    unit: fc.constantFrom(..."ab,.{}[]"),
+    minLength: 1,
+    maxLength: 8,
+  });
+
+  test.prop([fc.array(segmentWithSeparators, { minLength: 1, maxLength: 3 })])(
+    "either refuses the path with the brace error or gives Stryker a literal pattern for it",
+    (segments) => {
+      const file = `${segments.join("/")}.ts`;
+      let spec: string | undefined;
+      try {
+        [spec] = mutateSpecs([file], new Map(), { allLines: true });
+      } catch (error) {
+        expect(error).toEqual(
+          new Error(
+            `cannot mutate ${file}: braces with "," or ".." cannot be escaped for Stryker`,
+          ),
+        );
+        return;
+      }
+      expect(strykerSeesGlob(`${spec}:2-3`)).toBe(false);
+      expect(strykerMatches(spec, file)).toBe(true);
+    },
+  );
 });
 
 describe("taskStrykerConfig", () => {
