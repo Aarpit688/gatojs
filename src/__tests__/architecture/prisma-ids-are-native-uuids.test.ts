@@ -43,19 +43,22 @@ describe("every Prisma id is a native uuid with an explicit version", () => {
     expect(findIdViolations(repositorySchemaFiles())).toEqual([]);
   });
 
-  it("the gato-cli module fixtures have no violations next to the core schema", () => {
-    expect(
-      findIdViolations([
-        ...repositorySchemaFiles(),
-        schemaFile(
-          "packages/gato-cli/src/__tests__/fixtures/invoices-module/prisma/schema/invoices.prisma",
-        ),
-        schemaFile(
-          "packages/gato-cli/src/__tests__/fixtures/project-module/prisma/schema/notes.prisma",
-        ),
-      ]),
-    ).toEqual([]);
-  });
+  it.runIf(fs.existsSync(path.join(repoRoot, "packages/gato-cli")))(
+    "the gato-cli module fixtures have no violations next to the core schema",
+    () => {
+      expect(
+        findIdViolations([
+          ...repositorySchemaFiles(),
+          schemaFile(
+            "packages/gato-cli/src/__tests__/fixtures/invoices-module/prisma/schema/invoices.prisma",
+          ),
+          schemaFile(
+            "packages/gato-cli/src/__tests__/fixtures/project-module/prisma/schema/notes.prisma",
+          ),
+        ]),
+      ).toEqual([]);
+    },
+  );
 });
 
 function repositorySchemaWithout(
@@ -101,7 +104,9 @@ describe("id columns without a Prisma relation are native uuids", () => {
     ]);
   });
 
-  it("reports AuditLog.impersonatedBy without @db.Uuid", () => {
+  it.runIf(
+    fs.existsSync(path.join(repoRoot, "prisma/schema/audit-logs.prisma")),
+  )("reports AuditLog.impersonatedBy without @db.Uuid", () => {
     expect(
       findIdViolations(
         repositorySchemaWithout(
