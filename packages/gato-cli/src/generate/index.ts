@@ -1,7 +1,8 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { applyModuleScripts } from "../assemble/package-json.js";
 import { compareCodePoint } from "../compare.js";
+import { LOCALE_CODE } from "../manifest/locale-code.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
 import { readState, registeredModules } from "../manifest/state.js";
@@ -62,11 +63,31 @@ async function readIfExists(path: string): Promise<string | null> {
   });
 }
 
+async function messageLocales(
+  projectDir: string,
+  projectLocales: readonly string[],
+): Promise<string[]> {
+  const files = await readdir(join(projectDir, "src", "app", "messages")).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return [];
+      }
+      throw error;
+    },
+  );
+  const onDisk = files
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => file.slice(0, -".json".length))
+    .filter((code) => LOCALE_CODE.test(code) && !projectLocales.includes(code))
+    .sort(compareCodePoint);
+  return [...projectLocales, ...onDisk];
+}
+
 async function detectFeature(
   projectDir: string,
   name: string,
   version: string,
-  configuredLocales: string[],
+  configuredLocales: readonly string[],
 ): Promise<RegistryModule> {
   const base = join(projectDir, "src", "features", name);
   const locales: string[] = [];
@@ -102,7 +123,7 @@ async function detectFeature(
 async function featureEntries(
   projectDir: string,
   manifests: { files: string[]; version: string }[],
-  configuredLocales: string[],
+  configuredLocales: readonly string[],
 ): Promise<RegistryModule[]> {
   const seen = new Set<string>();
   const entries: RegistryModule[] = [];
@@ -136,8 +157,9 @@ export async function generate(
 ): Promise<{ changed: string[]; skillLinks: SkillLinkReport }> {
   const state = await readState(projectDir);
   const manifests = registeredModules(state);
-  const features = await featureEntries(projectDir, manifests, state.locales);
-  const registry = renderRegistry(features, state.locales, {
+  const loaderLocales = await messageLocales(projectDir, state.locales);
+  const features = await featureEntries(projectDir, manifests, loaderLocales);
+  const registry = renderRegistry(features, loaderLocales, {
     hasGatoConfig: await exists(join(projectDir, GATO_CONFIG_FILE)),
     hasGatoComponents: await exists(join(projectDir, GATO_COMPONENTS_FILE)),
     hasGatoMessages: await exists(join(projectDir, GATO_MESSAGES_FILE)),
@@ -151,8 +173,8 @@ export async function generate(
     [SERVER_REGISTRY, registry.server],
     [CLIENT_REGISTRY, registry.client],
     [DEVTOOLS_FILE, registry.devtools],
-    [LOCALES_FILE, renderLocales(state.locales)],
-    [MESSAGES_TYPE_FILE, renderMessagesType(features, state.locales)],
+    [LOCALES_FILE, renderLocales(state.locales, state.defaultLocale)],
+    [MESSAGES_TYPE_FILE, renderMessagesType(features, loaderLocales)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)],
   ] as const) {
