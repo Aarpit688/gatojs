@@ -350,7 +350,8 @@ describe("update: kit zmienił plik, projekt nie", () => {
     const after = await readState(setup.dir);
     expect(after.kitRepo).toBe(before.kitRepo);
     expect(after.project).toEqual({ name: "App", slug: "app" });
-    expect(after.locales).toEqual(["pl", "en"]);
+    expect(after.locales).toEqual(["en"]);
+    expect(after.defaultLocale).toBe("en");
     expect(runner).toHaveBeenCalledTimes(1);
     expect(runner).toHaveBeenCalledWith("npm", ["install"], setup.dir);
     const registry = await read(setup.dir, "src/modules.generated.ts");

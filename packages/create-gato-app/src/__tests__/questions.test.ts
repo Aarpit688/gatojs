@@ -46,6 +46,7 @@ const BASE: CreateCliArgs = {
   source: null,
   modules: null,
   locales: null,
+  defaultLocale: null,
   title: null,
   adminEmail: null,
   yes: false,
