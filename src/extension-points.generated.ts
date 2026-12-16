@@ -38,6 +38,7 @@ export const extensionPoints = {
     { key: "app.header.actions", module: "app", stability: "stable", description: "Server actions in the app header, rendered with the organization id" },
     { key: "app.root", module: "app", stability: "experimental", description: "End of every page, once (public modules only). Contributions render for anonymous visitors: a component must not read the session to show user data here." },
     { key: "app.sidebar.footer", module: "app", stability: "experimental", description: "Server contributions under the user menu of the app sidebar, rendered with the organization id" },
+    { key: "app.user-menu", module: "app", stability: "experimental", description: "Client items in the user menu of the app sidebar, between the email and Sign out" },
     { key: "auth.footer", module: "auth", stability: "experimental", description: "Footer of the sign-in, sign-up and password pages. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
     { key: "dashboard.sections", module: "dashboard", stability: "stable", description: "Server sections under the dashboard heading, rendered with the organization id" },
     { key: "organizations.settings.sections", module: "organizations", stability: "experimental", description: "Server sections on the organization settings page, rendered with the organization id" },
@@ -136,7 +137,7 @@ export const extensionPoints = {
 
 export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "organizations" | "storage" | "uploads" | "users";
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
-export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
+export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.sessions-revoked" | "users.unbanned";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-role" | "users.start-impersonation" | "users.unban";
