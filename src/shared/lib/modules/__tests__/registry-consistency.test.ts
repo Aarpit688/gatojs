@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { clientModules } from "@/modules.client.generated";
@@ -69,7 +70,24 @@ describe("spójność rejestru modułów", () => {
   });
 
   it("rejestr komunikatów ma wszystkie języki z konfiguracji", () => {
-    expect(Object.keys(moduleMessages).sort()).toEqual([...locales].sort());
+    expect(Object.keys(moduleMessages)).toEqual(
+      expect.arrayContaining([...locales]),
+    );
+  });
+
+  it("the message registry adds only locales with a core message file on disk", () => {
+    const extraLocales = Object.keys(moduleMessages).filter(
+      (locale) => !locales.includes(locale),
+    );
+
+    expect(
+      extraLocales.filter(
+        (locale) =>
+          !existsSync(
+            path.join(repoRoot, "src/app/messages", `${locale}.json`),
+          ),
+      ),
+    ).toEqual([]);
   });
 
   describe.each(locales)("język %s", (locale) => {
