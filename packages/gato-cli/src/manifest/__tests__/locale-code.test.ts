@@ -33,6 +33,10 @@ describe("localeCodeProblem", () => {
       'invalid locale "zh-Hant-TW": use a language code like "en" or "pt-BR"',
     ],
     ["pl ", 'invalid locale "pl ": use a language code like "en" or "pt-BR"'],
+    [
+      "pt-br-x",
+      'invalid locale "pt-br-x": use a language code like "en" or "pt-BR"',
+    ],
   ])("rejects %j with %s", (code, problem) => {
     expect(localeCodeProblem(code)).toBe(problem);
   });

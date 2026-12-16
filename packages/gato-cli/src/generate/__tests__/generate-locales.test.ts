@@ -258,6 +258,19 @@ describe("generate: message loaders for every locale with message files on disk"
     expect(await read(dir, MESSAGES_TYPE_FILE)).not.toContain("backup");
   });
 
+  it("a message file that is not .json gives no loader: de.yaml", async () => {
+    const dir = await copyFixture("minimal");
+    await setState(dir, { locales: ["pl", "en"] });
+    await put(dir, "src/app/messages/de.yaml", "title: Anmelden\n");
+
+    await generate(dir);
+
+    const registry = await read(dir, SERVER_REGISTRY);
+    expect(registry).not.toContain("de.yaml");
+    expect(registry).not.toMatch(/^ {2}de:/m);
+    expect(await read(dir, MESSAGES_TYPE_FILE)).not.toContain("coreDe");
+  });
+
   it("a module file for a locale without a core file on disk or in locales gets no loader", async () => {
     const dir = await copyFixture("minimal");
     await setState(dir, { locales: ["pl"] });

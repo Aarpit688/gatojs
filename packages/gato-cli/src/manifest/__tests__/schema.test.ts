@@ -414,6 +414,23 @@ describe("stateSchema: locale codes and defaultLocale", () => {
     ]);
   });
 
+  it("reports a defaultLocale outside locales on the defaultLocale path", () => {
+    const result = stateSchema.safeParse({
+      ...base,
+      locales: ["de"],
+      defaultLocale: "fr",
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["defaultLocale"]);
+  });
+
+  it("lists every locale separated by a comma when defaultLocale is outside them", () => {
+    expect(
+      issueMessages({ locales: ["de", "en"], defaultLocale: "fr" }),
+    ).toEqual(['defaultLocale "fr" is not in locales: de, en']);
+  });
+
   it("rejects a defaultLocale outside the default locales: de without locales", () => {
     expect(
       stateSchema.safeParse({ ...base, defaultLocale: "de" }).success,
