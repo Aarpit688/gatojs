@@ -490,9 +490,6 @@ describe("next config", () => {
   );
 });
 
-const ALIAS_MESSAGE =
-  "next.config.ts loads this file without the @/ alias; use a relative import";
-
 async function restrictedImports(code: string, filePath: string) {
   const messages = await lint("next", code, filePath);
   return messages
@@ -513,7 +510,14 @@ describe("next config on files next.config.ts loads", () => {
           'import { env } from "@/env";\nexport const x = env;\n',
           filePath,
         ),
-      ).toEqual([{ line: 1, severity: 2, message: ALIAS_MESSAGE }]);
+      ).toEqual([
+        {
+          line: 1,
+          severity: 2,
+          message:
+            "'@/env' import is restricted from being used by a pattern. next.config.ts loads this file without the @/ alias; use a relative import",
+        },
+      ]);
     },
     SLOW,
   );
@@ -532,8 +536,18 @@ describe("next config on files next.config.ts loads", () => {
           "src/gato.next.ts",
         ),
       ).toEqual([
-        { line: 1, severity: 2, message: ALIAS_MESSAGE },
-        { line: 2, severity: 2, message: ALIAS_MESSAGE },
+        {
+          line: 1,
+          severity: 2,
+          message:
+            "'@/shared/lib/security-headers' import is restricted from being used by a pattern. next.config.ts loads this file without the @/ alias; use a relative import",
+        },
+        {
+          line: 2,
+          severity: 2,
+          message:
+            "'@/shared/config/project' import is restricted from being used by a pattern. next.config.ts loads this file without the @/ alias; use a relative import",
+        },
       ]);
     },
     SLOW,
