@@ -1,3 +1,8 @@
+import {
+  filledReport,
+  fillProjectLocales,
+  previewProjectFill,
+} from "../locales/project-fill.js";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import {
@@ -502,7 +507,20 @@ export async function update(
   });
   const installing = installingLines(added, target.manifests);
   if (options.dryRun) {
-    [...migrationSteps, ...installing, ...report].forEach((line) => log(line));
+    const sources = new Map(
+      plan.files
+        .filter((file) => file.content !== null && file.action !== "conflict")
+        .map((file) => [file.path, (file.content as Buffer).toString("utf8")]),
+    );
+    const preview = plan.files.some((file) => file.action === "conflict")
+      ? []
+      : await previewProjectFill(projectDir, state, sources);
+    [
+      ...migrationSteps,
+      ...installing,
+      ...report,
+      ...filledReport(preview),
+    ].forEach((line) => log(line));
     return { exitCode: 0 };
   }
 
@@ -566,6 +584,10 @@ export async function update(
     [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
+  const filled = await fillProjectLocales(
+    projectDir,
+    (await readProjectState(projectDir)).state,
+  );
   try {
     await generate(projectDir);
   } catch (error) {
@@ -581,6 +603,7 @@ export async function update(
       { cause: error },
     );
   }
+  filledReport(filled).forEach((line) => log(line));
   successHints(base, target).forEach((line) => log(line));
   if (migrating) {
     [...(await leftoverLines(projectDir)), ...undoLines].forEach((line) =>

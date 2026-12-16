@@ -1,3 +1,4 @@
+import { fillProjectLocales } from "../locales/project-fill.js";
 import { existsSync } from "node:fs";
 import {
   lstat,
@@ -240,6 +241,8 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
     });
     throw error;
   }
+  const filled = await fillProjectLocales(projectDir, { ...state, modules });
+  filled.forEach((line) => log(line));
   await generate(projectDir);
 
   if (options.install) {

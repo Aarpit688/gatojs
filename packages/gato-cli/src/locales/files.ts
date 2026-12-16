@@ -102,11 +102,16 @@ function parseMessages(raw: string, path: string): unknown {
 
 export type PlannedWrite = { path: string; content: string; report: string };
 
+export type SourceOverrides = ReadonlyMap<string, string>;
+
 async function planFill(
   projectDir: string,
   file: LocaleMessageFile,
+  overrides: SourceOverrides,
 ): Promise<PlannedWrite | null> {
-  const source = await readIfExists(join(projectDir, file.source));
+  const source =
+    overrides.get(file.source) ??
+    (await readIfExists(join(projectDir, file.source)));
   if (source === null) {
     throw new Error(
       `Missing ${file.source}: the English messages are the source for other locales`,
@@ -136,6 +141,7 @@ export async function planLocaleFill(
   projectDir: string,
   state: GatoState,
   locale: string,
+  overrides: SourceOverrides = new Map(),
 ): Promise<PlannedWrite[]> {
   const files = await localeMessageFiles(projectDir, state, locale);
   const planned: PlannedWrite[] = [];
@@ -143,7 +149,7 @@ export async function planLocaleFill(
     if (file.shipped || file.path === file.source) {
       continue;
     }
-    const write = await planFill(projectDir, file);
+    const write = await planFill(projectDir, file, overrides);
     if (write !== null) {
       planned.push(write);
     }
