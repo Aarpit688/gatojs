@@ -105,6 +105,7 @@ export type LocaleProjectOptions = {
   locales?: string[];
   defaultLocale?: string;
   extraShipped?: Record<string, string>;
+  hashes?: { core: Record<string, string>; demo: Record<string, string> };
 };
 
 export async function makeLocaleProject(
@@ -143,12 +144,12 @@ export async function makeLocaleProject(
           "src/features/auth/**",
           "src/features/missing/**",
         ]),
-        files: coreFiles,
+        files: options.hashes?.core ?? coreFiles,
       },
       demo: {
         version: "1.0.0",
         manifest: manifest("demo", ["src/features/demo/**"]),
-        files: demoFiles,
+        files: options.hashes?.demo ?? demoFiles,
       },
     },
     projectModules: {

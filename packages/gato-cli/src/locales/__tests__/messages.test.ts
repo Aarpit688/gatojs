@@ -94,10 +94,31 @@ describe("fillMessages", () => {
     expect(target).toEqual({ b: { c: "Cde" } });
   });
 
-  it("fills a nested key missing inside an existing namespace", () => {
+  it("fills a nested key missing inside an existing namespace and reports its dotted path", () => {
     expect(
-      fillMessages({ b: { c: "C", d: "D" } }, { b: { c: "Cde" } }).messages,
-    ).toEqual({ b: { c: "Cde", d: "D" } });
+      fillMessages({ b: { c: "C", d: "D" } }, { b: { c: "Cde" } }),
+    ).toEqual({ messages: { b: { c: "Cde", d: "D" } }, filled: ["b.d"] });
+  });
+
+  it("reports every leaf of a missing namespace by its dotted path", () => {
+    expect(fillMessages({ b: { c: "C", d: "D" } }, {})).toEqual({
+      messages: { b: { c: "C", d: "D" } },
+      filled: ["b.c", "b.d"],
+    });
+  });
+
+  it("copies a null source leaf as a missing key", () => {
+    expect(fillMessages({ a: null, b: "B" }, { b: "Bde" })).toEqual({
+      messages: { a: null, b: "Bde" },
+      filled: ["a"],
+    });
+  });
+
+  it("keeps a null target value over a source namespace", () => {
+    expect(fillMessages({ a: { b: "B" } }, { a: null })).toEqual({
+      messages: { a: null },
+      filled: [],
+    });
   });
 
   test.prop([treeArbitrary, treeArbitrary])(
