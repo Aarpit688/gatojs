@@ -729,3 +729,143 @@ describe("scripts/mutation-gate.ts in a project", () => {
     TIMEOUT,
   );
 });
+
+describe("scripts/mutation-gate.ts run from a package directory of the GatoJS repository", () => {
+  const PACKAGE = "packages/pkg";
+  const SURVIVOR_LINE =
+    "Untested mutant in a critical file: src/manifest/x.ts:2 ConditionalExpression „a > 0” → „true” (Survived)";
+
+  const packageReport = {
+    files: {
+      "src/manifest/x.ts": { source: SOURCE, mutants: [survivingCondition] },
+    },
+  };
+
+  const packageAllowed = {
+    file: "src/manifest/x.ts",
+    mutator: "ConditionalExpression",
+    original: "a > 0",
+    replacement: "true",
+    reason: "covered by the package suite",
+  };
+
+  const packageDir = () => path.join(workDir, PACKAGE);
+
+  const writePackageJson = (name: string, value: unknown) => {
+    writeReportAt(`${PACKAGE}/${name}`, value);
+  };
+
+  const runInPackage = (...args: string[]) => {
+    const result = spawnSync(tsx, [script, ...args], {
+      cwd: packageDir(),
+      encoding: "utf8",
+      timeout: TIMEOUT,
+    });
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+    };
+  };
+
+  beforeEach(() => {
+    spawnSync("git", ["init", "-q", "-b", "main"], { cwd: workDir });
+    writeJson("mutation-gate.json", { critical: [], allowed: [] });
+    writePackageJson("package.json", { name: "pkg" });
+  });
+
+  it(
+    "exits 1 for a surviving mutant in a file critical in the package's mutation-gate.json",
+    () => {
+      writePackageJson("mutation-gate.json", {
+        critical: ["src/manifest/"],
+        allowed: [],
+      });
+      writePackageJson("report.json", packageReport);
+
+      const result = runInPackage(path.join(packageDir(), "report.json"));
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(SURVIVOR_LINE);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reads the default reports of the package and exits 1 for a survivor",
+    () => {
+      writePackageJson("mutation-gate.json", {
+        critical: ["src/manifest/"],
+        allowed: [],
+      });
+      writePackageJson("reports/mutation-task/mutation.json", packageReport);
+
+      const result = runInPackage();
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(SURVIVOR_LINE);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "passes with the OK line when the package's mutation-gate.json allows the survivor",
+    () => {
+      writeJson("mutation-gate.json", {
+        critical: ["src/manifest/"],
+        allowed: [],
+      });
+      writePackageJson("mutation-gate.json", {
+        critical: ["src/manifest/"],
+        allowed: [packageAllowed],
+      });
+      writePackageJson("report.json", packageReport);
+      const reportPath = path.join(packageDir(), "report.json");
+
+      const result = runInPackage(reportPath);
+
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        `Mutation gate: OK (reports: ${reportPath}).\n`,
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "does not treat the package as a light-mode project",
+    () => {
+      writePackageJson("mutation-gate.json", {
+        critical: ["src/manifest/"],
+        allowed: [],
+      });
+      writePackageJson("report.json", packageReport);
+
+      const result = runInPackage(path.join(packageDir(), "report.json"));
+
+      expect(result.stdout).not.toContain("task mode: light");
+      expect(result.stdout).not.toContain("nothing to check");
+      expect(result.stderr).not.toContain("is ignored in a project");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "still exits 1 from the repository root of a git repository",
+    () => {
+      writeJson("mutation-gate.json", {
+        critical: ["src/shared/lib/auth/"],
+        allowed: [],
+      });
+
+      const result = runGate(gatoAndProjectFileReport);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "Untested mutant in a critical file: src/shared/lib/auth/x.ts:2 ConditionalExpression „a > 0” → „true” (Survived)",
+      );
+    },
+    TIMEOUT,
+  );
+});

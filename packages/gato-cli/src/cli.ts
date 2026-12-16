@@ -19,6 +19,7 @@ const COMMANDS = [
   "list",
   "update",
   "generate",
+  "locales",
   "doctor",
   "eject",
 ];
@@ -35,6 +36,8 @@ export function usage(distribution: CliDistribution): string {
     `  ${name} list [--source <path|url>]`,
     `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${name} generate`,
+    `  ${name} locales [<codes>] [--default <code>]`,
+    `  ${name} locales fill <code>`,
     `  ${name} doctor --files | --jobs | --agents`,
     `  ${name} eject <file> --reason "<why>"`,
     `  ${name} eject --undo <file> [--source <path|url>]`,
