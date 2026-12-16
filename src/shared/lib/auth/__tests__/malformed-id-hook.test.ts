@@ -203,6 +203,9 @@ describe("malformed ids on /admin/ban-user", () => {
     mockPrisma.user.findUnique.mockClear();
     mockPrisma.session.findFirst.mockClear();
     mockPrisma.session.findUnique.mockClear();
+    mockPrisma.session.findMany.mockClear();
+    mockPrisma.member.findFirst.mockClear();
+    mockPrisma.invitation.findFirst.mockClear();
 
     const response = await post(
       "/admin/ban-user",
