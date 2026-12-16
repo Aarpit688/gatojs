@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { test, fc } from "@fast-check/vitest";
 import { auditLogFiltersSchema } from "../audit-log.schemas";
@@ -55,13 +56,13 @@ describe("auditLogFiltersSchema", () => {
 
   it("przekazuje filtry tekstowe", () => {
     const parsed = auditLogFiltersSchema.parse({
-      userId: "u1",
+      userId: testId("u1"),
       action: "member.invited",
       entityType: "delivery",
       entityId: "123",
     });
     expect(parsed).toMatchObject({
-      userId: "u1",
+      userId: testId("u1"),
       action: "member.invited",
       entityType: "delivery",
       entityId: "123",
@@ -118,13 +119,11 @@ describe("auditLogFiltersSchema: sortDir, przycinanie i wejścia spoza obiektu",
       action: "  member.invited  ",
       entityType: " delivery ",
       entityId: " 123 ",
-      userId: " u1 ",
     });
     expect(parsed).toMatchObject({
       action: "member.invited",
       entityType: "delivery",
       entityId: "123",
-      userId: "u1",
     });
   });
 

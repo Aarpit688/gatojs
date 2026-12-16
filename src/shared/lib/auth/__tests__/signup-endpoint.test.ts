@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockPrisma, mockEnv } = vi.hoisted(() => ({
@@ -136,13 +137,16 @@ describe("auth.api.signUpEmail", () => {
 
   it("rejestracja z zaproszeniem dołącza do organizacji zaproszenia i akceptuje zaproszenie", async () => {
     mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: "inv-1",
+      id: testId("inv-1"),
       organizationId: "org-invited",
       role: "admin",
     });
 
     await auth.api.signUpEmail({
-      body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+      body: {
+        ...signupBody,
+        invitationId: testId("inv-1"),
+      } as typeof signupBody,
     });
 
     expect(mockPrisma.member.create).toHaveBeenCalledWith({
@@ -153,7 +157,7 @@ describe("auth.api.signUpEmail", () => {
       },
     });
     expect(mockPrisma.invitation.update).toHaveBeenCalledWith({
-      where: { id: "inv-1" },
+      where: { id: testId("inv-1") },
       data: { status: "accepted" },
     });
     expect(mockPrisma.organization.findFirst).not.toHaveBeenCalled();
@@ -161,21 +165,24 @@ describe("auth.api.signUpEmail", () => {
 
   it("publiczna rejestracja wyłączona: ważne zaproszenie przepuszcza bramkę", async () => {
     mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: "inv-1",
+      id: testId("inv-1"),
       organizationId: "org-invited",
       role: "member",
     });
 
     await expect(
       auth.api.signUpEmail({
-        body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-1"),
+        } as typeof signupBody,
       }),
     ).resolves.toMatchObject({ user: { id: "user-new" } });
 
     expect(mockPrisma.invitation.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          id: "inv-1",
+          id: testId("inv-1"),
           email: { equals: signupBody.email, mode: "insensitive" },
           status: "pending",
         }),
@@ -189,7 +196,10 @@ describe("auth.api.signUpEmail", () => {
 
     await expect(
       auth.api.signUpEmail({
-        body: { ...signupBody, invitationId: "inv-x" } as typeof signupBody,
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-x"),
+        } as typeof signupBody,
       }),
     ).rejects.toMatchObject({
       statusCode: 403,

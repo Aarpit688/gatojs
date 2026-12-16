@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -99,7 +100,7 @@ const MEMBER = { ...MEMBER_CONTEXT, ...NOT_IMPERSONATING };
 const CONFIRMATION = { serviceModeConfirmed: true, organizationId: ORG_ID };
 
 const TARGET_ROW = (role: string) => ({
-  id: "u-target",
+  id: testId("u-target"),
   email: "target@example.com",
   name: "Target",
   role,
@@ -231,7 +232,7 @@ beforeEach(() => {
   translationState.locale = "pl";
   translationState.reject = false;
   mockEnv.ADMIN_IMPERSONATION = false;
-  mockDefaultOrganization.mockResolvedValue("org-a");
+  mockDefaultOrganization.mockResolvedValue(testId("org-a"));
   mockImpersonateUser.mockImplementation(async () => {
     scopeSeen.push(readImpersonationStart()?.reason);
     return { headers: START_RESPONSE_HEADERS, response: { user: {} } };
@@ -242,15 +243,18 @@ beforeEach(() => {
 describe("users.start-impersonation: success", () => {
   it("a superadmin in confirmed service mode starts on a user: result, scoped reason, cookies forwarded", async () => {
     const result = await startImpersonationCommand(
-      { userId: "u-target", reason: "TICKET-42" },
+      { userId: testId("u-target"), reason: "TICKET-42" },
       CONFIRMATION,
     );
 
-    expect(result).toEqual({ success: true, data: { userId: "u-target" } });
+    expect(result).toEqual({
+      success: true,
+      data: { userId: testId("u-target") },
+    });
     expect(mockImpersonateUser).toHaveBeenCalledTimes(1);
     expect(mockImpersonateUser).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: { userId: "u-target" },
+        body: { userId: testId("u-target") },
         returnHeaders: true,
       }),
     );
@@ -264,16 +268,19 @@ describe("users.start-impersonation: success", () => {
     signIn(SUPERADMIN_OF_ORG);
 
     const result = await startImpersonationCommand({
-      userId: "u-target",
+      userId: testId("u-target"),
       reason: "TICKET-42",
     });
 
-    expect(result).toEqual({ success: true, data: { userId: "u-target" } });
+    expect(result).toEqual({
+      success: true,
+      data: { userId: testId("u-target") },
+    });
   });
 
   it("the reason is trimmed before it enters the scope", async () => {
     await startImpersonationCommand(
-      { userId: "u-target", reason: "  TICKET-42  " },
+      { userId: testId("u-target"), reason: "  TICKET-42  " },
       CONFIRMATION,
     );
 
@@ -285,10 +292,10 @@ describe("users.start-impersonation: success", () => {
 
     await expect(
       startImpersonationCommand(
-        { userId: "u-target", reason: "TICKET-1" },
+        { userId: testId("u-target"), reason: "TICKET-1" },
         CONFIRMATION,
       ),
-    ).resolves.toEqual({ success: true, data: { userId: "u-target" } });
+    ).resolves.toEqual({ success: true, data: { userId: testId("u-target") } });
   });
 
   it("an admin with ADMIN_IMPERSONATION on starts on a user", async () => {
@@ -296,18 +303,24 @@ describe("users.start-impersonation: success", () => {
     signIn(ADMIN);
 
     await expect(
-      startImpersonationCommand({ userId: "u-target", reason: "TICKET-1" }),
-    ).resolves.toEqual({ success: true, data: { userId: "u-target" } });
+      startImpersonationCommand({
+        userId: testId("u-target"),
+        reason: "TICKET-1",
+      }),
+    ).resolves.toEqual({ success: true, data: { userId: testId("u-target") } });
     expect(mockImpersonateUser).toHaveBeenCalledTimes(1);
   });
 
   it("a reason of exactly 500 characters succeeds", async () => {
     const result = await startImpersonationCommand(
-      { userId: "u-target", reason: "a".repeat(500) },
+      { userId: testId("u-target"), reason: "a".repeat(500) },
       CONFIRMATION,
     );
 
-    expect(result).toEqual({ success: true, data: { userId: "u-target" } });
+    expect(result).toEqual({
+      success: true,
+      data: { userId: testId("u-target") },
+    });
     expect(scopeSeen).toEqual(["a".repeat(500)]);
   });
 });
@@ -319,7 +332,7 @@ describe("users.start-impersonation: reason validation", () => {
       translationState.locale = locale;
 
       const result = await startImpersonationCommand(
-        { userId: "u-target", reason: "" },
+        { userId: testId("u-target"), reason: "" },
         CONFIRMATION,
       );
 
@@ -334,7 +347,7 @@ describe("users.start-impersonation: reason validation", () => {
       translationState.locale = locale;
 
       const result = await startImpersonationCommand(
-        { userId: "u-target", reason: "   " },
+        { userId: testId("u-target"), reason: "   " },
         CONFIRMATION,
       );
 
@@ -349,7 +362,7 @@ describe("users.start-impersonation: reason validation", () => {
       translationState.locale = locale;
 
       const result = await startImpersonationCommand(
-        { userId: "u-target", reason: "a".repeat(501) },
+        { userId: testId("u-target"), reason: "a".repeat(501) },
         CONFIRMATION,
       );
 
@@ -360,13 +373,13 @@ describe("users.start-impersonation: reason validation", () => {
 
   it.each([
     [{}],
-    [{ userId: "u-target" }],
+    [{ userId: testId("u-target") }],
     [{ reason: "TICKET-1" }],
     [{ userId: "", reason: "TICKET-1" }],
     [{ userId: 7, reason: "TICKET-1" }],
-    [{ userId: "u-target", reason: 7 }],
+    [{ userId: testId("u-target"), reason: 7 }],
     [null],
-    ["u-target"],
+    [testId("u-target")],
     [undefined],
   ])(
     "invalid input %j gives core.invalid-input and starts nothing",
@@ -403,7 +416,7 @@ describe("users.start-impersonation: who may start", () => {
       signIn(ADMIN);
 
       const result = await startImpersonationCommand({
-        userId: "u-target",
+        userId: testId("u-target"),
         reason: "TICKET-1",
       });
 
@@ -417,7 +430,7 @@ describe("users.start-impersonation: who may start", () => {
     signIn(ADMIN, "admin");
 
     const result = await startImpersonationCommand({
-      userId: "u-target",
+      userId: testId("u-target"),
       reason: "TICKET-1",
     });
 
@@ -437,7 +450,7 @@ describe("users.start-impersonation: who may start", () => {
       signIn(context, "superadmin");
 
       const result = await startImpersonationCommand(
-        { userId: "u-target", reason: "TICKET-1" },
+        { userId: testId("u-target"), reason: "TICKET-1" },
         CONFIRMATION,
       );
 
@@ -453,7 +466,7 @@ describe("users.start-impersonation: who may start", () => {
       signIn(MEMBER);
 
       const result = await startImpersonationCommand({
-        userId: "u-target",
+        userId: testId("u-target"),
         reason: "TICKET-1",
       });
 
@@ -466,7 +479,7 @@ describe("users.start-impersonation: who may start", () => {
     mockGetOrgContext.mockRejectedValue(new Error("NEXT_REDIRECT"));
 
     const outcome = await startImpersonationCommand(
-      { userId: "u-target", reason: "TICKET-1" },
+      { userId: testId("u-target"), reason: "TICKET-1" },
       CONFIRMATION,
     ).then(
       (result) => result,
@@ -486,12 +499,12 @@ describe("users.start-impersonation: refusals before the start", () => {
       mockDefaultOrganization.mockResolvedValue(null);
 
       const result = await startImpersonationCommand(
-        { userId: "u-target", reason: "TICKET-1" },
+        { userId: testId("u-target"), reason: "TICKET-1" },
         CONFIRMATION,
       );
 
       expect(result).toEqual(NO_ORGANIZATION[locale]);
-      expect(mockDefaultOrganization).toHaveBeenCalledWith("u-target");
+      expect(mockDefaultOrganization).toHaveBeenCalledWith(testId("u-target"));
       expectNothingStarted();
     },
   );
@@ -500,15 +513,15 @@ describe("users.start-impersonation: refusals before the start", () => {
     "a start inside an impersonation session gives core.impersonation-blocked in %s, even when the cached session says nothing",
     async (locale) => {
       translationState.locale = locale;
-      signIn({ ...ADMIN, impersonatedBy: "u-super" }, "user");
+      signIn({ ...ADMIN, impersonatedBy: testId("u-super") }, "user");
       mockEnv.ADMIN_IMPERSONATION = true;
       mockGetSession.mockResolvedValue({
-        user: { id: "a1", role: "admin" },
+        user: { id: testId("a1"), role: "admin" },
         session: {},
       });
 
       const result = await startImpersonationCommand({
-        userId: "u-target",
+        userId: testId("u-target"),
         reason: "TICKET-1",
       });
 
@@ -518,10 +531,13 @@ describe("users.start-impersonation: refusals before the start", () => {
   );
 
   it("a chained start is refused before the target is even read", async () => {
-    signIn({ ...ADMIN, impersonatedBy: "u-super" });
+    signIn({ ...ADMIN, impersonatedBy: testId("u-super") });
     mockEnv.ADMIN_IMPERSONATION = true;
 
-    await startImpersonationCommand({ userId: "u-target", reason: "TICKET-1" });
+    await startImpersonationCommand({
+      userId: testId("u-target"),
+      reason: "TICKET-1",
+    });
 
     expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
     expect(mockDefaultOrganization).not.toHaveBeenCalled();
@@ -533,11 +549,11 @@ describe("users.start-impersonation: refusals before the start", () => {
       translationState.locale = locale;
       mockPrisma.user.findUnique.mockResolvedValue({
         ...TARGET_ROW("superadmin"),
-        id: "s1",
+        id: testId("s1"),
       });
 
       const result = await startImpersonationCommand(
-        { userId: "s1", reason: "TICKET-1" },
+        { userId: testId("s1"), reason: "TICKET-1" },
         CONFIRMATION,
       );
 
@@ -553,7 +569,7 @@ describe("users.start-impersonation: refusals before the start", () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
       const result = await startImpersonationCommand(
-        { userId: "ghost", reason: "TICKET-1" },
+        { userId: testId("ghost"), reason: "TICKET-1" },
         CONFIRMATION,
       );
 
@@ -569,7 +585,7 @@ describe("users.start-impersonation: refusals before the start", () => {
       mockImpersonateUser.mockRejectedValue(new Error("auth down"));
 
       const result = await startImpersonationCommand(
-        { userId: "u-target", reason: "TICKET-1" },
+        { userId: testId("u-target"), reason: "TICKET-1" },
         CONFIRMATION,
       );
 
@@ -587,7 +603,7 @@ describe("users.start-impersonation: service mode", () => {
       translationState.locale = locale;
 
       const result = await startImpersonationCommand({
-        userId: "u-target",
+        userId: testId("u-target"),
         reason: "TICKET-1",
       });
 
@@ -599,8 +615,8 @@ describe("users.start-impersonation: service mode", () => {
 
   it("a confirmation for another organization is refused", async () => {
     const result = await startImpersonationCommand(
-      { userId: "u-target", reason: "TICKET-1" },
-      { serviceModeConfirmed: true, organizationId: "org-2" },
+      { userId: testId("u-target"), reason: "TICKET-1" },
+      { serviceModeConfirmed: true, organizationId: testId("org-2") },
     );
 
     expect(result).toEqual(SERVICE_MODE_RESULTS.pl);
@@ -609,7 +625,7 @@ describe("users.start-impersonation: service mode", () => {
 
   it("a confirmation that does not say it is confirmed is refused", async () => {
     const result = await startImpersonationCommand(
-      { userId: "u-target", reason: "TICKET-1" },
+      { userId: testId("u-target"), reason: "TICKET-1" },
       { serviceModeConfirmed: false, organizationId: ORG_ID },
     );
 
@@ -624,7 +640,7 @@ describe("users.start-impersonation: failure after the auth call", () => {
     mockImpersonateUser.mockRejectedValue(failureOfAuth);
 
     await startImpersonationCommand(
-      { userId: "u-target", reason: "TICKET-1" },
+      { userId: testId("u-target"), reason: "TICKET-1" },
       CONFIRMATION,
     );
 
@@ -632,8 +648,8 @@ describe("users.start-impersonation: failure after the auth call", () => {
       "[USERS] Impersonation start failed",
       expect.objectContaining({
         err: failureOfAuth,
-        actorUserId: "s1",
-        userId: "u-target",
+        actorUserId: testId("s1"),
+        userId: testId("u-target"),
       }),
     );
   });
@@ -646,7 +662,7 @@ describe("users.start-impersonation: failure after the auth call", () => {
       mockForwardAuthCookies.mockRejectedValue(failureOfCookies);
 
       const result = await startImpersonationCommand(
-        { userId: "u-target", reason: "TICKET-1" },
+        { userId: testId("u-target"), reason: "TICKET-1" },
         CONFIRMATION,
       );
 
@@ -655,8 +671,8 @@ describe("users.start-impersonation: failure after the auth call", () => {
         "[USERS] Impersonation start failed",
         expect.objectContaining({
           err: failureOfCookies,
-          actorUserId: "s1",
-          userId: "u-target",
+          actorUserId: testId("s1"),
+          userId: testId("u-target"),
         }),
       );
     },
@@ -666,12 +682,12 @@ describe("users.start-impersonation: failure after the auth call", () => {
     mockEnv.ADMIN_IMPERSONATION = true;
     mockGetOrgContext.mockResolvedValue(ADMIN);
     mockGetSession.mockResolvedValue({
-      user: { id: "a1", role: "user" },
+      user: { id: testId("a1"), role: "user" },
       session: {},
     });
 
     const result = await startImpersonationCommand({
-      userId: "u-target",
+      userId: testId("u-target"),
       reason: "TICKET-1",
     });
 
@@ -691,7 +707,7 @@ describe("users.start-impersonation: revoking the created session", () => {
     mockForwardAuthCookies.mockRejectedValue(new Error("cookies unavailable"));
 
     const result = await startImpersonationCommand(
-      { userId: "u-target", reason: "TICKET-1" },
+      { userId: testId("u-target"), reason: "TICKET-1" },
       CONFIRMATION,
     );
 
@@ -702,20 +718,20 @@ describe("users.start-impersonation: revoking the created session", () => {
   it("a failing forwardAuthCookies deletes exactly the created session by id", async () => {
     mockImpersonateUser.mockResolvedValue({
       headers: START_RESPONSE_HEADERS,
-      response: { session: { id: "s-1" } },
+      response: { session: { id: testId("s-1") } },
     });
     mockForwardAuthCookies.mockRejectedValue(new Error("cookies unavailable"));
     mockPrisma.session.deleteMany.mockResolvedValue({ count: 1 });
 
     const result = await startImpersonationCommand(
-      { userId: "u-target", reason: "TICKET-1" },
+      { userId: testId("u-target"), reason: "TICKET-1" },
       CONFIRMATION,
     );
 
     expect(result).toEqual(START_FAILED.pl);
     expect(mockPrisma.session.deleteMany).toHaveBeenCalledTimes(1);
     expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { id: "s-1" },
+      where: { id: testId("s-1") },
     });
   });
 
@@ -724,27 +740,35 @@ describe("users.start-impersonation: revoking the created session", () => {
     const revokeFailure = new Error("db down");
     mockImpersonateUser.mockResolvedValue({
       headers: START_RESPONSE_HEADERS,
-      response: { session: { id: "s-1" } },
+      response: { session: { id: testId("s-1") } },
     });
     mockForwardAuthCookies.mockRejectedValue(cookiesFailure);
     mockPrisma.session.deleteMany.mockRejectedValue(revokeFailure);
 
     const result = await startImpersonationCommand(
-      { userId: "u-target", reason: "TICKET-1" },
+      { userId: testId("u-target"), reason: "TICKET-1" },
       CONFIRMATION,
     );
 
     expect(result).toEqual(START_FAILED.pl);
     expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { id: "s-1" },
+      where: { id: testId("s-1") },
     });
     expect(logger.error).toHaveBeenCalledWith(
       "[USERS] Impersonation start failed",
-      { err: cookiesFailure, actorUserId: "s1", userId: "u-target" },
+      {
+        err: cookiesFailure,
+        actorUserId: testId("s1"),
+        userId: testId("u-target"),
+      },
     );
     expect(logger.error).toHaveBeenCalledWith(
       "[USERS] Impersonation session revoke failed",
-      { err: revokeFailure, actorUserId: "s1", userId: "u-target" },
+      {
+        err: revokeFailure,
+        actorUserId: testId("s1"),
+        userId: testId("u-target"),
+      },
     );
   });
 });

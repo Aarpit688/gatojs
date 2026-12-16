@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import { startImpersonationSchema } from "../user-impersonation.schemas";
@@ -13,17 +14,17 @@ describe("startImpersonationSchema", () => {
   it("trims the reason and keeps the user id", () => {
     expect(
       startImpersonationSchema.parse({
-        userId: "u-target",
+        userId: testId("u-target"),
         reason: "  TICKET-42  ",
       }),
-    ).toEqual({ userId: "u-target", reason: "TICKET-42" });
+    ).toEqual({ userId: testId("u-target"), reason: "TICKET-42" });
   });
 
   it.each(["", "   ", "\t\n "])(
     "rejects the blank reason %j with users.reason-required",
     (reason) => {
       const result = startImpersonationSchema.safeParse({
-        userId: "u-target",
+        userId: testId("u-target"),
         reason,
       });
 
@@ -35,7 +36,7 @@ describe("startImpersonationSchema", () => {
   it("accepts a reason of exactly 500 characters", () => {
     expect(
       startImpersonationSchema.safeParse({
-        userId: "u-target",
+        userId: testId("u-target"),
         reason: "a".repeat(500),
       }).success,
     ).toBe(true);
@@ -43,7 +44,7 @@ describe("startImpersonationSchema", () => {
 
   it("rejects a reason of 501 characters with users.reason-too-long", () => {
     const result = startImpersonationSchema.safeParse({
-      userId: "u-target",
+      userId: testId("u-target"),
       reason: "a".repeat(501),
     });
 
@@ -53,7 +54,7 @@ describe("startImpersonationSchema", () => {
 
   it("measures the length after trimming", () => {
     const result = startImpersonationSchema.safeParse({
-      userId: "u-target",
+      userId: testId("u-target"),
       reason: ` ${"a".repeat(500)} `,
     });
 
@@ -72,11 +73,14 @@ describe("startImpersonationSchema", () => {
       startImpersonationSchema.safeParse({ reason: "TICKET-1" }).success,
     ).toBe(false);
     expect(
-      startImpersonationSchema.safeParse({ userId: "u-target" }).success,
+      startImpersonationSchema.safeParse({ userId: testId("u-target") })
+        .success,
     ).toBe(false);
     expect(
-      startImpersonationSchema.safeParse({ userId: "u-target", reason: 7 })
-        .success,
+      startImpersonationSchema.safeParse({
+        userId: testId("u-target"),
+        reason: 7,
+      }).success,
     ).toBe(false);
   });
 
@@ -85,7 +89,10 @@ describe("startImpersonationSchema", () => {
   ])(
     "a non-blank reason up to 500 characters parses to its trimmed form",
     (reason) => {
-      const parsed = startImpersonationSchema.parse({ userId: "u", reason });
+      const parsed = startImpersonationSchema.parse({
+        userId: testId("u"),
+        reason,
+      });
 
       expect(parsed.reason).toBe(reason.trim());
       expect(parsed.reason.length).toBeGreaterThan(0);
@@ -99,7 +106,7 @@ describe("startImpersonationSchema", () => {
       fc.pre(reason.trim().length > 500);
 
       const result = startImpersonationSchema.safeParse({
-        userId: "u",
+        userId: testId("u"),
         reason,
       });
 
@@ -112,7 +119,7 @@ describe("startImpersonationSchema", () => {
     "any blank string is rejected as required",
     (reason) => {
       const result = startImpersonationSchema.safeParse({
-        userId: "u",
+        userId: testId("u"),
         reason,
       });
 

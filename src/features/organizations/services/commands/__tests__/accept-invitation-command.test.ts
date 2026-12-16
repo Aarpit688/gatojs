@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APIError } from "better-auth/api";
 
@@ -97,7 +98,7 @@ describe("acceptInvitationCommand", () => {
       session: { id: "session-1" },
     });
     mockAcceptInvitation.mockResolvedValue({
-      invitation: { id: "inv-1", organizationId: "org-1" },
+      invitation: { id: testId("inv-1"), organizationId: "org-1" },
       member: { id: "member-1", organizationId: "org-1" },
     });
     mockSetActiveOrganization.mockResolvedValue({ id: "org-1" });
@@ -111,7 +112,10 @@ describe("acceptInvitationCommand", () => {
       ["an id of 129 characters", { invitationId: "x".repeat(129) }],
       ["null", null],
       ["undefined", undefined],
-      ["a bare string", "inv-1"],
+      ["a bare string", testId("inv-1")],
+      ["a non-UUID id", { invitationId: "nie-istnieje" }],
+      ["a legacy text id", { invitationId: "inv-1" }],
+      ["a cuid", { invitationId: "clx0d9k2b0000abcd12345678" }],
     ])("rejects %s without any auth call", async (_label, input) => {
       const result = await acceptInvitationCommand(input);
 
@@ -119,9 +123,32 @@ describe("acceptInvitationCommand", () => {
       expect(allAuthCalls()).toBe(0);
     });
 
-    it("accepts an id of exactly 128 characters", async () => {
+    it("passes an upper-case invitation id to better-auth in lower case", async () => {
+      await acceptInvitationCommand({
+        invitationId: "87590A0B-B019-8FE3-A98A-A0A463001A0D",
+      });
+
+      expect(mockAcceptInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: { invitationId: "87590a0b-b019-8fe3-a98a-a0a463001a0d" },
+        }),
+      );
+    });
+
+    it("answers a malformed id in English with the invalid invitation code", async () => {
+      intlState.locale = "en";
+
       const result = await acceptInvitationCommand({
-        invitationId: "x".repeat(128),
+        invitationId: "nie-istnieje",
+      });
+
+      expect(result).toEqual(INVALID_EN);
+      expect(allAuthCalls()).toBe(0);
+    });
+
+    it("accepts a well-formed invitation id", async () => {
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-128"),
       });
 
       expect(result.success).toBe(true);
@@ -140,7 +167,7 @@ describe("acceptInvitationCommand", () => {
         mockGetSession.mockResolvedValue(session);
 
         const result = await acceptInvitationCommand({
-          invitationId: "inv-1",
+          invitationId: testId("inv-1"),
         });
 
         expect(result).toEqual(SIGN_IN_REQUIRED);
@@ -153,7 +180,9 @@ describe("acceptInvitationCommand", () => {
       const failure = new Error("session store down");
       mockGetSession.mockRejectedValue(failure);
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(ACCEPT_FAILED);
       expect(mockAcceptInvitation).not.toHaveBeenCalled();
@@ -169,7 +198,9 @@ describe("acceptInvitationCommand", () => {
     it("writes no error log when there is simply no signed-in user", async () => {
       mockGetSession.mockResolvedValue(null);
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(SIGN_IN_REQUIRED);
       expect(mockLogger.error).not.toHaveBeenCalled();
@@ -177,7 +208,7 @@ describe("acceptInvitationCommand", () => {
     });
 
     it("reads the session with the request headers", async () => {
-      await acceptInvitationCommand({ invitationId: "inv-1" });
+      await acceptInvitationCommand({ invitationId: testId("inv-1") });
 
       expect(mockGetSession).toHaveBeenCalledTimes(1);
       expect(mockGetSession.mock.calls[0]?.[0].headers).toBe(requestHeaders);
@@ -186,7 +217,9 @@ describe("acceptInvitationCommand", () => {
 
   describe("accepting", () => {
     it("accepts once, activates the accepted organization and returns its id", async () => {
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual({
         success: true,
@@ -195,7 +228,7 @@ describe("acceptInvitationCommand", () => {
       expect(mockAcceptInvitation).toHaveBeenCalledTimes(1);
       expect(mockAcceptInvitation).toHaveBeenCalledWith({
         headers: requestHeaders,
-        body: { invitationId: "inv-1" },
+        body: { invitationId: testId("inv-1") },
       });
       expect(mockSetActiveOrganization).toHaveBeenCalledTimes(1);
       expect(mockSetActiveOrganization).toHaveBeenCalledWith({
@@ -206,11 +239,13 @@ describe("acceptInvitationCommand", () => {
 
     it("activates the organization taken from the accept result, not a fixed one", async () => {
       mockAcceptInvitation.mockResolvedValue({
-        invitation: { id: "inv-9", organizationId: "org-9" },
+        invitation: { id: testId("inv-9"), organizationId: "org-9" },
         member: { id: "member-9", organizationId: "org-9" },
       });
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-9" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-9"),
+      });
 
       expect(result).toEqual({
         success: true,
@@ -223,7 +258,7 @@ describe("acceptInvitationCommand", () => {
     });
 
     it("checks the session before accepting and accepts before activating", async () => {
-      await acceptInvitationCommand({ invitationId: "inv-1" });
+      await acceptInvitationCommand({ invitationId: testId("inv-1") });
 
       const sessionOrder = mockGetSession.mock.invocationCallOrder[0] ?? 0;
       const acceptOrder = mockAcceptInvitation.mock.invocationCallOrder[0] ?? 0;
@@ -237,7 +272,9 @@ describe("acceptInvitationCommand", () => {
     it("fails with the generic message and does not activate when accepting rejects", async () => {
       mockAcceptInvitation.mockRejectedValue(new Error("INVITATION_EXPIRED"));
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(ACCEPT_FAILED);
       expect(mockSetActiveOrganization).not.toHaveBeenCalled();
@@ -249,11 +286,11 @@ describe("acceptInvitationCommand", () => {
       ["an empty object", {}],
       [
         "an invitation without an organization id",
-        { invitation: { id: "inv-1" } },
+        { invitation: { id: testId("inv-1") } },
       ],
       [
         "an empty organization id",
-        { invitation: { id: "inv-1", organizationId: "" } },
+        { invitation: { id: testId("inv-1"), organizationId: "" } },
       ],
     ])(
       "fails with the generic message and never activates when accepting resolves with %s",
@@ -261,7 +298,7 @@ describe("acceptInvitationCommand", () => {
         mockAcceptInvitation.mockResolvedValue(accepted);
 
         const result = await acceptInvitationCommand({
-          invitationId: "inv-1",
+          invitationId: testId("inv-1"),
         });
 
         expect(result).toEqual(ACCEPT_FAILED);
@@ -275,11 +312,11 @@ describe("acceptInvitationCommand", () => {
     it("logs one warning without the invitation id when accepting rejects", async () => {
       mockAcceptInvitation.mockRejectedValue(new Error("INVITATION_EXPIRED"));
 
-      await acceptInvitationCommand({ invitationId: "inv-secret-1" });
+      await acceptInvitationCommand({ invitationId: testId("inv-secret-1") });
 
       expect(mockLogger.warn).toHaveBeenCalledTimes(1);
       expect(loggedText(mockLogger.warn.mock.calls)).not.toContain(
-        "inv-secret-1",
+        testId("inv-secret-1"),
       );
       expect(mockLogger.error).not.toHaveBeenCalled();
     });
@@ -288,7 +325,7 @@ describe("acceptInvitationCommand", () => {
       const failure = new Error("INVITATION_EXPIRED");
       mockAcceptInvitation.mockRejectedValue(failure);
 
-      await acceptInvitationCommand({ invitationId: "inv-1" });
+      await acceptInvitationCommand({ invitationId: testId("inv-1") });
 
       expect(mockLogger.warn).toHaveBeenCalledTimes(1);
       expect(mockLogger.warn).toHaveBeenCalledWith(
@@ -302,7 +339,7 @@ describe("acceptInvitationCommand", () => {
       mockAcceptInvitation.mockRejectedValue(failure);
 
       const result = await acceptInvitationCommand({
-        invitationId: "inv-secret-1",
+        invitationId: testId("inv-secret-1"),
       });
 
       expect(result).toMatchObject({
@@ -314,7 +351,7 @@ describe("acceptInvitationCommand", () => {
         { userId: "user-1", err: failure },
       );
       expect(loggedText(mockLogger.warn.mock.calls)).not.toContain(
-        "inv-secret-1",
+        testId("inv-secret-1"),
       );
     });
 
@@ -322,7 +359,7 @@ describe("acceptInvitationCommand", () => {
       const failure = new Error("session store down");
       mockSetActiveOrganization.mockRejectedValue(failure);
 
-      await acceptInvitationCommand({ invitationId: "inv-1" });
+      await acceptInvitationCommand({ invitationId: testId("inv-1") });
 
       expect(mockLogger.error).toHaveBeenCalledTimes(1);
       expect(mockLogger.error).toHaveBeenCalledWith(
@@ -336,7 +373,9 @@ describe("acceptInvitationCommand", () => {
         new Error("session store down"),
       );
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual({
         success: true,
@@ -348,17 +387,19 @@ describe("acceptInvitationCommand", () => {
     });
 
     it("does not log anything on the happy path", async () => {
-      await acceptInvitationCommand({ invitationId: "inv-1" });
+      await acceptInvitationCommand({ invitationId: testId("inv-1") });
 
       expect(mockLogger.warn).not.toHaveBeenCalled();
       expect(mockLogger.error).not.toHaveBeenCalled();
     });
 
     it("accepts again on a second call (the command itself keeps no state)", async () => {
-      await acceptInvitationCommand({ invitationId: "inv-1" });
+      await acceptInvitationCommand({ invitationId: testId("inv-1") });
       mockAcceptInvitation.mockRejectedValueOnce(new Error("ALREADY_ACCEPTED"));
 
-      const second = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const second = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(second).toEqual(ACCEPT_FAILED);
       expect(mockAcceptInvitation).toHaveBeenCalledTimes(2);
@@ -380,7 +421,9 @@ describe("acceptInvitationCommand", () => {
     it("no session gets the sign-in code and English text", async () => {
       mockGetSession.mockResolvedValue(null);
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(SIGN_IN_REQUIRED_EN);
     });
@@ -388,7 +431,9 @@ describe("acceptInvitationCommand", () => {
     it("an unreadable session gets the accept-failed code and English text", async () => {
       mockGetSession.mockRejectedValue(new Error("session store down"));
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(ACCEPT_FAILED_EN);
     });
@@ -396,7 +441,9 @@ describe("acceptInvitationCommand", () => {
     it("a thrown database error gets the accept-failed code, not the invalid invitation one", async () => {
       mockAcceptInvitation.mockRejectedValue(new Error("write failed"));
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(ACCEPT_FAILED_EN);
       expect(mockSetActiveOrganization).not.toHaveBeenCalled();
@@ -410,7 +457,9 @@ describe("acceptInvitationCommand", () => {
         }),
       );
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(INVALID_EN);
       expect(result.data).toBeUndefined();
@@ -425,7 +474,9 @@ describe("acceptInvitationCommand", () => {
         }),
       );
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(INVALID_EN);
       expect(mockSetActiveOrganization).not.toHaveBeenCalled();
@@ -440,7 +491,9 @@ describe("acceptInvitationCommand", () => {
         }),
       );
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual(INVALID);
     });
@@ -453,7 +506,9 @@ describe("acceptInvitationCommand", () => {
         }),
       );
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(JSON.stringify(result)).not.toContain("recipient");
     });
@@ -462,7 +517,9 @@ describe("acceptInvitationCommand", () => {
       intlState.failTranslations = true;
       mockGetSession.mockResolvedValue(null);
 
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual({
         success: false,
@@ -472,7 +529,9 @@ describe("acceptInvitationCommand", () => {
     });
 
     it("a successful accept returns no code and no error", async () => {
-      const result = await acceptInvitationCommand({ invitationId: "inv-1" });
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
 
       expect(result).toEqual({
         success: true,

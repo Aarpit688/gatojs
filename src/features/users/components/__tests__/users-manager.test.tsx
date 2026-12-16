@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -225,7 +226,7 @@ describe("UsersManager", () => {
 
   it("Zaloguj jako otwiera okno z powodem dla tego użytkownika i nie woła jeszcze komendy", async () => {
     const user = userEvent.setup();
-    renderManager([makeUser({ id: "user-2", name: "Ula Nowak" })]);
+    renderManager([makeUser({ id: testId("user-2"), name: "Ula Nowak" })]);
 
     await user.click(screen.getByRole("button", IMPERSONATE));
 
@@ -239,9 +240,12 @@ describe("UsersManager", () => {
   });
 
   it("podanie powodu woła komendę startu z id użytkownika i przechodzi na stronę główną", async () => {
-    mockStart.mockResolvedValue({ success: true, data: { userId: "user-2" } });
+    mockStart.mockResolvedValue({
+      success: true,
+      data: { userId: testId("user-2") },
+    });
     const user = userEvent.setup();
-    renderManager([makeUser({ id: "user-2" })]);
+    renderManager([makeUser({ id: testId("user-2") })]);
 
     await user.click(screen.getByRole("button", IMPERSONATE));
     const dialog = within(await screen.findByRole("dialog"));
@@ -252,7 +256,7 @@ describe("UsersManager", () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/"));
     expect(mockStart).toHaveBeenCalledTimes(1);
     expect(mockStart.mock.calls[0]?.[0]).toEqual({
-      userId: "user-2",
+      userId: testId("user-2"),
       reason: "TICKET-42",
     });
     expect(mockImpersonateUser).not.toHaveBeenCalled();
@@ -265,7 +269,7 @@ describe("UsersManager", () => {
       error: "To konto nie należy do żadnej organizacji",
     });
     const user = userEvent.setup();
-    renderManager([makeUser({ id: "user-2" })]);
+    renderManager([makeUser({ id: testId("user-2") })]);
 
     await user.click(screen.getByRole("button", IMPERSONATE));
     const dialog = within(await screen.findByRole("dialog"));

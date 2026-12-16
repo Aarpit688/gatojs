@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { testId } from "@/test/ids";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegisteredCommandHook } from "@/shared/lib/commands/define-command";
 
@@ -129,7 +130,7 @@ const RESET_URL =
   "http://localhost:3000/api/auth/reset-password/tok123?callbackURL=%2Freset-password";
 
 const TARGET = {
-  id: "u1",
+  id: testId("u1"),
   email: "ann@example.com",
   role: "user",
   banned: false,
@@ -187,11 +188,11 @@ afterEach(() => {
 
 describe("users.send-password-reset: success", () => {
   it("an admin sends a reset to u1: result, one mail to the target address with the generated URL, one event", async () => {
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     expect(mockCreateUrl).toHaveBeenCalledTimes(1);
-    expect(mockCreateUrl).toHaveBeenCalledWith("u1");
+    expect(mockCreateUrl).toHaveBeenCalledWith(testId("u1"));
     expect(mockSendMail).toHaveBeenCalledTimes(1);
     expect(mockSendMail).toHaveBeenCalledWith({
       template: expect.objectContaining({ id: "auth.password-reset" }),
@@ -200,22 +201,22 @@ describe("users.send-password-reset: success", () => {
       locale: "pl",
     });
     expect(rawEmits).toEqual([
-      { name: "users.password-reset-sent", payload: { userId: "u1" } },
+      { name: "users.password-reset-sent", payload: { userId: testId("u1") } },
     ]);
     expect(emitted).toEqual([
       {
         name: "users.password-reset-sent",
-        organizationId: "org-1",
-        actorUserId: "a1",
+        organizationId: testId("org-1"),
+        actorUserId: testId("a1"),
         serviceMode: false,
         impersonatedBy: null,
-        payload: { userId: "u1" },
+        payload: { userId: testId("u1") },
       },
     ]);
   });
 
   it("neither the result, the event nor the logs contain the email address or the URL", async () => {
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
     for (const exposed of [result, emitted, mockLogger.info.mock.calls]) {
       const text = JSON.stringify(exposed);
@@ -227,16 +228,16 @@ describe("users.send-password-reset: success", () => {
   it("the mail goes to the address of the target looked up by id, not to the admin", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       ...TARGET,
-      id: "u2",
+      id: testId("u2"),
       email: "bob@example.com",
     });
 
-    await sendPasswordResetCommand({ userId: "u2" });
+    await sendPasswordResetCommand({ userId: testId("u2") });
 
     expect(mockPrisma.user.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "u2" } }),
+      expect.objectContaining({ where: { id: testId("u2") } }),
     );
-    expect(mockCreateUrl).toHaveBeenCalledWith("u2");
+    expect(mockCreateUrl).toHaveBeenCalledWith(testId("u2"));
     expect(mockSendMail).toHaveBeenCalledWith({
       template: expect.objectContaining({ id: "auth.password-reset" }),
       to: "bob@example.com",
@@ -251,23 +252,23 @@ describe("users.send-password-reset: success", () => {
       banned: true,
     });
 
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     expect(mockSendMail).toHaveBeenCalledTimes(1);
     expect(emitted).toHaveLength(1);
   });
 
   it("a second call sends a second mail and a second event", async () => {
-    await sendPasswordResetCommand({ userId: "u1" });
-    await sendPasswordResetCommand({ userId: "u1" });
+    await sendPasswordResetCommand({ userId: testId("u1") });
+    await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(mockSendMail).toHaveBeenCalledTimes(2);
     expect(emitted).toHaveLength(2);
   });
 
   it("does not translate a success", async () => {
-    await sendPasswordResetCommand({ userId: "u1" });
+    await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(translationCalls).toEqual([]);
   });
@@ -283,11 +284,11 @@ describe("users.send-password-reset: mail delivery fails", () => {
         code: "mail.provider-failed",
       });
 
-      const result = await sendPasswordResetCommand({ userId: "u1" });
+      const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
       expect(result).toEqual({
         success: true,
-        data: { userId: "u1" },
+        data: { userId: testId("u1") },
         warning: "mail-failed",
       });
       expect(emitted).toEqual([]);
@@ -298,7 +299,7 @@ describe("users.send-password-reset: mail delivery fails", () => {
   it("the warning result carries no email address", async () => {
     mockSendMail.mockResolvedValue({ ok: false, code: "mail.provider-failed" });
 
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(JSON.stringify(result)).not.toContain("ann@example.com");
   });
@@ -307,11 +308,11 @@ describe("users.send-password-reset: mail delivery fails", () => {
     mockPrisma.user.findUnique.mockResolvedValue({ ...TARGET, banned: true });
     mockSendMail.mockResolvedValue({ ok: false, code: "mail.provider-failed" });
 
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1" },
+      data: { userId: testId("u1") },
       warning: "mail-failed",
     });
     expect(emitted).toEqual([]);
@@ -323,7 +324,7 @@ describe("users.send-password-reset: mail delivery fails", () => {
       translationState.locale = locale;
       mockCreateUrl.mockRejectedValue(new Error("db down"));
 
-      const result = await sendPasswordResetCommand({ userId: "u1" });
+      const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.sendResetFailed[locale]);
       expect(mockSendMail).not.toHaveBeenCalled();
@@ -335,7 +336,7 @@ describe("users.send-password-reset: mail delivery fails", () => {
     translationState.reject = true;
     mockCreateUrl.mockRejectedValue(new Error("db down"));
 
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(result).toEqual({
       success: false,
@@ -348,7 +349,7 @@ describe("users.send-password-reset: mail delivery fails", () => {
 
 describe("users.send-password-reset: revalidation and unexpected failures", () => {
   it("revalidates the users page once on success", async () => {
-    await sendPasswordResetCommand({ userId: "u1" });
+    await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/users");
@@ -360,7 +361,7 @@ describe("users.send-password-reset: revalidation and unexpected failures", () =
       translationState.locale = locale;
       mockSendMail.mockRejectedValue(new Error("smtp down"));
 
-      const result = await sendPasswordResetCommand({ userId: "u1" });
+      const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.sendResetFailed[locale]);
       expect(emitted).toEqual([]);
@@ -373,7 +374,7 @@ describe("users.send-password-reset: revalidation and unexpected failures", () =
       translationState.locale = locale;
       mockPrisma.user.findUnique.mockRejectedValue(new Error("db down"));
 
-      const result = await sendPasswordResetCommand({ userId: "u1" });
+      const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.sendResetFailed[locale]);
     },
@@ -382,7 +383,7 @@ describe("users.send-password-reset: revalidation and unexpected failures", () =
 
 describe("users.revoke-sessions: revalidation and unexpected failures", () => {
   it("revalidates the users page once on success", async () => {
-    await revokeUserSessionsCommand({ userId: "u1" });
+    await revokeUserSessionsCommand({ userId: testId("u1") });
 
     expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/users");
@@ -394,7 +395,7 @@ describe("users.revoke-sessions: revalidation and unexpected failures", () => {
       translationState.locale = locale;
       mockPrisma.user.findUnique.mockRejectedValue(new Error("db down"));
 
-      const result = await revokeUserSessionsCommand({ userId: "u1" });
+      const result = await revokeUserSessionsCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.revokeFailed[locale]);
     },
@@ -403,40 +404,43 @@ describe("users.revoke-sessions: revalidation and unexpected failures", () => {
 
 describe("users.revoke-sessions: success", () => {
   it("an admin revokes u1: result, one purge filtered by u1 and one event", async () => {
-    const result = await revokeUserSessionsCommand({ userId: "u1" });
+    const result = await revokeUserSessionsCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     expect(mockPrisma.session.deleteMany).toHaveBeenCalledTimes(1);
     expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
+      where: { userId: testId("u1") },
     });
     expect(rawEmits).toEqual([
-      { name: "users.sessions-revoked", payload: { userId: "u1" } },
+      { name: "users.sessions-revoked", payload: { userId: testId("u1") } },
     ]);
     expect(emitted).toEqual([
       {
         name: "users.sessions-revoked",
-        organizationId: "org-1",
-        actorUserId: "a1",
+        organizationId: testId("org-1"),
+        actorUserId: testId("a1"),
         serviceMode: false,
         impersonatedBy: null,
-        payload: { userId: "u1" },
+        payload: { userId: testId("u1") },
       },
     ]);
   });
 
   it("the purge uses the requested user id, not the admin's", async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({ ...TARGET, id: "u9" });
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...TARGET,
+      id: testId("u9"),
+    });
 
-    await revokeUserSessionsCommand({ userId: "u9" });
+    await revokeUserSessionsCommand({ userId: testId("u9") });
 
     expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u9" },
+      where: { userId: testId("u9") },
     });
   });
 
   it("the target's ban state and row are not written", async () => {
-    await revokeUserSessionsCommand({ userId: "u1" });
+    await revokeUserSessionsCommand({ userId: testId("u1") });
 
     expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
@@ -445,22 +449,22 @@ describe("users.revoke-sessions: success", () => {
   it("a suspended target is allowed", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ ...TARGET, banned: true });
 
-    const result = await revokeUserSessionsCommand({ userId: "u1" });
+    const result = await revokeUserSessionsCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
   });
 
   it("a target with no sessions still succeeds", async () => {
     mockPrisma.session.deleteMany.mockResolvedValue({ count: 0 });
 
-    const result = await revokeUserSessionsCommand({ userId: "u1" });
+    const result = await revokeUserSessionsCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     expect(emitted).toHaveLength(1);
   });
 
   it("does not translate a success", async () => {
-    await revokeUserSessionsCommand({ userId: "u1" });
+    await revokeUserSessionsCommand({ userId: testId("u1") });
 
     expect(translationCalls).toEqual([]);
   });
@@ -473,7 +477,7 @@ describe("users.revoke-sessions: failures", () => {
       translationState.locale = locale;
       mockPrisma.session.deleteMany.mockRejectedValue(new Error("boom"));
 
-      const result = await revokeUserSessionsCommand({ userId: "u1" });
+      const result = await revokeUserSessionsCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.revokeFailed[locale]);
       expect(emitted).toEqual([]);
@@ -487,7 +491,7 @@ describe("users.revoke-sessions: failures", () => {
       translationState.locale = locale;
       authOptions.secondaryStorage = { get: vi.fn(), set: vi.fn() };
 
-      const result = await revokeUserSessionsCommand({ userId: "u1" });
+      const result = await revokeUserSessionsCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.revokeFailed[locale]);
       expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
@@ -503,7 +507,7 @@ describe("users.revoke-sessions: failures", () => {
     translationState.reject = true;
     mockPrisma.session.deleteMany.mockRejectedValue(new Error("boom"));
 
-    const result = await revokeUserSessionsCommand({ userId: "u1" });
+    const result = await revokeUserSessionsCommand({ userId: testId("u1") });
 
     expect(result).toEqual({
       success: false,
@@ -535,7 +539,7 @@ const COMMANDS: CommandCase[] = [
 ];
 
 describe.each(COMMANDS)("$name: shared refusals", (command) => {
-  const input = { userId: "u1" };
+  const input = { userId: testId("u1") };
 
   describe.each(LOCALES)("locale %s", (locale: Locale) => {
     beforeEach(() => {
@@ -545,11 +549,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an admin acting on their own account is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...TARGET,
-        id: "a1",
+        id: testId("a1"),
         role: "admin",
       });
 
-      const result = await command.run({ userId: "a1" });
+      const result = await command.run({ userId: testId("a1") });
 
       expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
@@ -559,11 +563,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
       mockPrisma.user.findUnique.mockResolvedValue({
         ...TARGET,
-        id: "s1",
+        id: testId("s1"),
         role: "superadmin",
       });
 
-      const result = await command.run({ userId: "s1" });
+      const result = await command.run({ userId: testId("s1") });
 
       expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
@@ -572,11 +576,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an admin acting on a superadmin is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...TARGET,
-        id: "s2",
+        id: testId("s2"),
         role: "superadmin",
       });
 
-      const result = await command.run({ userId: "s2" });
+      const result = await command.run({ userId: testId("s2") });
 
       expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
@@ -585,11 +589,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an admin acting on an account whose stored role contains superadmin is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...TARGET,
-        id: "mixed-1",
+        id: testId("mixed-1"),
         role: "user,superadmin",
       });
 
-      const result = await command.run({ userId: "mixed-1" });
+      const result = await command.run({ userId: testId("mixed-1") });
 
       expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
@@ -598,7 +602,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an unknown user id is reported as not found", async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
-      const result = await command.run({ userId: "ghost" });
+      const result = await command.run({ userId: testId("ghost") });
 
       expect(result).toEqual(FAILURES.userNotFound[locale]);
       expectNothingHappened();
@@ -607,11 +611,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an admin acting on another admin succeeds", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...TARGET,
-        id: "a2",
+        id: testId("a2"),
         role: "admin",
       });
 
-      const result = await command.run({ userId: "a2" });
+      const result = await command.run({ userId: testId("a2") });
 
       expect(result).toMatchObject({ success: true });
       expect(emitted).toHaveLength(1);
@@ -621,24 +625,24 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
       mockPrisma.user.findUnique.mockResolvedValue({
         ...TARGET,
-        id: "a2",
+        id: testId("a2"),
         role: "admin",
       });
-      const onAdmin = await command.run({ userId: "a2" });
+      const onAdmin = await command.run({ userId: testId("a2") });
       mockPrisma.user.findUnique.mockResolvedValue({
         ...TARGET,
-        id: "s2",
+        id: testId("s2"),
         role: "superadmin",
       });
-      const onSuperadmin = await command.run({ userId: "s2" });
+      const onSuperadmin = await command.run({ userId: testId("s2") });
 
       expect(onAdmin).toMatchObject({ success: true });
       expect(onSuperadmin).toMatchObject({ success: true });
     });
 
     it.each([
-      ["a member", SESSION_OF.member, MEMBER_CONTEXT, "m1"],
-      ["an organization owner", SESSION_OF.owner, OWNER_CONTEXT, "o1"],
+      ["a member", SESSION_OF.member, MEMBER_CONTEXT, testId("m1")],
+      ["an organization owner", SESSION_OF.owner, OWNER_CONTEXT, testId("o1")],
     ] as const)(
       "%s without a global admin role is denied with one admin-guard warning and nothing read or done",
       async (_label, session, context, userId) => {
@@ -679,7 +683,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     });
 
     it("an impersonation session is refused before anything is read", async () => {
-      signIn(SESSION_OF.admin, ADMIN_CONTEXT, "s1");
+      signIn(SESSION_OF.admin, ADMIN_CONTEXT, testId("s1"));
 
       const result = await command.run(input);
 
@@ -691,7 +695,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it.each([
       ["an empty object", {}],
       ["null", null],
-      ["a string", "u1"],
+      ["a string", testId("u1")],
       ["an empty user id", { userId: "" }],
       ["a numeric user id", { userId: 1 }],
     ])("%s is reported as invalid data", async (_label, badInput) => {
@@ -731,8 +735,8 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       expect(emitted).toEqual([
         expect.objectContaining({
           name: command.eventName,
-          organizationId: "org-1",
-          actorUserId: "s1",
+          organizationId: testId("org-1"),
+          actorUserId: testId("s1"),
           serviceMode: true,
         }),
       ]);
@@ -741,7 +745,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("a confirmation for another organization is refused with the same text", async () => {
       const result = await command.run(input, {
         serviceModeConfirmed: true,
-        organizationId: "org-2",
+        organizationId: testId("org-2"),
       });
 
       expect(result).toEqual(SERVICE_MODE_RESULT);
@@ -763,7 +767,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
   it("an admin who is a member of the organization is refused on a stale confirmation for another organization", async () => {
     const stale = await command.run(input, {
       serviceModeConfirmed: true,
-      organizationId: "org-2",
+      organizationId: testId("org-2"),
     });
 
     expect(stale).toEqual(SERVICE_MODE_RESULT);

@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 export type Locale = "pl" | "en";
 
 export const LOCALES: readonly Locale[] = ["pl", "en"];
@@ -324,10 +325,10 @@ export const SERVICE_MODE_RESULTS = {
 
 export const SERVICE_MODE_RESULT = SERVICE_MODE_RESULTS.pl;
 
-export const ORG_ID = "org-1";
+export const ORG_ID = testId("org-1");
 
 export const ADMIN_CONTEXT = {
-  userId: "a1",
+  userId: testId("a1"),
   organizationId: ORG_ID,
   orgRole: "admin",
   userRole: "admin",
@@ -337,7 +338,7 @@ export const ADMIN_CONTEXT = {
 } as const;
 
 export const SUPERADMIN_MEMBER_CONTEXT = {
-  userId: "s1",
+  userId: testId("s1"),
   organizationId: ORG_ID,
   orgRole: "owner",
   userRole: "superadmin",
@@ -347,7 +348,7 @@ export const SUPERADMIN_MEMBER_CONTEXT = {
 } as const;
 
 export const SUPERADMIN_SERVICE_CONTEXT = {
-  userId: "s1",
+  userId: testId("s1"),
   organizationId: ORG_ID,
   orgRole: "owner",
   userRole: "superadmin",
@@ -357,7 +358,7 @@ export const SUPERADMIN_SERVICE_CONTEXT = {
 } as const;
 
 export const MEMBER_CONTEXT = {
-  userId: "m1",
+  userId: testId("m1"),
   organizationId: ORG_ID,
   orgRole: "member",
   userRole: "user",
@@ -367,7 +368,7 @@ export const MEMBER_CONTEXT = {
 } as const;
 
 export const OWNER_CONTEXT = {
-  userId: "o1",
+  userId: testId("o1"),
   organizationId: ORG_ID,
   orgRole: "owner",
   userRole: "user",
@@ -377,8 +378,8 @@ export const OWNER_CONTEXT = {
 } as const;
 
 export const SESSION_OF = {
-  admin: { user: { id: "a1", role: "admin" }, session: {} },
-  superadmin: { user: { id: "s1", role: "superadmin" }, session: {} },
-  member: { user: { id: "m1", role: "user" }, session: {} },
-  owner: { user: { id: "o1", role: "user" }, session: {} },
+  admin: { user: { id: testId("a1"), role: "admin" }, session: {} },
+  superadmin: { user: { id: testId("s1"), role: "superadmin" }, session: {} },
+  member: { user: { id: testId("m1"), role: "user" }, session: {} },
+  owner: { user: { id: testId("o1"), role: "user" }, session: {} },
 } as const;

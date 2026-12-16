@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockPrisma } = vi.hoisted(() => ({
@@ -84,7 +85,7 @@ describe("resolveSignupMembership", () => {
     "zaproszenie (MULTI_ORG=%s) → join organizacji zaproszenia z rolą z zaproszenia",
     async (multiOrg) => {
       mockPrisma.invitation.findFirst.mockResolvedValue({
-        id: "inv-1",
+        id: testId("inv-1"),
         organizationId: "org-invited",
         role: "admin",
       });
@@ -92,7 +93,7 @@ describe("resolveSignupMembership", () => {
       expect(
         await resolveSignupMembership({
           multiOrg,
-          invitationId: "inv-1",
+          invitationId: testId("inv-1"),
           userName: "Ala",
           email: "Ala@Example.com",
         }),
@@ -100,12 +101,12 @@ describe("resolveSignupMembership", () => {
         action: "join",
         organizationId: "org-invited",
         role: "admin",
-        invitationId: "inv-1",
+        invitationId: testId("inv-1"),
       });
 
       const { where } = mockPrisma.invitation.findFirst.mock.calls[0][0];
       expect(where).toMatchObject({
-        id: "inv-1",
+        id: testId("inv-1"),
         email: { equals: "Ala@Example.com", mode: "insensitive" },
         status: "pending",
       });
@@ -115,7 +116,7 @@ describe("resolveSignupMembership", () => {
 
   it("nieznana rola w zaproszeniu → member", async () => {
     mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: "inv-1",
+      id: testId("inv-1"),
       organizationId: "org-invited",
       role: "superuser",
     });
@@ -123,7 +124,7 @@ describe("resolveSignupMembership", () => {
     expect(
       await resolveSignupMembership({
         multiOrg: true,
-        invitationId: "inv-1",
+        invitationId: testId("inv-1"),
         userName: "Ala",
         email: "ala@example.com",
       }),
@@ -134,7 +135,7 @@ describe("resolveSignupMembership", () => {
     await expect(
       resolveSignupMembership({
         multiOrg: true,
-        invitationId: "inv-x",
+        invitationId: testId("inv-x"),
         userName: "Ala",
         email: "ala@example.com",
       }),
@@ -152,7 +153,7 @@ describe("resolveSignupMembership", () => {
     await expect(
       resolveSignupMembership({
         multiOrg: true,
-        invitationId: "inv-1",
+        invitationId: testId("inv-1"),
         userName: "Ala",
       }),
     ).rejects.toMatchObject({
@@ -176,7 +177,7 @@ describe("applySignupMembership", () => {
       args,
     }));
     mockPrisma.invitation.update.mockImplementation((args: unknown) => ({
-      id: "inv-1",
+      id: testId("inv-1"),
       op: "invitation.update",
       args,
     }));
@@ -202,7 +203,7 @@ describe("applySignupMembership", () => {
         action: "join",
         organizationId: "org-invited",
         role: "admin",
-        invitationId: "inv-1",
+        invitationId: testId("inv-1"),
       }),
     ).resolves.toStrictEqual({
       organizationId: "org-invited",
@@ -240,14 +241,14 @@ describe("applySignupMembership", () => {
       action: "join",
       organizationId: "org-1",
       role: "admin",
-      invitationId: "inv-1",
+      invitationId: testId("inv-1"),
     });
 
     expect(mockPrisma.member.create).toHaveBeenCalledWith({
       data: { organizationId: "org-1", userId: "user-1", role: "admin" },
     });
     expect(mockPrisma.invitation.update).toHaveBeenCalledWith({
-      where: { id: "inv-1" },
+      where: { id: testId("inv-1") },
       data: { status: "accepted" },
     });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);

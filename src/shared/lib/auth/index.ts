@@ -28,6 +28,7 @@ import { logger } from "@/shared/lib/logger";
 import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
+import { assertWellFormedIdsInRequestLocale } from "./malformed-id-guard";
 import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
 import {
   isGuardedAdminPath,
@@ -167,6 +168,12 @@ export const auth = betterAuth({
       }
     }),
     before: createAuthMiddleware(async (ctx) => {
+      await assertWellFormedIdsInRequestLocale(
+        ctx.request,
+        ctx.path,
+        ctx.body,
+        ctx.query,
+      );
       await assertNotImpersonating(ctx.path, ctx.body, () =>
         getAuthoritativeSessionFromCtx(ctx),
       );

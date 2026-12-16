@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { idSchema } from "@/shared/lib/ids";
 import {
   AUDIT_LOG_PAGE_SIZES,
   AUDIT_LOG_SORT_COLUMNS,
@@ -86,7 +87,7 @@ export const auditLogFiltersSchema: z.ZodType<AuditLogFilters, unknown> = z
         valueOrUndefined(pageSizeSchema, raw.pageSize) ?? DEFAULT_PAGE_SIZE,
       sortBy: valueOrUndefined(sortBySchema, raw.sortBy) ?? "createdAt",
       sortDir: valueOrUndefined(sortDirSchema, raw.sortDir) ?? "desc",
-      userId: valueOrUndefined(textSchema, raw.userId),
+      userId: valueOrUndefined(idSchema, raw.userId),
       action: valueOrUndefined(textSchema, raw.action),
       entityType: valueOrUndefined(textSchema, raw.entityType),
       entityId: valueOrUndefined(textSchema, raw.entityId),
