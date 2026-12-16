@@ -47,18 +47,18 @@ The usual answers both hurt. A SaaS boilerplate gives you code once and leaves y
 
 **Copied into your repo, not installed from npm.** A small CLI copies the core and the modules you choose into a fresh repository. It's plain Next.js, Prisma and TypeScript, next to your own code, where your agents can read every line they build on. A fix that would help everyone goes back to the kit as a pull request.
 
-| | A framework package | GatoJS |
-| --- | --- | --- |
-| Changing how something works | Config options, overrides or a fork | Edit the file |
-| Reading the source | Somewhere in `node_modules` | In your editor, next to your code |
-| What breaks your app | An upgrade you didn't write | A change you made and can see in git |
-| Getting upstream fixes | `npm update` | You pull them in deliberately |
+|                              | A framework package                 | GatoJS                                                                                                                                                         |
+| ---------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Changing how something works | Config options, overrides or a fork | Extension points in your own files (`src/gato.config.ts`, slots, events, command hooks, component handles); `gato eject <file> --reason` only as a last resort |
+| Reading the source           | Somewhere in `node_modules`         | In your editor, next to your code                                                                                                                              |
+| What breaks your app         | An upgrade you didn't write         | A change you made and can see in git                                                                                                                           |
+| Getting upstream fixes       | `npm update`                        | You pull them in deliberately                                                                                                                                  |
 
 **Organization isolation is enforced, not hoped for.** Every record belongs to an organization. Queries go through the organization context, a runtime guard rejects a query on organization data without an organization filter, and an isolation test on a real database proves that one organization never sees another's data.
 
 **Roles the server enforces.** The menu and the page guard use the same access check, so what people see is exactly what they can open. Every server action checks permissions itself.
 
-**Safe support access.** Your team gets superadmin accounts that client admins can't touch. Sign in as a user to reproduce a bug; in a client's organization, every change to their data asks for confirmation first.
+**Safe support access.** Your team gets superadmin accounts that client admins can't touch. Sign in as a user to reproduce a bug, with a stated reason, a time limit and a server-side record, while changes to credentials and access stay blocked; in a client's organization, every change to their data asks for confirmation first.
 
 **Tests that try to break the code.** A separate agent writes the tests before the code exists, expected values come from the spec, and mutation testing flips conditions in the new code. A surviving mutant in a security-critical file blocks the change.
 
@@ -66,39 +66,45 @@ The usual answers both hurt. A SaaS boilerplate gives you code once and leaves y
 
 Delegating to an agent is easy; trusting what comes back is the hard part. Every project ships the task workflow as the `gato-task` skill:
 
-1. **You** write the spec: what the feature does, which rules it touches, and the expected results as literals.
+1. **You** write the spec: what the feature does, which rules it touches, and the expected results as literals. The `gato-spec` and `gato-plan` skills turn an idea into a spec and a phased plan.
 2. **A test writer** writes the tests first. It is a separate agent, and expected values come from the spec, never from the code under test.
 3. **An implementer** writes the code. A hook locks the test files, so the only way to green is working code, not a weaker test.
 4. **A test reviewer** checks the tests. In strict mode it also runs mutation testing on the changed files, and a surviving mutant in a critical file blocks the task.
 5. **The gates**: `npm run verify` (lint, types, tests, a production build and a check that no GatoJS file changed without an eject), then the `gato-code-review` checklist. Nothing ships until both pass.
 
+The `gato-ship` skill takes one plan task through these steps to a pull request, and never merges it.
+
 Projects run in light mode by default: tests first and locked, without a mutation run per task. Add `Task mode: strict` to `AGENTS.project.md` for the full workflow; `npm run task:mode` prints the mode in use. The GatoJS repository itself always runs strict.
 
-`AGENTS.md` and `CLAUDE.md` explain the architecture and the hard rules, such as filtering every query by organization, and `AGENTS.project.md` holds your project's own rules, which GatoJS updates never touch. Project skills in `.agents/skills/` cover the task workflow, extension points, code review, new modules and dependency upgrades; Codex and Cursor read them directly, and Claude Code gets them through generated links in `.claude/skills/`. The hooks that lock tests and protect GatoJS files are Claude Code hooks; other agents run the test writer and the reviewer as separate sessions and follow the same rules. Architecture tests keep the instructions honest: every command and path they cite has to exist.
+`AGENTS.md` and `CLAUDE.md` explain the architecture and the hard rules, such as filtering every query by organization, and `AGENTS.project.md` holds your project's own rules, which GatoJS updates never touch. Project skills in `.agents/skills/` cover specs, plans, the task workflow, shipping a task, extension points, code review, security review, UI screenshots, new modules and dependency upgrades; Codex and Cursor read them directly, and Claude Code gets them through generated links in `.claude/skills/`. The hooks that lock tests and protect GatoJS files are Claude Code hooks; other agents run the test writer and the reviewer as separate sessions and follow the same rules, and `npm run task:guard` catches a changed test file in any agent. Architecture tests keep the instructions honest: every command and path they cite has to exist.
 
 ## 📦 What's in the core
 
 - **Sign-in and invitations:** email and password, password reset and invitations, built on better-auth. Public sign-up stays off until you turn it on.
 - **Organizations:** one flag switches between an app for a single company and a multi-tenant SaaS with an organization switcher. The data model stays the same.
 - **Roles:** `user`, `admin` and `superadmin` across the app; `owner`, `admin` and `member` inside an organization.
+- **User management:** admins invite, suspend and restore accounts, send a password reset link and sign a user out everywhere.
 - **Two languages from day one:** English and Polish through next-intl, with each feature's translations next to its code.
-- **Email that works locally:** SMTP or Resend in production, mailpit on your machine, so invitations and resets are testable without a real inbox.
-- **Production basics:** environment checked at startup, OpenTelemetry logs, security headers, a health check endpoint, a Dockerfile and a Railway config.
+- **Email that works locally:** one mail API for the core and every module (`sendEmail`, `defineEmail`), queued through `jobs` when it is installed, with branding and template overrides. SMTP or Resend in production, mailpit on your machine, so invitations and resets are testable without a real inbox.
+- **Your own wording without a fork:** override GatoJS messages and email copy per locale in `src/gato.messages.ts`, with typed keys, so a typo fails the type check.
+- **A dev console:** a development-only panel (`Alt+Shift+G`) with commands and their steps, events, permission checks, SQL with N+1 hints, tenant-scope refusals, requests and logs. A production build strips it.
+- **Production basics:** environment checked at startup, native UUID ids, JSON logs on stdout or OpenTelemetry with secrets redacted, security headers, a health check endpoint, a Dockerfile and a Railway config.
 - **Tests:** Vitest for units, Playwright end to end, integration tests on real PostgreSQL, Stryker mutation testing.
 
 ## 🧱 Modules
 
 Add them when a project needs them, remove them when it doesn't. A module only adds files: it never edits core code, because the core learns about it through a generated registry. Each module brings its own database models, screens, translations and tests.
 
-| Module | What it does | Status |
-| --- | --- | --- |
-| `audit-logs` | Who changed what, and when, in each organization: a ready audit log page plus one call to record events from your own code | Ready |
-| `api-keys` | Organization API keys with scopes, stored as hashes; your endpoints declare the scopes they need and get the organization from the key | Ready |
-| `uploads` | Organization files on local disk or S3-compatible storage, with public and private files | Ready |
-| `encryption` | Per-organization encryption of sensitive fields (AES-256-GCM, one data key per organization under a master key) | Ready |
-| `legal` | Public terms and privacy pages from your own content, and a cookie banner that appears only when you declare optional cookies | Ready |
-| `jobs` | Background jobs and schedules on BullMQ and Redis: an outbox, a worker image, a dashboard and an admin page | Ready |
-| MCP | Expose your app to AI assistants over MCP with OAuth, built on better-auth 1.7 | Planned |
+| Module       | What it does                                                                                                                           | Status       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `audit-logs` | Who changed what, and when, in each organization: a ready audit log page plus one call to record events from your own code             | Ready        |
+| `api-keys`   | Organization API keys with scopes, stored as hashes; your endpoints declare the scopes they need and get the organization from the key | Ready        |
+| `storage`    | Object storage for your own code on local disk or S3-compatible storage, with keys scoped to an organization                           | Experimental |
+| `uploads`    | Organization files with public and private files and image resizing, built on `storage`                                                | Ready        |
+| `encryption` | Per-organization encryption of sensitive fields (AES-256-GCM, one data key per organization under a master key)                        | Ready        |
+| `legal`      | Public terms and privacy pages from your own content, and a cookie banner that appears only when you declare optional cookies          | Ready        |
+| `jobs`       | Background jobs and schedules on BullMQ and Redis: an outbox, a worker image, a dashboard and an admin page                            | Ready        |
+| MCP          | Expose your app to AI assistants over MCP with OAuth, built on better-auth 1.7                                                         | Planned      |
 
 ```bash
 npx gato add uploads
@@ -106,7 +112,17 @@ npx gato add uploads
 
 ## 📸 Screenshots
 
-Coming soon.
+The dev console shows what a request did while you build. A failed `users.invite` command with its steps and error code:
+
+![The dev console under the Users page, Commands tab: a failed users.invite command with the error code users.invite-email-exists and the timing of each step](../docs/images/readme/dev-console-commands.webp)
+
+One request with every SQL query, the organization context and the command it ran:
+
+![The dev console Requests tab: a POST request expanded into its SQL queries, the context step and the users.invite command](../docs/images/readme/dev-console-requests.webp)
+
+Every access check with its reason, here in dark mode:
+
+![The dev console Permissions tab in dark mode: requireModuleAccess and can checks, each marked allowed, with the reason Global administrator](../docs/images/readme/dev-console-permissions-dark.webp)
 
 ## 🚀 Quick start
 
@@ -125,11 +141,11 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma 7 
 
 ## 🧭 Roadmap
 
-- Software factory: `gato-spec` and `gato-plan` skills that take an idea to a spec and a phased plan in `docs/specs` and `docs/plans`
-- Software factory: a test lock that works in every agent, not only through Claude Code hooks
-- Software factory: a `gato-ship` skill that takes one plan task through the workflow, the gates and the review to a pull request, and never merges it
 - The MCP module
 - Encryption keys in a cloud KMS and key rotation
+- Terms acceptance at sign-up for the `legal` module
+- Configurable locales (in progress): any set of languages, a `gato locales` command and English as the default for new projects
+- Project settings in `src/gato.config.ts` (in progress): name and metadata, home path, security headers and CSP, a `next.config` hook, the font and a user menu slot
 
 ## 📚 Documentation
 

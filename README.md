@@ -36,6 +36,7 @@ Jedna komenda zamiast powyższych kroków: `npm run dev:local` (własny projekt 
    `--role admin|superadmin` (domyślnie `admin`; `superadmin` to konto serwisowe Web Amigos). Skrypt nigdy nie obniża roli.
 5. `npm run dev` — aplikacja na `http://localhost:3000`. Otwieraj ją pod adresem z `APP_URL`: `127.0.0.1` to inny origin i logowanie
    kończy się wtedy `403 INVALID_ORIGIN`. Maile (zaproszenia, reset hasła) zobaczysz w mailpit.
+   Konsola deweloperska (`Alt+Shift+G`) pokazuje komendy, zdarzenia, uprawnienia, SQL i żądania; działa tylko w `npm run dev` z `TARGET_ENV=local`.
 
 ## Zmienne środowiskowe
 
@@ -52,17 +53,22 @@ Jedna komenda zamiast powyższych kroków: `npm run dev:local` (własny projekt 
 | `AUTH_PUBLIC_SIGNUP`            | `true` — publiczna rejestracja; domyślnie `false` (tylko z zaproszenia) |
 | `MULTI_ORG`                     | `true` — wiele organizacji i `OrgSwitcher`; domyślnie `false`           |
 | `ADMIN_IMPERSONATION`           | `true` — admin klienta może podszyć się pod zwykłego użytkownika        |
+| `IMPERSONATION_SESSION_SECONDS` | Długość sesji podszycia w sekundach (60 do 28800, domyślnie 1800)       |
+| `IMPERSONATION_NOTIFY`          | `true`: mail do użytkownika o podszyciu; domyślnie `false`              |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Domyślne wartości dla `admin:create` (opcjonalne)                       |
 | `LOG_LEVEL`                     | Poziom logowania: `debug`, `info` (domyślny), `warn`, `error`, `silent` |
-| `LOG_FORMAT`                    | Wyjście logów: `pretty`, `json` lub `none` (domyślnie JSON na stdout)   |
+| `LOG_FORMAT`                    | `pretty`, `json`, `none`; domyślny zależy od `TARGET_ENV` i OTLP        |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`   | Eksport logów OpenTelemetry (opcjonalne)                                |
+| `TARGET_ENV`                    | Gdzie działa aplikacja (`local`, `production`, …); puste: z `NODE_ENV`  |
+| `GATO_DEVTOOLS`                 | Konsola deweloperska; puste: włączona przy `TARGET_ENV=local` w dev     |
+| `REDIS_URL`                     | Redis dla limitu logowań wspólnego dla replik (opcjonalne)              |
 
 Zmienne modułów są dopisywane przez `gato generate` w regionie `# gato:modules:start/end` pliku `.env.example`.
 
 ## Komendy
 
 ```bash
-npm run verify        # lint, typecheck, testy, build, turbo (zadania `test` i `typecheck` w workspace; bez pakietów nic nie robi) oraz testy hooków
+npm run verify        # lint, typecheck, testy, build, turbo (zadania `test`, `typecheck` i `lint` w workspace; bez pakietów nic nie robi), testy hooków i `gato doctor --files`
 npm test              # Vitest
 npm run test:e2e      # build + Playwright (wymaga docker compose up -d)
 npm run gato -- generate   # odśwież pliki generowane przez gato
