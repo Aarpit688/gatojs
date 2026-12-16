@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { idSchema } from "@/shared/lib/ids";
 
 export const acceptInvitationSchema = z.object({
-  invitationId: z.string().min(1).max(128),
+  invitationId: idSchema,
 });
 
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { idSchema, isId } from "@/shared/lib/ids";
+import { ACCOUNT_ACTION_CODES } from "./user-suspension.messages";
 
 export const REASON_MAX_LENGTH = 500;
 
@@ -19,7 +21,11 @@ export function banDurationSeconds(duration: BanDuration): number | null {
   return DURATION_SECONDS[duration];
 }
 
-const userId = z.string().min(1);
+export const userIdSchema = z
+  .string()
+  .min(1)
+  .refine(isId, ACCOUNT_ACTION_CODES.notFound)
+  .pipe(idSchema);
 
 export const reasonSchema = z
   .string()
@@ -28,15 +34,15 @@ export const reasonSchema = z
   .max(REASON_MAX_LENGTH, "users.reason-too-long");
 
 export const banUserSchema = z.object({
-  userId,
+  userId: userIdSchema,
   reason: reasonSchema,
   duration: z.enum(BAN_DURATIONS).default("indefinite"),
 });
 
-export const unbanUserSchema = z.object({ userId });
+export const unbanUserSchema = z.object({ userId: userIdSchema });
 
-export const sendPasswordResetSchema = z.object({ userId });
+export const sendPasswordResetSchema = z.object({ userId: userIdSchema });
 
-export const revokeSessionsSchema = z.object({ userId });
+export const revokeSessionsSchema = z.object({ userId: userIdSchema });
 
 export type BanUserValues = z.infer<typeof banUserSchema>;

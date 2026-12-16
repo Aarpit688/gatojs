@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { z } from "zod";
+import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { trackAudit } from "@/shared/lib/audit";
 import { toUserRole } from "@/shared/lib/auth/roles";
@@ -15,7 +15,7 @@ import { canEnterOrganization } from "../organization-access";
 
 const NO_ACCESS = "organizations.no-access";
 
-const organizationIdSchema = z.string().min(1);
+const organizationIdSchema = idSchema;
 
 export async function enterOrganizationCommand(
   organizationId: unknown,
