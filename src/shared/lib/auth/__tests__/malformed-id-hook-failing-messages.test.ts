@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { captureLogs, type LogCapture } from "@/test/logs";
 
-const { mockPrisma, mockEnv } = vi.hoisted(() => ({
+const { mockPrisma, mockEnv, loadFailure } = vi.hoisted(() => ({
+  loadFailure: new Error("messages unavailable 7f3c"),
   mockPrisma: {
     user: { findFirst: vi.fn(), findUnique: vi.fn() },
     session: { findFirst: vi.fn(), findUnique: vi.fn() },
@@ -20,7 +22,7 @@ vi.mock("@/env", () => ({ env: mockEnv }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/i18n/load-messages", () => ({
   loadMessages: vi.fn(async () => {
-    throw new Error("messages unavailable");
+    throw loadFailure;
   }),
 }));
 
@@ -28,8 +30,15 @@ import { auth } from "../index";
 
 const ORIGIN = "http://localhost:3000";
 
+let logs: LogCapture;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  logs = captureLogs();
+});
+
+afterEach(() => {
+  logs.restore();
 });
 
 describe("the malformed id guard when loading the messages fails", () => {
@@ -58,4 +67,26 @@ describe("the malformed id guard when loading the messages fails", () => {
       });
     },
   );
+});
+
+describe("logging a failed message load", () => {
+  it("logs one error with the exact message and the thrown error", async () => {
+    await auth.handler(
+      new Request(`${ORIGIN}/api/auth/admin/ban-user`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ userId: "user-1" }),
+      }),
+    );
+
+    const errors = logs.records.filter((record) => record.level === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      message: "[AUTH] invalid-input message failed to load",
+      attributes: {
+        "err.type": "Error",
+        "err.message": "messages unavailable 7f3c",
+      },
+    });
+  });
 });
