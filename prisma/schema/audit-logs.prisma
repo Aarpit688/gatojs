@@ -5,9 +5,9 @@ enum AuditChannel {
 }
 
 model AuditLog {
-  id             String       @id @default(uuid()) @db.Uuid
-  organizationId String       @map("organization_id")
-  userId         String?      @map("user_id")
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String?      @map("user_id") @db.Uuid
   action         String
   entityType     String       @map("entity_type")
   entityId       String?      @map("entity_id")
@@ -16,7 +16,7 @@ model AuditLog {
   channel        AuditChannel @default(WEB)
   credentialId   String?      @map("credential_id")
   serviceMode    Boolean      @default(false) @map("service_mode")
-  impersonatedBy String?      @map("impersonated_by")
+  impersonatedBy String?      @map("impersonated_by") @db.Uuid
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)

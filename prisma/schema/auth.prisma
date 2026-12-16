@@ -1,5 +1,5 @@
 model User {
-  id            String    @id @default(cuid())
+  id            String    @id @default(uuid(4)) @db.Uuid
   name          String
   email         String    @unique
   role          String    @default("user")
@@ -26,16 +26,16 @@ model User {
 }
 
 model Session {
-  id                   String   @id @default(cuid())
+  id                   String   @id @default(uuid(4)) @db.Uuid
   expiresAt            DateTime @map("expires_at")
   token                String   @unique
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
   ipAddress            String?  @map("ip_address")
   userAgent            String?  @map("user_agent")
-  userId               String   @map("user_id")
-  activeOrganizationId String?  @map("active_organization_id")
-  impersonatedBy       String?  @map("impersonated_by")
+  userId               String   @map("user_id") @db.Uuid
+  activeOrganizationId String?  @map("active_organization_id") @db.Uuid
+  impersonatedBy       String?  @map("impersonated_by") @db.Uuid
   impersonationReason  String?  @map("impersonation_reason")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -45,10 +45,10 @@ model Session {
 }
 
 model Account {
-  id                    String    @id @default(cuid())
+  id                    String    @id @default(uuid(4)) @db.Uuid
   accountId             String    @map("account_id")
   providerId            String    @map("provider_id")
-  userId                String    @map("user_id")
+  userId                String    @map("user_id") @db.Uuid
   accessToken           String?   @map("access_token")
   refreshToken          String?   @map("refresh_token")
   idToken               String?   @map("id_token")
@@ -66,7 +66,7 @@ model Account {
 }
 
 model Verification {
-  id         String    @id @default(cuid())
+  id         String    @id @default(uuid(4)) @db.Uuid
   identifier String
   value      String
   expiresAt  DateTime  @map("expires_at")

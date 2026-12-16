@@ -75,6 +75,13 @@ describe("getOrgContext", () => {
     expect(mockMemberFindFirst).not.toHaveBeenCalled();
   });
 
+  it("a user without membership is refused with the no-organization message", async () => {
+    mockSession({ userId: "u1", activeOrganizationId: null });
+    await expect(getOrgContext()).rejects.toThrow(
+      "User is not a member of the active organization",
+    );
+  });
+
   it("brak aktywnej organizacji w cache → organizacja z bazy po jednym odczycie bez cookie cache", async () => {
     mockSessionWithCookieCache({
       userId: "u1",

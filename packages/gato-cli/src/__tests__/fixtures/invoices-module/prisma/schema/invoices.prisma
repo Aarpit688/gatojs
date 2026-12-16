@@ -1,6 +1,6 @@
 model Invoice {
-  id             String       @id @default(cuid())
-  organizationId String       @map("organization_id")
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
   number         String
   status         String       @default("draft")
   assigneeId     String?      @map("assignee_id")

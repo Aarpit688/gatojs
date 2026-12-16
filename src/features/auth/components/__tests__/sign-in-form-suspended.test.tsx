@@ -40,6 +40,7 @@ const LOCALES = [
     suspended: "Twoje konto jest zawieszone. Skontaktuj się z administratorem.",
     generic: "Nie udało się zalogować",
     connection: "Wystąpił błąd połączenia. Spróbuj ponownie.",
+    sessionExpired: "Sesja wygasła. Zaloguj się ponownie.",
   },
   {
     locale: "en",
@@ -50,6 +51,7 @@ const LOCALES = [
     suspended: "Your account is suspended. Contact an administrator.",
     generic: "Could not sign in",
     connection: "Connection error. Please try again.",
+    sessionExpired: "Your session has expired. Sign in again.",
   },
 ];
 
@@ -107,7 +109,32 @@ describe.each(LOCALES)("SignInForm suspended user ($locale)", (locale) => {
 
     await waitFor(() => expect(mockToastError).toHaveBeenCalledTimes(1));
     expect(mockToastError).toHaveBeenCalledWith(locale.generic);
+    expect(mockToastError).not.toHaveBeenCalledWith(
+      "Invalid email or password",
+    );
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("shows the shared auth error message for a code from the shared table", async () => {
+    await submitForm(locale, {
+      data: null,
+      error: {
+        code: "SESSION_EXPIRED",
+        message: "Session expired",
+        status: 401,
+        statusText: "Unauthorized",
+      },
+    });
+
+    await waitFor(() => expect(mockToastError).toHaveBeenCalledTimes(1));
+    expect(mockToastError).toHaveBeenCalledWith(locale.sessionExpired);
+  });
+
+  it("shows the generic sign-in error for an empty error object", async () => {
+    await submitForm(locale, { data: null, error: {} });
+
+    await waitFor(() => expect(mockToastError).toHaveBeenCalledTimes(1));
+    expect(mockToastError).toHaveBeenCalledWith(locale.generic);
   });
 
   it("shows the generic sign-in error when the error has no code", async () => {

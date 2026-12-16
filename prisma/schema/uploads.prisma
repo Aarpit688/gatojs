@@ -4,9 +4,9 @@ enum UploadVisibility {
 }
 
 model Upload {
-  id             String           @id @default(uuid()) @db.Uuid
-  organizationId String           @map("organization_id")
-  uploadedById   String?          @map("uploaded_by_id")
+  id             String           @id @default(uuid(7)) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  uploadedById   String?          @map("uploaded_by_id") @db.Uuid
   purpose        String
   key            String           @unique
   fileName       String           @map("file_name")

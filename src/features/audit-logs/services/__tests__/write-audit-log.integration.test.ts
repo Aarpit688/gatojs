@@ -6,6 +6,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { trackAudit } from "@/shared/lib/audit";
 import { writeAuditLog } from "../write-audit-log";
 import { testId } from "@/test/ids";
 
@@ -38,6 +39,25 @@ afterAll(async () => {
 });
 
 describe("writeAuditLog na prawdziwej bazie", () => {
+  it("trackAudit through the registered sink stores the row under a UUIDv7 id", async () => {
+    await trackAudit({
+      organizationId: world.orgA.id,
+      actorUserId: world.alice.id,
+      action: "organization.entered",
+      entityType: "organization",
+    });
+
+    const rows = await prisma.auditLog.findMany({
+      where: { organizationId: world.orgA.id },
+      select: { id: true, action: true },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.action).toBe("organization.entered");
+    expect(rows[0]?.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
   it("zapisuje wiersz w organizacji z zdarzenia, a organizacja B go nie widzi", async () => {
     await writeAuditLog({
       organizationId: world.orgA.id,

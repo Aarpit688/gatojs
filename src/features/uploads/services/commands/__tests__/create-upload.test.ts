@@ -13,7 +13,6 @@ const {
   mockRedirect,
   mockLoggerError,
   prepareFailure,
-  fixedUploadId,
   intlState,
 } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
@@ -28,7 +27,6 @@ const {
   }),
   mockLoggerError: vi.fn(),
   prepareFailure: { value: null as Error | null },
-  fixedUploadId: { value: null as string | null },
   intlState: {
     locale: "pl" as "pl" | "en",
     failTranslations: false,
@@ -52,14 +50,6 @@ vi.mock("../../prepare-upload-body", async (importOriginal) => {
   };
 });
 
-vi.mock("node:crypto", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:crypto")>();
-  const actualRandomUUID = actual.randomUUID;
-  return {
-    ...actual,
-    randomUUID: () => fixedUploadId.value ?? actualRandomUUID(),
-  };
-});
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next-intl/server", async () => {
@@ -184,10 +174,18 @@ function signIn(input: {
   mockOrganizationFindUnique.mockResolvedValue({ id: "org-a", timezone: null });
 }
 
+const UUID_V7 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function uploadIdFromKey(key: string): string {
+  const match = /^orgs\/org-a\/editor-image\/([0-9a-f-]{36})\.jpg$/.exec(key);
+  expect(match).not.toBeNull();
+  return match![1]!;
+}
+
 const ORG_SCOPE_A = { kind: "organization", organizationId: "org-a" };
 
 beforeEach(() => {
-  fixedUploadId.value = null;
   intlState.failTranslations = false;
   prepareFailure.value = null;
   mockPutObject.mockResolvedValue(undefined);
@@ -570,7 +568,6 @@ describe("createUpload awarie zależności", () => {
   });
 
   it("zwraca 500 i loguje upload rollback failed z błędem sprzątania i kluczem, gdy padają zapis rekordu i usunięcie obiektu", async () => {
-    fixedUploadId.value = "u-0001";
     const cleanupError = new Error("s3 delete down");
     mockUploadCreate.mockRejectedValue(new Error("db down"));
     mockDeleteObject.mockRejectedValue(cleanupError);
@@ -581,10 +578,10 @@ describe("createUpload awarie zależności", () => {
 
     expect(result).toEqual({ status: 500, body: { error: "storage_failed" } });
     const key = mockPutObject.mock.calls[0]![1] as string;
-    expect(key).toMatch(/^.+\.jpg$/);
+    const uploadId = uploadIdFromKey(key);
     expect(mockLoggerError).toHaveBeenCalledWith("upload rollback failed", {
       organizationId: "org-a",
-      uploadId: "u-0001",
+      uploadId,
       err: cleanupError,
       key,
     });
@@ -606,7 +603,6 @@ describe("createUpload awarie zależności", () => {
 
 describe("createUpload failure logging", () => {
   it("logs a failed putObject with the storage error", async () => {
-    fixedUploadId.value = "u-0001";
     const storageError = new Error("s3 down");
     mockPutObject.mockRejectedValue(storageError);
 
@@ -617,13 +613,12 @@ describe("createUpload failure logging", () => {
     expect(result).toEqual({ status: 500, body: { error: "storage_failed" } });
     expect(mockLoggerError).toHaveBeenCalledWith("upload putObject failed", {
       organizationId: "org-a",
-      uploadId: "u-0001",
+      uploadId: uploadIdFromKey(mockPutObject.mock.calls[0]![1] as string),
       err: storageError,
     });
   });
 
   it("logs a failed record create with the database error", async () => {
-    fixedUploadId.value = "u-0001";
     const databaseError = new Error("db down");
     mockUploadCreate.mockRejectedValue(databaseError);
 
@@ -634,7 +629,11 @@ describe("createUpload failure logging", () => {
     expect(result).toEqual({ status: 500, body: { error: "storage_failed" } });
     expect(mockLoggerError).toHaveBeenCalledWith(
       "upload record create failed",
-      { organizationId: "org-a", uploadId: "u-0001", err: databaseError },
+      {
+        organizationId: "org-a",
+        uploadId: uploadIdFromKey(mockPutObject.mock.calls[0]![1] as string),
+        err: databaseError,
+      },
     );
   });
 });
@@ -807,5 +806,46 @@ describe("createUpload on the scoped storage api", () => {
     );
 
     expect(result.status).toBe(201);
+  });
+});
+
+describe("createUpload ids", () => {
+  it("gives the upload a UUIDv7 id carrying the current millisecond", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1797328800000 });
+    try {
+      const result = await createUpload(
+        formWith({ file: await makePng(), purpose: "editor-image" }),
+      );
+
+      expect(result.status).toBe(201);
+      if (result.status !== 201) {
+        return;
+      }
+      expect(result.body.id).toMatch(UUID_V7);
+      expect(result.body.id.startsWith("01a27925-0900-7")).toBe(true);
+      expect(mockUploadCreate.mock.calls[0]![0].data.key).toBe(
+        `orgs/org-a/editor-image/${result.body.id}.jpg`,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives two uploads different UUIDv7 ids", async () => {
+    const first = await createUpload(
+      formWith({ file: await makePng(), purpose: "editor-image" }),
+    );
+    const second = await createUpload(
+      formWith({ file: await makePng(), purpose: "editor-image" }),
+    );
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    if (first.status !== 201 || second.status !== 201) {
+      return;
+    }
+    expect(first.body.id).toMatch(UUID_V7);
+    expect(second.body.id).toMatch(UUID_V7);
+    expect(first.body.id).not.toBe(second.body.id);
   });
 });

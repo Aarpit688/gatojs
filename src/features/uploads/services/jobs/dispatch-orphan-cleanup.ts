@@ -4,10 +4,10 @@ import { enqueueJob } from "@/shared/lib/jobs/enqueue-job";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutStorageScope } from "@/features/storage/api";
+import { isId } from "@/shared/lib/ids";
 import type { ObjectStorage } from "@/features/storage/api";
 
 const ORGANIZATIONS_PREFIX = "orgs/";
-const ORGANIZATION_ID_PATTERN = /^[a-z0-9]{20,32}$/;
 
 interface OrphanSettings {
   graceHours: number;
@@ -25,7 +25,7 @@ async function listOrganizationIdsInStorage(
     const page = await provider.listPrefixes(ORGANIZATIONS_PREFIX, cursor);
     for (const prefix of page.prefixes) {
       const id = prefix.slice(ORGANIZATIONS_PREFIX.length, -1);
-      if (ORGANIZATION_ID_PATTERN.test(id)) {
+      if (isId(id) && id === id.toLowerCase()) {
         ids.push(id);
       }
     }

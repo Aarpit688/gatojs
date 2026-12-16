@@ -1,6 +1,6 @@
 model Note {
-  id             String       @id @default(cuid())
-  organizationId String       @map("organization_id")
+  id             String       @id @default(uuid(7)) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
   title          String
   createdAt      DateTime     @default(now()) @map("created_at")
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)

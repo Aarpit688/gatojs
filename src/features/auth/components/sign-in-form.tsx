@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/routing";
+import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
 import { safeNextPath } from "@/shared/lib/auth/safe-next-path";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function SignInForm({ next }: SignInFormProps) {
   const router = useRouter();
   const t = useTranslations("auth");
   const te = useTranslations("errors");
+  const authErrorMessage = useAuthErrorMessage();
 
   const {
     register,
@@ -42,11 +44,7 @@ export function SignInForm({ next }: SignInFormProps) {
       const result = await authClient.signIn.email(values);
 
       if (result.error) {
-        toast.error(
-          result.error.code === "BANNED_USER"
-            ? t("error-suspended")
-            : t("error-sign-in"),
-        );
+        toast.error(authErrorMessage(result.error, t("error-sign-in")));
         return;
       }
 

@@ -26,7 +26,8 @@
     "src/shared/lib/logger.ts",
     "src/shared/lib/mail/attachments.ts",
     "src/shared/lib/mail/override.ts",
-    "src/shared/lib/mail/queue.ts"
+    "src/shared/lib/mail/queue.ts",
+    "src/shared/lib/ids/"
   ],
   "allowed": [
     {
@@ -119,13 +120,6 @@
       "original": "60 * 5",
       "replacement": "60 / 5",
       "reason": "config: 5-minute cookie cache (decision from plan 1); changing the value is deliberate, the constant is not tested"
-    },
-    {
-      "file": "src/shared/lib/auth/org-context.ts",
-      "mutator": "StringLiteral",
-      "original": "\"User is not a member of the active organization\"",
-      "replacement": "\"\"",
-      "reason": "message only: NoOrganizationError is detected with instanceof, not by name/message"
     },
     {
       "file": "src/shared/lib/auth/org-context.ts",
