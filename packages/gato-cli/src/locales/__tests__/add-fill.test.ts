@@ -77,7 +77,7 @@ function addAuditLogs(setup: { dir: string; kitDir: string }) {
 }
 
 describe("gato add fills project-supplied locales from English", () => {
-  it("creates the new module's de.json equal to its en.json and reports the filled keys", async () => {
+  it("creates the new module's de.json equal to its en.json and reports it as created", async () => {
     const setup = await project(useGermanLocale);
 
     expect(await addAuditLogs(setup)).toEqual({ added: ["audit-logs"] });
@@ -90,11 +90,9 @@ describe("gato add fills project-supplied locales from English", () => {
   }
 }
 `);
-    expect(lines()).toContain(
-      "filled 3 keys in src/features/audit-logs/i18n/de.json",
-    );
+    expect(lines()).toContain("created src/features/audit-logs/i18n/de.json");
     expect(fillLines()).toEqual([
-      "filled 3 keys in src/features/audit-logs/i18n/de.json",
+      "created src/features/audit-logs/i18n/de.json",
     ]);
   });
 
@@ -148,7 +146,7 @@ describe("gato add fills project-supplied locales from English", () => {
     expect(fillLines()).toEqual(
       expect.arrayContaining([
         "filled 1 key in src/app/messages/de.json",
-        "filled 3 keys in src/features/audit-logs/i18n/de.json",
+        "created src/features/audit-logs/i18n/de.json",
       ]),
     );
   });
