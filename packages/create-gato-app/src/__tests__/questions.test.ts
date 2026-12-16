@@ -17,7 +17,8 @@ import {
 } from "./fake-prompter.js";
 
 const M_MODULES = "Modules (space to toggle, enter to confirm)";
-const M_ENGLISH = "Add English? Polish is always included.";
+const M_LANGUAGES: string = expect.stringMatching(/^Languages/);
+const M_OTHER_LOCALES: string = expect.stringMatching(/^Other language codes/);
 const M_TITLE = "Display name";
 const M_EMAIL = "First admin's email (empty to skip)";
 const M_STORAGE = "File storage";
@@ -77,6 +78,7 @@ function ask(overrides: Partial<CreateCliArgs>, script: ScriptedAnswer[]) {
       args: args(overrides),
       slug: "acme-shop",
       modules: MODULES,
+      shippedLocales: SHIPPED_LOCALES,
       prompter,
     }),
   };
@@ -102,6 +104,15 @@ function validatorOf(call: PromptCall): (value: string) => string | undefined {
 const TAKE_DEFAULT = (input: { defaultValue?: string }) => input.defaultValue;
 
 const M_MAIL: string = expect.any(String);
+const ENGLISH_ONLY: ScriptedAnswer[] = [
+  { method: "multiselect", answer: ["en"] },
+  { method: "text", answer: "" },
+];
+const POLISH_ONLY: ScriptedAnswer[] = [
+  { method: "multiselect", answer: ["pl"] },
+  { method: "text", answer: "" },
+];
+const SHIPPED_LOCALES = ["en", "pl"];
 const MAIL_CONSOLE: ScriptedAnswer = { method: "select", answer: "console" };
 const MAILPIT = { provider: "smtp", localMailpit: true };
 
@@ -121,7 +132,8 @@ describe("collectAnswers z --yes", () => {
     const { answers, calls } = ask({ yes: true }, []);
     await expect(answers).resolves.toStrictEqual({
       modules: [],
-      locales: ["pl", "en"],
+      locales: ["en"],
+      defaultLocale: "en",
       title: "Acme Shop",
       adminEmail: null,
       storage: null,
@@ -257,6 +269,7 @@ describe("collectAnswers z --yes", () => {
         args: args({ yes: true, modules: ["uploads"] }),
         slug: "acme-shop",
         modules: MODULES,
+        shippedLocales: SHIPPED_LOCALES,
         prompter: silentPrompter,
       }),
     ).resolves.toMatchObject({ storage: { provider: "local" } });
@@ -266,7 +279,7 @@ describe("collectAnswers z --yes", () => {
 describe("collectAnswers interaktywnie", () => {
   const FULL_SCRIPT: ScriptedAnswer[] = [
     { method: "multiselect", answer: ["uploads"] },
-    { method: "confirm", answer: true },
+    ...ENGLISH_ONLY,
     { method: "text", answer: TAKE_DEFAULT },
     { method: "text", answer: "" },
     { method: "select", answer: "local" },
@@ -275,11 +288,12 @@ describe("collectAnswers interaktywnie", () => {
     { method: "confirm", answer: true },
   ];
 
-  it("asks modules, English, name, email, storage, mail and setup in this order", async () => {
+  it("asks modules, languages, other codes, name, email, storage, mail and setup in this order", async () => {
     const { answers, calls } = ask({}, FULL_SCRIPT);
     await expect(answers).resolves.toStrictEqual({
       modules: ["storage", "uploads"],
-      locales: ["pl", "en"],
+      locales: ["en"],
+      defaultLocale: "en",
       title: "Acme Shop",
       adminEmail: null,
       storage: { provider: "local" },
@@ -288,7 +302,8 @@ describe("collectAnswers interaktywnie", () => {
     });
     expect(calls.map((call) => call.method)).toEqual([
       "multiselect",
-      "confirm",
+      "multiselect",
+      "text",
       "text",
       "text",
       "select",
@@ -298,7 +313,8 @@ describe("collectAnswers interaktywnie", () => {
     ]);
     expect(messages(calls)).toEqual([
       M_MODULES,
-      M_ENGLISH,
+      M_LANGUAGES,
+      M_OTHER_LOCALES,
       M_TITLE,
       M_EMAIL,
       M_STORAGE,
@@ -306,7 +322,7 @@ describe("collectAnswers interaktywnie", () => {
       M_MAIL,
       M_SETUP,
     ]);
-    expect(calls[5]?.input.options?.map((option) => option.value)).toEqual([
+    expect(calls[6]?.input.options?.map((option) => option.value)).toEqual([
       "smtp",
       "resend",
       "console",
@@ -330,7 +346,14 @@ describe("collectAnswers interaktywnie", () => {
   it("pytania mają domyślne wartości ze specyfikacji", async () => {
     const { answers, calls } = ask({}, FULL_SCRIPT);
     await answers;
-    expect(callFor(calls, M_ENGLISH).input.initialValue).toBe(true);
+    const languages = calls[1];
+    expect(languages?.method).toBe("multiselect");
+    expect(languages?.input.options?.map((option) => option.value)).toEqual([
+      "en",
+      "pl",
+    ]);
+    expect(languages?.input.initialValues).toEqual(["en"]);
+    expect(calls[2]?.input.defaultValue).toBe("");
     expect(callFor(calls, M_TITLE).input.defaultValue).toBe("Acme Shop");
     expect(callFor(calls, M_EMAIL).input.defaultValue).toBe("");
     const storage = callFor(calls, M_STORAGE);
@@ -345,7 +368,7 @@ describe("collectAnswers interaktywnie", () => {
   it("wybór modułu z wymaganiami dokłada wymagany moduł", async () => {
     const { answers } = ask({}, [
       { method: "multiselect", answer: ["needs-demo"] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -360,7 +383,7 @@ describe("collectAnswers interaktywnie", () => {
   it("bez uploads nie pyta o magazyn plików", async () => {
     const { answers, calls } = ask({}, [
       { method: "multiselect", answer: ["api-keys"] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -376,7 +399,7 @@ describe("collectAnswers interaktywnie", () => {
   it("asks the storage question when storage alone is chosen", async () => {
     const { answers, calls } = ask({}, [
       { method: "multiselect", answer: ["storage"] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       { method: "select", answer: "local" },
@@ -392,7 +415,7 @@ describe("collectAnswers interaktywnie", () => {
 
   it("asks the storage question when uploads pulls storage in", async () => {
     const { answers, calls } = ask({ modules: ["uploads"] }, [
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       { method: "select", answer: "local" },
@@ -406,22 +429,25 @@ describe("collectAnswers interaktywnie", () => {
     expect(messages(calls)).toContain(M_STORAGE);
   });
 
-  it("odpowiedź nie na angielski zostawia tylko polski", async () => {
+  it("choosing only Polish gives pl as the only locale and the default", async () => {
     const { answers } = ask({}, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: false },
+      ...POLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
       { method: "confirm", answer: true },
     ]);
-    await expect(answers).resolves.toMatchObject({ locales: ["pl"] });
+    await expect(answers).resolves.toMatchObject({
+      locales: ["pl"],
+      defaultLocale: "pl",
+    });
   });
 
   it("wpisany tytuł jest przycięty, a wpisany e-mail zachowany", async () => {
     const { answers } = ask({}, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "  Sklep Acme  " },
       { method: "text", answer: "a@b.co" },
       MAIL_CONSOLE,
@@ -436,7 +462,7 @@ describe("collectAnswers interaktywnie", () => {
   it("walidacja tytułu i e-maila zwraca komunikaty walidatorów", async () => {
     const { answers, calls } = ask({}, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -455,7 +481,7 @@ describe("collectAnswers interaktywnie", () => {
   it("S3 z zewnętrznym endpointem pyta o klucz tekstem i o sekret hasłem", async () => {
     const { answers, calls } = ask({}, [
       { method: "multiselect", answer: ["uploads"] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       { method: "select", answer: "s3" },
@@ -476,7 +502,8 @@ describe("collectAnswers interaktywnie", () => {
     });
     expect(calls.map((call) => call.method)).toEqual([
       "multiselect",
-      "confirm",
+      "multiselect",
+      "text",
       "text",
       "text",
       "select",
@@ -493,7 +520,7 @@ describe("collectAnswers interaktywnie", () => {
     expect(endpointValidate("not a url")).toEqual(expect.any(String));
     expect(endpointValidate("https://s3.example.com")).toBeUndefined();
     expect(endpointValidate("http://localhost:9000")).toBeUndefined();
-    for (const keyCall of [calls[6], calls[7]]) {
+    for (const keyCall of [calls[7], calls[8]]) {
       if (!keyCall) throw new Error("missing key prompt");
       const validate = validatorOf(keyCall);
       expect(validate("AK/12+=")).toBeUndefined();
@@ -510,7 +537,7 @@ describe("collectAnswers interaktywnie", () => {
   it("S3 z endpointem lokalnego MinIO nie pyta o klucze", async () => {
     const { answers, calls } = ask({}, [
       { method: "multiselect", answer: ["uploads"] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       { method: "select", answer: "s3" },
@@ -530,7 +557,8 @@ describe("collectAnswers interaktywnie", () => {
     expect(calls.map((call) => call.method)).not.toContain("password");
     expect(messages(calls)).toEqual([
       M_MODULES,
-      M_ENGLISH,
+      M_LANGUAGES,
+      M_OTHER_LOCALES,
       M_TITLE,
       M_EMAIL,
       M_STORAGE,
@@ -550,7 +578,7 @@ describe("collectAnswers interaktywnie", () => {
   it("anulowanie w środku pytań też odrzuca CancelledError", async () => {
     const { answers } = ask({}, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: new CancelledError("cancelled") },
     ]);
     await expect(answers).rejects.toBeInstanceOf(CancelledError);
@@ -561,7 +589,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
   it("--title pomija pytanie o nazwę", async () => {
     const { answers, calls } = ask({ title: "Sklep" }, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "" },
       MAIL_CONSOLE,
       { method: "confirm", answer: true },
@@ -569,7 +597,8 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
     await expect(answers).resolves.toMatchObject({ title: "Sklep" });
     expect(messages(calls)).toEqual([
       M_MODULES,
-      M_ENGLISH,
+      M_LANGUAGES,
+      M_OTHER_LOCALES,
       M_EMAIL,
       M_MAIL,
       M_SETUP,
@@ -578,7 +607,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
 
   it('--modules "" pomija wybór modułów i magazyn', async () => {
     const { answers, calls } = ask({ modules: [] }, [
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -589,7 +618,8 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
       storage: null,
     });
     expect(messages(calls)).toEqual([
-      M_ENGLISH,
+      M_LANGUAGES,
+      M_OTHER_LOCALES,
       M_TITLE,
       M_EMAIL,
       M_MAIL,
@@ -599,7 +629,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
 
   it("--modules z wymaganiami dokłada je także bez --yes", async () => {
     const { answers } = ask({ modules: ["needs-demo"] }, [
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -610,7 +640,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
     });
   });
 
-  it("--locales pl pomija pytanie o angielski", async () => {
+  it("--locales pl skips the language questions", async () => {
     const { answers, calls } = ask({ locales: ["pl"] }, [
       { method: "multiselect", answer: [] },
       { method: "text", answer: "Acme Shop" },
@@ -618,7 +648,10 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
       MAIL_CONSOLE,
       { method: "confirm", answer: true },
     ]);
-    await expect(answers).resolves.toMatchObject({ locales: ["pl"] });
+    await expect(answers).resolves.toMatchObject({
+      locales: ["pl"],
+      defaultLocale: "pl",
+    });
     expect(messages(calls)).toEqual([
       M_MODULES,
       M_TITLE,
@@ -628,22 +661,34 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
     ]);
   });
 
-  it("--locales pl,en pomija pytanie o angielski", async () => {
-    const { answers, calls } = ask({ locales: ["pl", "en"] }, [
-      { method: "multiselect", answer: [] },
-      { method: "text", answer: "Acme Shop" },
-      { method: "text", answer: "" },
-      MAIL_CONSOLE,
-      { method: "confirm", answer: true },
+  it("--locales pl,en --default-locale en skips the language questions", async () => {
+    const { answers, calls } = ask(
+      { locales: ["pl", "en"], defaultLocale: "en" },
+      [
+        { method: "multiselect", answer: [] },
+        { method: "text", answer: "Acme Shop" },
+        { method: "text", answer: "" },
+        MAIL_CONSOLE,
+        { method: "confirm", answer: true },
+      ],
+    );
+    await expect(answers).resolves.toMatchObject({
+      locales: ["pl", "en"],
+      defaultLocale: "en",
+    });
+    expect(messages(calls)).toEqual([
+      M_MODULES,
+      M_TITLE,
+      M_EMAIL,
+      M_MAIL,
+      M_SETUP,
     ]);
-    await expect(answers).resolves.toMatchObject({ locales: ["pl", "en"] });
-    expect(messages(calls)).not.toContain(M_ENGLISH);
   });
 
   it("--admin-email pomija pytanie o e-mail", async () => {
     const { answers, calls } = ask({ adminEmail: "a@b.co" }, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       MAIL_CONSOLE,
       { method: "confirm", answer: true },
@@ -651,7 +696,8 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
     await expect(answers).resolves.toMatchObject({ adminEmail: "a@b.co" });
     expect(messages(calls)).toEqual([
       M_MODULES,
-      M_ENGLISH,
+      M_LANGUAGES,
+      M_OTHER_LOCALES,
       M_TITLE,
       M_MAIL,
       M_SETUP,
@@ -661,7 +707,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
   it("--storage local pomija wybór magazynu", async () => {
     const { answers, calls } = ask({ storage: "local" }, [
       { method: "multiselect", answer: ["uploads"] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -672,7 +718,8 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
     });
     expect(messages(calls)).toEqual([
       M_MODULES,
-      M_ENGLISH,
+      M_LANGUAGES,
+      M_OTHER_LOCALES,
       M_TITLE,
       M_EMAIL,
       M_MAIL,
@@ -688,7 +735,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
         s3Endpoint: "https://s3.example.com",
       },
       [
-        { method: "confirm", answer: true },
+        ...ENGLISH_ONLY,
         { method: "text", answer: "Acme Shop" },
         { method: "text", answer: "" },
         { method: "text", answer: "AK" },
@@ -715,7 +762,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
     async (overrides) => {
       const { answers, calls } = ask(overrides, [
         { method: "multiselect", answer: [] },
-        { method: "confirm", answer: true },
+        ...ENGLISH_ONLY,
         { method: "text", answer: "Acme Shop" },
         { method: "text", answer: "" },
         MAIL_CONSOLE,
@@ -728,7 +775,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
   it("--setup daje setup true bez pytania o konfigurację", async () => {
     const { answers, calls } = ask({ setup: true }, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -740,7 +787,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
   it("odpowiedź nie na konfigurację daje setup false", async () => {
     const { answers } = ask({}, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -764,6 +811,7 @@ describe("collectAnswers: flagi pomijają swoje pytania", () => {
     await expect(answers).resolves.toStrictEqual({
       modules: ["storage", "uploads"],
       locales: ["pl"],
+      defaultLocale: "pl",
       title: "Sklep",
       adminEmail: "a@b.co",
       storage: { provider: "local" },
@@ -778,7 +826,7 @@ describe("collectAnswers: przycinanie i puste odpowiedzi", () => {
   it("wpisany e-mail ze spacjami jest przycięty, a walidator przyjmuje spacje wokół", async () => {
     const { answers, calls } = ask({}, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: " a@b.co " },
       MAIL_CONSOLE,
@@ -793,7 +841,7 @@ describe("collectAnswers: przycinanie i puste odpowiedzi", () => {
   it("e-mail ze samych spacji oznacza brak administratora", async () => {
     const { answers } = ask({}, [
       { method: "multiselect", answer: [] },
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "   " },
       MAIL_CONSOLE,
@@ -804,7 +852,7 @@ describe("collectAnswers: przycinanie i puste odpowiedzi", () => {
 
   const S3_PREFIX: ScriptedAnswer[] = [
     { method: "multiselect", answer: ["uploads"] },
-    { method: "confirm", answer: true },
+    ...ENGLISH_ONLY,
     { method: "text", answer: "Acme Shop" },
     { method: "text", answer: "" },
     { method: "select", answer: "s3" },
@@ -843,8 +891,8 @@ describe("collectAnswers: przycinanie i puste odpowiedzi", () => {
         localMinio: false,
       },
     });
-    expect(calls[6]?.method).toBe("text");
-    expect(calls[6]?.input.defaultValue).toBe("");
+    expect(calls[7]?.method).toBe("text");
+    expect(calls[7]?.input.defaultValue).toBe("");
   });
 
   it("endpoint ze samych spacji oznacza lokalne MinIO bez pytań o klucze", async () => {
@@ -868,7 +916,7 @@ describe("collectAnswers: przycinanie i puste odpowiedzi", () => {
 
   it("kit bez modułów nie pyta o moduły", async () => {
     const { prompter, calls } = scriptedPrompter([
-      { method: "confirm", answer: true },
+      ...ENGLISH_ONLY,
       { method: "text", answer: "Acme Shop" },
       { method: "text", answer: "" },
       MAIL_CONSOLE,
@@ -879,6 +927,7 @@ describe("collectAnswers: przycinanie i puste odpowiedzi", () => {
         args: args({}),
         slug: "acme-shop",
         modules: [],
+        shippedLocales: SHIPPED_LOCALES,
         prompter,
       }),
     ).resolves.toMatchObject({ modules: [], storage: null });
@@ -952,6 +1001,7 @@ describe("collectAnswers: mail with --yes", () => {
         args: args({ yes: true }),
         slug: "acme-shop",
         modules: MODULES,
+        shippedLocales: SHIPPED_LOCALES,
         prompter: silentPrompter,
       }),
     ).resolves.toMatchObject({
@@ -1417,5 +1467,199 @@ describe("collectAnswers: mail flags skip their questions", () => {
       apiKey: "re_x",
     });
     expect(calls).toEqual([]);
+  });
+});
+
+function callMatching(calls: PromptCall[], pattern: RegExp): PromptCall {
+  const call = calls.find((candidate) => pattern.test(candidate.input.message));
+  if (!call) throw new Error(`no prompt matching ${pattern}`);
+  return call;
+}
+
+const AFTER_LOCALES: ScriptedAnswer[] = [
+  { method: "text", answer: "Acme Shop" },
+  { method: "text", answer: "" },
+  MAIL_CONSOLE,
+  { method: "confirm", answer: true },
+];
+
+describe("collectAnswers: languages and the default language", () => {
+  it("--yes with --locales de,en and no default makes the first locale the default", async () => {
+    const { answers } = ask({ yes: true, locales: ["de", "en"] }, []);
+    await expect(answers).resolves.toMatchObject({
+      locales: ["de", "en"],
+      defaultLocale: "de",
+    });
+  });
+
+  it("--yes with --locales pl,en --default-locale en keeps en", async () => {
+    const { answers } = ask(
+      { yes: true, locales: ["pl", "en"], defaultLocale: "en" },
+      [],
+    );
+    await expect(answers).resolves.toMatchObject({
+      locales: ["pl", "en"],
+      defaultLocale: "en",
+    });
+  });
+
+  it("--yes with --default-locale pl and no --locales is rejected against the English-only default", async () => {
+    const { answers } = ask({ yes: true, defaultLocale: "pl" }, []);
+    await expect(answers).rejects.toThrow(
+      'default locale "pl" is not in locales: en',
+    );
+  });
+
+  it("the language list comes from the shipped locales with en preselected", async () => {
+    const { prompter, calls } = scriptedPrompter([
+      { method: "multiselect", answer: [] },
+      ...ENGLISH_ONLY,
+      ...AFTER_LOCALES,
+    ]);
+    await collectAnswers({
+      args: args({}),
+      slug: "acme-shop",
+      modules: MODULES,
+      shippedLocales: ["de", "en", "pl"],
+      prompter,
+    });
+    const languages = callMatching(calls, /^Languages/);
+    expect(languages.method).toBe("multiselect");
+    expect(languages.input.options?.map((option) => option.value)).toEqual([
+      "de",
+      "en",
+      "pl",
+    ]);
+    expect(languages.input.initialValues).toEqual(["en"]);
+  });
+
+  it("languages en and pl, other cs and default pl give en, pl, cs with default pl", async () => {
+    const { answers, calls } = ask({ modules: [] }, [
+      { method: "multiselect", answer: ["en", "pl"] },
+      { method: "text", answer: "cs" },
+      { method: "select", answer: "pl" },
+      ...AFTER_LOCALES,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      locales: ["en", "pl", "cs"],
+      defaultLocale: "pl",
+    });
+    const question = callMatching(calls, /^Default language/);
+    expect(question.method).toBe("select");
+    expect(question.input.options?.map((option) => option.value)).toEqual([
+      "en",
+      "pl",
+      "cs",
+    ]);
+  });
+
+  it("asks the default language right after the other codes and before the name", async () => {
+    const { answers, calls } = ask({ modules: [] }, [
+      { method: "multiselect", answer: ["en", "pl"] },
+      { method: "text", answer: "" },
+      { method: "select", answer: "en" },
+      ...AFTER_LOCALES,
+    ]);
+    await answers;
+    expect(messages(calls)).toEqual([
+      M_LANGUAGES,
+      M_OTHER_LOCALES,
+      expect.stringMatching(/^Default language/),
+      M_TITLE,
+      M_EMAIL,
+      M_MAIL,
+      M_SETUP,
+    ]);
+  });
+
+  it("one chosen language asks no default question and becomes the default", async () => {
+    const { answers, calls } = ask({ modules: [] }, [
+      ...POLISH_ONLY,
+      ...AFTER_LOCALES,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      locales: ["pl"],
+      defaultLocale: "pl",
+    });
+    expect(
+      messages(calls).some((message) => /^Default language/.test(message)),
+    ).toBe(false);
+  });
+
+  it("no shipped language and one other code make that code the only locale and the default", async () => {
+    const { answers } = ask({ modules: [] }, [
+      { method: "multiselect", answer: [] },
+      { method: "text", answer: "de" },
+      ...AFTER_LOCALES,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      locales: ["de"],
+      defaultLocale: "de",
+    });
+  });
+
+  it("other codes are trimmed and appended after the chosen languages", async () => {
+    const { answers } = ask({ modules: [] }, [
+      { method: "multiselect", answer: ["en"] },
+      { method: "text", answer: " de , pt-BR " },
+      { method: "select", answer: "en" },
+      ...AFTER_LOCALES,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      locales: ["en", "de", "pt-BR"],
+      defaultLocale: "en",
+    });
+  });
+
+  it("--default-locale given skips the default question", async () => {
+    const { answers, calls } = ask({ modules: [], defaultLocale: "pl" }, [
+      { method: "multiselect", answer: ["en", "pl"] },
+      { method: "text", answer: "" },
+      ...AFTER_LOCALES,
+    ]);
+    await expect(answers).resolves.toMatchObject({
+      locales: ["en", "pl"],
+      defaultLocale: "pl",
+    });
+    expect(
+      messages(calls).some((message) => /^Default language/.test(message)),
+    ).toBe(false);
+  });
+
+  it("the other codes validator accepts empty and valid lists and names the canonical form of a typo", async () => {
+    const { answers, calls } = ask({ modules: [] }, [
+      ...ENGLISH_ONLY,
+      ...AFTER_LOCALES,
+    ]);
+    await answers;
+    const validate = validatorOf(callMatching(calls, /^Other language codes/));
+    expect(validate("")).toBeUndefined();
+    expect(validate("de, pt-BR,es-419")).toBeUndefined();
+    expect(validate("en_us")).toEqual(
+      expect.stringContaining('invalid locale "en_us": use "en-US"'),
+    );
+    expect(validate("de,EN")).toEqual(
+      expect.stringContaining('invalid locale "EN": use "en"'),
+    );
+  });
+
+  it("the other codes validator rejects a code already chosen in the list", async () => {
+    const { answers, calls } = ask({ modules: [] }, [
+      ...ENGLISH_ONLY,
+      ...AFTER_LOCALES,
+    ]);
+    await answers;
+    const validate = validatorOf(callMatching(calls, /^Other language codes/));
+    expect(validate("en")).toEqual(expect.any(String));
+    expect(validate("de,de")).toEqual(expect.any(String));
+  });
+
+  it("cancelling the default question rejects with CancelledError", async () => {
+    const { answers } = ask({ modules: [] }, [
+      { method: "multiselect", answer: ["en", "pl"] },
+      { method: "text", answer: "" },
+      { method: "select", answer: new CancelledError("cancelled") },
+    ]);
+    await expect(answers).rejects.toBeInstanceOf(CancelledError);
   });
 });

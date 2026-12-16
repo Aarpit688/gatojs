@@ -433,6 +433,7 @@ async function createFixtureProject(
     kitDir,
     modules,
     locales: null,
+    defaultLocale: null,
     title: null,
     adminEmail: null,
     yes: true,

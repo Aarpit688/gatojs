@@ -19,7 +19,11 @@ import type { Spawn, SpawnResult } from "../source-download.js";
 import { CancelledError } from "../questions.js";
 import type { Ui } from "../ui.js";
 import { bytesResponse, jsonResponse, statusResponse } from "./fake-http.js";
-import { scriptedPrompter, type ScriptedAnswer } from "./fake-prompter.js";
+import {
+  scriptedPrompter,
+  type PromptInput,
+  type ScriptedAnswer,
+} from "./fake-prompter.js";
 import {
   base64Wrapped,
   KIT_COMPOSE,
@@ -443,6 +447,14 @@ describe("run: błędy argumentów", () => {
       ["my-app", "--setup", "--skip-docker"],
       "--setup needs npm install and Docker",
     ],
+    [
+      ["my-app", "--yes", "--locales", "en_us"],
+      'invalid locale "en_us": use "en-US"',
+    ],
+    [
+      ["my-app", "--yes", "--locales", "de", "--default-locale", "en"],
+      'default locale "en" is not in locales: de',
+    ],
   ])(
     "%j kończy się kodem 1 bez pobierania i bez procesów",
     async (argv, message) => {
@@ -570,7 +582,8 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       "--no-install",
       "--no-git",
       "--modules=",
-      "--locales=pl,en",
+      "--locales=en",
+      "--default-locale=en",
       "--title=My App",
       `--source=${h.kitDir}`,
     ]);
@@ -686,7 +699,8 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       "--no-install",
       "--no-git",
       "--modules=",
-      "--locales=pl,en",
+      "--locales=en",
+      "--default-locale=en",
       "--title=My App",
       "--admin-email=a@b.co",
       "--cli-source=/t/gato-cli.tgz",
@@ -1066,7 +1080,8 @@ describe("run: pytania interaktywne", () => {
     const h = await harness({
       script: [
         { method: "multiselect", answer: ["uploads"] },
-        { method: "confirm", answer: false },
+        { method: "multiselect", answer: ["pl"] },
+        { method: "text", answer: "" },
         { method: "text", answer: "Sklep" },
         { method: "text", answer: "" },
         { method: "select", answer: "local" },
@@ -1087,6 +1102,7 @@ describe("run: pytania interaktywne", () => {
       "--no-git",
       "--modules=storage,uploads",
       "--locales=pl",
+      "--default-locale=pl",
       "--title=Sklep",
       `--source=${h.kitDir}`,
     ]);
@@ -1098,7 +1114,8 @@ describe("run: pytania interaktywne", () => {
     const h = await harness({
       script: [
         { method: "multiselect", answer: [] },
-        { method: "confirm", answer: true },
+        { method: "multiselect", answer: ["en"] },
+        { method: "text", answer: "" },
         { method: "text", answer: "Sklep" },
         { method: "text", answer: "" },
         { method: "select", answer: "smtp" },
@@ -1119,6 +1136,75 @@ describe("run: pytania interaktywne", () => {
     expect(env).toContain("SMTP_HOST=relay.internal");
     expect(env).toContain("SMTP_PORT=2525");
     expect(env.some((line) => line.startsWith("SMTP_USER="))).toBe(false);
+  });
+});
+
+describe("run: locales passed to gato create", () => {
+  function createArgs(h: Harness): string[] {
+    return callNamed(h, GATO_CREATE).args;
+  }
+
+  it.each([
+    [[], ["--locales=en", "--default-locale=en"]],
+    [
+      ["--locales", "pl"],
+      ["--locales=pl", "--default-locale=pl"],
+    ],
+    [
+      ["--locales", "de"],
+      ["--locales=de", "--default-locale=de"],
+    ],
+    [
+      ["--locales", "pl,en", "--default-locale", "en"],
+      ["--locales=pl,en", "--default-locale=en"],
+    ],
+  ])("--yes %j delegates %j", async (flags, expected) => {
+    const h = await harness();
+    await expect(
+      run(
+        ["my-app", "--source", h.kitDir, "--yes", "--skip-install", ...flags],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    const delegated = createArgs(h).filter(
+      (arg) =>
+        arg.startsWith("--locales=") || arg.startsWith("--default-locale="),
+    );
+    expect(delegated).toEqual(expected);
+  });
+
+  it("the wizard offers the locales the GatoJS checkout ships and delegates the chosen default", async () => {
+    const offered: string[] = [];
+    const h = await harness({
+      script: [
+        { method: "multiselect", answer: [] },
+        {
+          method: "multiselect",
+          answer: (input: PromptInput) => {
+            offered.push(
+              ...(input.options ?? []).map((option) => option.value),
+            );
+            return ["en", "pl"];
+          },
+        },
+        { method: "text", answer: "cs" },
+        { method: "select", answer: "pl" },
+        { method: "text", answer: "Sklep" },
+        { method: "text", answer: "" },
+        { method: "select", answer: "console" },
+        { method: "confirm", answer: false },
+      ],
+    });
+    await writeFile(
+      join(h.kitDir, "src", "app", "messages", "de.json"),
+      '{ "common": { "save": "Speichern" } }\n',
+    );
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect([...offered].sort()).toEqual(["de", "en", "pl"]);
+    expect(createArgs(h)).toContain("--locales=en,pl,cs");
+    expect(createArgs(h)).toContain("--default-locale=pl");
   });
 });
 
