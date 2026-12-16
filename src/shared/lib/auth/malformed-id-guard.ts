@@ -28,8 +28,24 @@ function fieldOf(source: unknown, field: string): unknown {
   return (source as Record<string, unknown>)[field];
 }
 
+function isLowerCaseId(value: unknown): boolean {
+  return isId(value) && value === value.toLowerCase();
+}
+
 function isMalformedId(value: unknown): boolean {
-  return value !== undefined && value !== null && !isId(value);
+  return value !== undefined && value !== null && !isLowerCaseId(value);
+}
+
+function filtersById(query: unknown): boolean {
+  const filterField = fieldOf(query, "filterField");
+  return (
+    typeof filterField === "string" &&
+    (filterField === "id" || filterField.endsWith("Id"))
+  );
+}
+
+function hasMalformedFilterId(query: unknown): boolean {
+  return filtersById(query) && isMalformedId(fieldOf(query, "filterValue"));
 }
 
 function anyMalformed(source: unknown, fields: readonly string[]): boolean {
@@ -47,7 +63,8 @@ function hasMalformedId(path: string, body: unknown, query: unknown): boolean {
   if (path.startsWith(ADMIN_PREFIX)) {
     return (
       anyMalformed(body, ADMIN_BODY_ID_FIELDS) ||
-      anyMalformed(query, ADMIN_QUERY_ID_FIELDS)
+      anyMalformed(query, ADMIN_QUERY_ID_FIELDS) ||
+      hasMalformedFilterId(query)
     );
   }
   if (!path.startsWith(ORGANIZATION_PREFIX)) {
@@ -56,6 +73,7 @@ function hasMalformedId(path: string, body: unknown, query: unknown): boolean {
   return (
     anyMalformed(body, ORGANIZATION_BODY_ID_FIELDS) ||
     anyMalformed(query, ORGANIZATION_QUERY_ID_FIELDS) ||
+    hasMalformedFilterId(query) ||
     isMalformedMemberIdOrEmail(fieldOf(body, "memberIdOrEmail"))
   );
 }
