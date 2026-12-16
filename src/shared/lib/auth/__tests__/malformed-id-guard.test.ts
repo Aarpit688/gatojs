@@ -6,7 +6,7 @@ import { assertWellFormedIds } from "../malformed-id-guard";
 const INVALID_INPUT = {
   status: "BAD_REQUEST",
   statusCode: 400,
-  body: { code: "core.invalid-input" },
+  body: { code: "core.invalid-input", message: "Invalid data" },
 };
 
 const UUID_PATTERN =
@@ -237,4 +237,13 @@ describe("assertWellFormedIds properties", () => {
       ).toMatchObject(INVALID_INPUT);
     },
   );
+});
+
+describe("assertWellFormedIds with no body or query", () => {
+  it.each([
+    ["/organization/set-active", null, null],
+    ["/admin/ban-user", null, undefined],
+  ])("%s with body %j and query %j passes", (path, body, query) => {
+    expect(thrownBy(() => assertWellFormedIds(path, body, query))).toBeNull();
+  });
 });
