@@ -22,6 +22,7 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 
 - Look in the changelog for new and changed model fields. A schema change needs a migration: `npx prisma migrate dev --name <name>`, then `npm run db:generate`.
 - Don't change the `gato:relations` regions by hand. Module relations come from `schemaRelations` in the manifests and `npm run gato -- generate` writes them.
+- Ids: `advanced.database.generateId` in `src/shared/lib/auth/index.ts` must stay `"uuid"`, because the id columns are native `uuid`. After an upgrade check that new id paths (`forceAllowId`, `encodeDeterministicId`, other places that build an id) still produce UUIDs, and run `npm run test:integration`; a 32-character id fails on the column.
 - The `before` hook on `/admin/*` (protection of `superadmin` accounts) compares better-auth endpoint paths with the `ADMIN_TARGET_PATHS` list (`src/shared/lib/auth/admin-access.ts`). Renamed paths in a new version switch the protection off silently: compare the list with the `admin` plugin's endpoints.
 - e2e (`e2e/core-auth.spec.ts`, `e2e/multi-org.spec.ts`) cover invitation and sign-in, sign-up with and without the gate, and password reset. They don't cover impersonation or admin actions: check those by hand or with integration tests.
 
