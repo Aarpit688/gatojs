@@ -9,8 +9,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { parseLocales } from "../args.js";
-import type { Locale } from "../args.js";
+import { parseList, parseLocales } from "../args.js";
 import { renderAgentsProject } from "../assemble/agents-project.js";
 import { copyFiles } from "../assemble/copy.js";
 import {
@@ -27,12 +26,14 @@ import { projectNames } from "../assemble/project-names.js";
 import type { ProjectNames } from "../assemble/project-names.js";
 import { moduleFiles, resolveModules } from "../assemble/resolve-modules.js";
 import { generate } from "../generate/index.js";
+import { compareCodePoint } from "../compare.js";
+import { fillLocale } from "../locales/files.js";
 import { assemblableFiles } from "../source/files.js";
 import { readSourceConfig } from "../source/config.js";
 import { readSourceManifests } from "../source/config.js";
 import type { SourceConfig } from "../source/config.js";
 import { assertSupportedGatoFormat } from "../source/format.js";
-import { writeState } from "../manifest/state.js";
+import { readState, writeState } from "../manifest/state.js";
 import type { ModuleManifest } from "../manifest/schema.js";
 import type { Prompter, SelectChoice } from "../process/prompter.js";
 import type { Runner } from "../process/runner.js";
@@ -41,7 +42,8 @@ export type CreateOptions = {
   target: string;
   kitDir: string;
   modules: string[] | null;
-  locales: Locale[] | null;
+  locales: string[] | null;
+  defaultLocale: string | null;
   title: string | null;
   adminEmail: string | null;
   yes: boolean;
@@ -57,13 +59,19 @@ export type CreateOptions = {
 
 type Answers = {
   modules: string[];
-  locales: Locale[];
+  locales: string[];
+  defaultLocale: string;
   title: string | null;
   adminEmail: string | null;
   setup: boolean;
 };
 
-const DEFAULT_LOCALES = "pl,en";
+const DEFAULT_LOCALES = "en";
+const SOURCE_LOCALE = "en";
+const CORE_MESSAGES_DIR = "src/app/messages";
+const OTHER_LOCALES_QUESTION =
+  "Other language codes (comma separated, empty = none)";
+const DEFAULT_LOCALE_QUESTION = "Default language";
 const SETUP_QUESTION =
   "Start the database, run migrations and admin:create now? [y/N]";
 
@@ -74,10 +82,75 @@ async function isNonEmptyDirectory(dir: string): Promise<boolean> {
   return (await readdir(dir)).length > 0;
 }
 
-const LOCALE_CHOICES: SelectChoice[] = [
-  { value: "pl", label: "pl", checked: true, locked: true },
-  { value: "en", label: "en", checked: true },
-];
+async function shippedLocaleChoices(kitDir: string): Promise<SelectChoice[]> {
+  const entries = await readdir(join(kitDir, CORE_MESSAGES_DIR)).catch(
+    () => [] as string[],
+  );
+  return entries
+    .filter((entry) => entry.endsWith(".json"))
+    .map((entry) => entry.slice(0, -".json".length))
+    .sort(compareCodePoint)
+    .map((code) => ({
+      value: code,
+      label: code,
+      checked: code === SOURCE_LOCALE,
+    }));
+}
+
+async function askLocales(
+  options: CreateOptions,
+): Promise<{ locales: string[]; asked: boolean }> {
+  const { prompter, yes } = options;
+  if (options.locales !== null) {
+    return { locales: parseLocales(options.locales.join(",")), asked: false };
+  }
+  if (yes) {
+    return { locales: parseLocales(DEFAULT_LOCALES), asked: false };
+  }
+  const chosen = await prompter.select(
+    "Languages",
+    await shippedLocaleChoices(options.kitDir),
+  );
+  const other = await prompter.ask(OTHER_LOCALES_QUESTION, "");
+  return {
+    locales: parseLocales([...chosen, ...parseList(other)].join(",")),
+    asked: true,
+  };
+}
+
+async function chooseOne(
+  prompter: Prompter,
+  question: string,
+  choices: SelectChoice[],
+): Promise<string> {
+  if (prompter.choose !== undefined) {
+    return prompter.choose(question, choices);
+  }
+  const [first] = await prompter.select(question, choices);
+  return first;
+}
+
+async function askDefaultLocale(
+  options: CreateOptions,
+  locales: string[],
+  asked: boolean,
+): Promise<string> {
+  let defaultLocale = options.defaultLocale;
+  if (defaultLocale === null && asked && locales.length > 1) {
+    defaultLocale = await chooseOne(
+      options.prompter,
+      DEFAULT_LOCALE_QUESTION,
+      locales.map((code) => ({ value: code, label: code })),
+    );
+  }
+  defaultLocale ??= locales[0];
+  if (!locales.includes(defaultLocale)) {
+    throw new Error(
+      `default locale "${defaultLocale}" is not in locales: ${locales.join(", ")}`,
+    );
+  }
+  return defaultLocale;
+}
 
 function moduleChoices(manifests: ModuleManifest[]): SelectChoice[] {
   return manifests
@@ -99,12 +172,8 @@ async function collectAnswers(
   if (options.modules === null && !yes && choices.length > 0) {
     modules = await prompter.select("Modules", choices);
   }
-  let locales = options.locales ?? parseLocales(DEFAULT_LOCALES);
-  if (options.locales === null && !yes) {
-    locales = parseLocales(
-      (await prompter.select("Languages", LOCALE_CHOICES)).join(","),
-    );
-  }
+  const { locales, asked } = await askLocales(options);
+  const defaultLocale = await askDefaultLocale(options, locales, asked);
   let title = options.title;
   if (title === null && !yes) {
     title = await prompter.ask("Display name", names.name);
@@ -118,7 +187,7 @@ async function collectAnswers(
   if (!setup && !yes && options.install) {
     setup = await prompter.confirm(SETUP_QUESTION, false);
   }
-  return { modules, locales, title, adminEmail, setup };
+  return { modules, locales, defaultLocale, title, adminEmail, setup };
 }
 
 async function removeDirectoryContents(dir: string): Promise<void> {
@@ -142,10 +211,19 @@ async function assemble(input: {
   manifests: ModuleManifest[];
   catalog: ModuleManifest[];
   names: ProjectNames;
-  locales: Locale[];
+  locales: string[];
+  defaultLocale: string;
 }): Promise<void> {
-  const { options, projectDir, config, manifests, catalog, names, locales } =
-    input;
+  const {
+    options,
+    projectDir,
+    config,
+    manifests,
+    catalog,
+    names,
+    locales,
+    defaultLocale,
+  } = input;
   const available = await assemblableFiles(options.kitDir, config);
   const modules: Record<
     string,
@@ -198,11 +276,15 @@ async function assemble(input: {
     kitFormat: config.gatoFormat,
     project: { name: names.name, slug: names.slug },
     locales,
-    defaultLocale: "pl",
+    defaultLocale,
     modules,
     projectModules: {},
     ejected: {},
   });
+  const state = await readState(projectDir);
+  for (const locale of locales) {
+    await fillLocale(projectDir, state, locale);
+  }
   await generate(projectDir);
 }
 
@@ -350,6 +432,7 @@ export async function create(
       catalog: available,
       names: finalNames,
       locales: answers.locales,
+      defaultLocale: answers.defaultLocale,
     });
   } catch (error) {
     await discardAssembly(projectDir, existed).catch(() => undefined);
