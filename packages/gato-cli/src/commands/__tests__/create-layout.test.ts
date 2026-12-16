@@ -50,6 +50,7 @@ function opts(overrides: Partial<CreateOptions> = {}): CreateOptions {
     kitDir: source,
     modules: [],
     locales: null,
+    defaultLocale: null,
     title: null,
     adminEmail: null,
     yes: true,
