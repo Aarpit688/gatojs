@@ -257,6 +257,14 @@ describe("securityProblems: csp mode and directives", () => {
     ]);
   });
 
+  it("a directive set to undefined is ignored", () => {
+    expect(
+      securityProblems({
+        security: { csp: { directives: { "img-src": undefined } } },
+      }),
+    ).toEqual([]);
+  });
+
   it("'unsafe-inline' in style-src is accepted", () => {
     expect(
       securityProblems(withDirectives({ "style-src": ["'unsafe-inline'"] })),

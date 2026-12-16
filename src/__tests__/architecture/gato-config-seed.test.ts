@@ -33,9 +33,11 @@ describe("src/gato.config.ts seed", () => {
     "src/modules.client.generated.ts",
     "src/modules.data.generated.ts",
     "src/server-registry.generated.ts",
-  ])("%s imports the project config on line 2", (file) => {
-    expect(readText(file).split("\n")[1]).toBe(
-      'import gatoConfig from "@/gato.config";',
-    );
+  ])("%s imports the project config as its first code line", (file) => {
+    const firstCodeLine = readText(file)
+      .split("\n")
+      .find((line) => !line.startsWith("//"));
+
+    expect(firstCodeLine).toBe('import gatoConfig from "@/gato.config";');
   });
 });
