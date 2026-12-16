@@ -1,5 +1,5 @@
 {
-  "version": "0.114.0",
+  "version": "0.114.1",
   "repo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 18,
   "gatoOnly": [
@@ -82,6 +82,7 @@
     "src/features/legal/content/terms.pl.tsx",
     "src/features/legal/content/terms.en.tsx",
     "src/features/legal/content/privacy.pl.tsx",
-    "src/features/legal/content/privacy.en.tsx"
+    "src/features/legal/content/privacy.en.tsx",
+    "src/gato.config.ts"
   ]
 }

@@ -185,6 +185,7 @@ describe("applyGatoConfig: enabled", () => {
     expect(
       applyGatoConfig(allModules(), {
         modules: { dashboard: { enabled: false } },
+        app: { homePath: "/reports" },
       }).map((moduleDef) => moduleDef.key),
     ).toEqual(["auth", "organizations", "users", "api-keys", "reports"]);
   });

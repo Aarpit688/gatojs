@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.114.0",
+  "gatoVersion": "0.114.1",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 18,
   "project": {
@@ -200,6 +200,7 @@
           "src/features/devtools/**",
           "src/features/organizations/**",
           "src/features/users/**",
+          "src/gato.config.ts",
           "src/i18n/**",
           "src/instrumentation.ts",
           "src/proxy.ts",
