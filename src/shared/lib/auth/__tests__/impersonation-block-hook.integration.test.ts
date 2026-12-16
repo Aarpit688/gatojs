@@ -450,6 +450,73 @@ describe("POST /update-user while impersonating", () => {
 
     expect(response.status).toBe(200);
   });
+
+  it.each([
+    [{ image: "https://cdn.example/a.png" }],
+    [{ name: "Renamed", image: "https://cdn.example/a.png" }],
+  ])("with the profile body %j is accepted", async (body) => {
+    const cookie = await impersonatedSessionCookie(
+      world.target.id,
+      world.superadmin.id,
+    );
+
+    const response = await call("POST", "/update-user", cookie, body);
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    [{ name: "Renamed", email: "x@example.com" }],
+    [{ name: "Renamed", locale: "pl" }],
+    [{ name: "Renamed", data: { phone: "+48500100200" } }],
+    [{ name: "Renamed", favouriteColour: "teal" }],
+  ])(
+    "with the body %j is refused with 403 IMPERSONATION_BLOCKED and the name stays",
+    async (body) => {
+      const cookie = await impersonatedSessionCookie(
+        world.target.id,
+        world.superadmin.id,
+      );
+      const before = await prisma.user.findUniqueOrThrow({
+        where: { id: world.target.id },
+        select: { name: true },
+      });
+
+      const response = await call("POST", "/update-user", cookie, body);
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        code: "IMPERSONATION_BLOCKED",
+        message: BLOCKED_MESSAGE,
+      });
+      expect(
+        await prisma.user.findUniqueOrThrow({
+          where: { id: world.target.id },
+          select: { name: true },
+        }),
+      ).toEqual(before);
+    },
+  );
+});
+
+describe("POST /update-user in the user's own session", () => {
+  it.each([
+    [{ name: "Renamed", locale: "pl" }],
+    [{ name: "Renamed", data: { phone: "+48500100200" } }],
+    [{ name: "Renamed", favouriteColour: "teal" }],
+  ])("with the body %j is not refused by the block", async (body) => {
+    const cookie = await ownSessionCookie(world.target.id);
+
+    const response = await call("POST", "/update-user", cookie, body);
+
+    expect(response.status).toBe(200);
+    expect(
+      await prisma.user.findUniqueOrThrow({
+        where: { id: world.target.id },
+        select: { name: true },
+      }),
+    ).toEqual({ name: "Renamed" });
+  });
 });
 
 describe("/admin/* while impersonating", () => {
