@@ -58,6 +58,7 @@ vi.mock("lucide-react/dynamic", () => ({
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Sidebar Test Project", slug: "sidebar-test-project" },
 }));
+vi.mock("@/gato.config", () => ({ default: {} }));
 
 import { AppSidebar, MobileHeader, SidebarProvider } from "../app-sidebar";
 import { SlotDevWrapper } from "../slot-dev-wrapper";
