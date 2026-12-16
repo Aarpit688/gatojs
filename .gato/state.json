@@ -200,6 +200,7 @@
           "src/features/devtools/**",
           "src/features/organizations/**",
           "src/features/users/**",
+          "src/gato.config.ts",
           "src/i18n/**",
           "src/instrumentation.ts",
           "src/proxy.ts",
