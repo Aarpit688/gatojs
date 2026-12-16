@@ -246,6 +246,17 @@ describe("securityProblems: csp mode and directives", () => {
     ]);
   });
 
+  it("unsafe keywords in script-src are rejected in any letter case", () => {
+    expect(
+      securityProblems(
+        withDirectives({ "script-src": ["'UNSAFE-INLINE'", "'Unsafe-Eval'"] }),
+      ),
+    ).toEqual([
+      "security.csp.directives.script-src[0]: 'UNSAFE-INLINE' is not allowed in script-src",
+      "security.csp.directives.script-src[1]: 'Unsafe-Eval' is not allowed in script-src",
+    ]);
+  });
+
   it("'unsafe-inline' in style-src is accepted", () => {
     expect(
       securityProblems(withDirectives({ "style-src": ["'unsafe-inline'"] })),
