@@ -29,6 +29,7 @@ function stateWith(names: string[], projectNames: string[] = []): GatoState {
     kitFormat: 13,
     project: { name: "Gato Project", slug: "gato-project" },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: Object.fromEntries(
       names.map((name) => [
         name,
@@ -152,25 +153,27 @@ describe("kit state", () => {
       kitFormat: 13,
       project: { name: "WA App", slug: "wa-app" },
       locales: ["pl", "en"],
+      defaultLocale: "pl",
       modules: {},
       projectModules: {},
       ejected: {},
     });
   });
 
-  it("writeState zapisuje klucze w kolejnosci gatoVersion, gatoRepo, gatoFormat, project, locales, modules, projectModules, ejected", async () => {
+  it("writeState zapisuje klucze w kolejnosci gatoVersion, gatoRepo, gatoFormat, project, locales, defaultLocale, modules, projectModules, ejected", async () => {
     await writeState(tmp, {
       kitVersion: "1.2.3",
       kitRepo: "https://example.com/kit.git",
       kitFormat: 13,
       project: { name: "Moj", slug: "moj" },
       locales: ["pl"],
+      defaultLocale: "pl",
       modules: {},
       projectModules: {},
       ejected: {},
     });
     expect(await readFile(join(tmp, ".gato/state.json"), "utf8")).toBe(
-      '{\n  "gatoVersion": "1.2.3",\n  "gatoRepo": "https://example.com/kit.git",\n  "gatoFormat": 13,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "pl"\n  ],\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
+      '{\n  "gatoVersion": "1.2.3",\n  "gatoRepo": "https://example.com/kit.git",\n  "gatoFormat": 13,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "pl"\n  ],\n  "defaultLocale": "pl",\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
     );
   });
 
@@ -180,13 +183,14 @@ describe("kit state", () => {
       projectModules: {},
       modules: {},
       locales: ["pl"],
+      defaultLocale: "pl",
       project: { name: "Moj", slug: "moj" },
       kitFormat: 13,
       kitRepo: "https://example.com/kit.git",
       kitVersion: "1.2.3",
     });
     expect(await readFile(join(tmp, ".gato/state.json"), "utf8")).toBe(
-      '{\n  "gatoVersion": "1.2.3",\n  "gatoRepo": "https://example.com/kit.git",\n  "gatoFormat": 13,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "pl"\n  ],\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
+      '{\n  "gatoVersion": "1.2.3",\n  "gatoRepo": "https://example.com/kit.git",\n  "gatoFormat": 13,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "pl"\n  ],\n  "defaultLocale": "pl",\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
     );
   });
 
@@ -491,7 +495,7 @@ describe("kit state: kitFormat and ejected", () => {
     await expect(readState(tmp)).rejects.toThrow();
   });
 
-  it("writeState writes the keys in the order gatoVersion, gatoRepo, gatoFormat, project, locales, modules, projectModules, ejected", async () => {
+  it("writeState writes the keys in the order gatoVersion, gatoRepo, gatoFormat, project, locales, defaultLocale, modules, projectModules, ejected", async () => {
     await writeState(tmp, {
       ...stateWith(["core"], ["notes"]),
       kitFormat: 13,
@@ -504,6 +508,7 @@ describe("kit state: kitFormat and ejected", () => {
       "gatoFormat",
       "project",
       "locales",
+      "defaultLocale",
       "modules",
       "projectModules",
       "ejected",
@@ -565,5 +570,75 @@ describe("kit state: kitFormat and ejected", () => {
     });
     await writeState(tmp, state);
     expect(await readFile(join(tmp, ".gato/state.json"), "utf8")).toBe(first);
+  });
+});
+
+describe("kit state: defaultLocale", () => {
+  it("readState reads locales de, en and defaultLocale de from .gato/state.json", async () => {
+    await mkdir(join(tmp, ".gato"), { recursive: true });
+    await writeFile(
+      join(tmp, ".gato/state.json"),
+      JSON.stringify({
+        gatoVersion: "0.0.0",
+        gatoFormat: 13,
+        locales: ["de", "en"],
+        defaultLocale: "de",
+        modules: {},
+      }),
+    );
+
+    const state = await readState(tmp);
+
+    expect(state.locales).toEqual(["de", "en"]);
+    expect(state.defaultLocale).toBe("de");
+  });
+
+  it("readState reads a state without defaultLocale and locales en, pl as default pl", async () => {
+    await mkdir(join(tmp, ".gato"), { recursive: true });
+    await writeFile(
+      join(tmp, ".gato/state.json"),
+      JSON.stringify({
+        gatoVersion: "0.0.0",
+        gatoFormat: 13,
+        locales: ["en", "pl"],
+        modules: {},
+      }),
+    );
+
+    expect((await readState(tmp)).defaultLocale).toBe("pl");
+  });
+
+  it("readState rejects a defaultLocale outside locales", async () => {
+    await mkdir(join(tmp, ".gato"), { recursive: true });
+    await writeFile(
+      join(tmp, ".gato/state.json"),
+      JSON.stringify({
+        gatoVersion: "0.0.0",
+        gatoFormat: 13,
+        locales: ["de"],
+        defaultLocale: "fr",
+        modules: {},
+      }),
+    );
+
+    await expect(readState(tmp)).rejects.toThrow();
+  });
+
+  it("writeState writes the state's defaultLocale de right after locales", async () => {
+    await writeState(tmp, {
+      kitVersion: "1.2.3",
+      kitRepo: "https://example.com/kit.git",
+      kitFormat: 13,
+      project: { name: "Moj", slug: "moj" },
+      locales: ["de", "en"],
+      defaultLocale: "de",
+      modules: {},
+      projectModules: {},
+      ejected: {},
+    });
+
+    expect(await readFile(join(tmp, ".gato/state.json"), "utf8")).toBe(
+      '{\n  "gatoVersion": "1.2.3",\n  "gatoRepo": "https://example.com/kit.git",\n  "gatoFormat": 13,\n  "project": {\n    "name": "Moj",\n    "slug": "moj"\n  },\n  "locales": [\n    "de",\n    "en"\n  ],\n  "defaultLocale": "de",\n  "modules": {},\n  "projectModules": {},\n  "ejected": {}\n}\n',
+    );
   });
 });

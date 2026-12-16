@@ -37,6 +37,7 @@ function stateWith(options: { jobs: boolean; slug?: string }): GatoState {
     kitFormat: 13,
     project: { name: "App", slug: options.slug ?? "app" },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: {
       core: { version: "0.1.0", manifest: manifest("core"), files: {} },
       ...(options.jobs

@@ -25,6 +25,7 @@ const baseState: GatoState = {
   kitFormat: 13,
   project: { name: "Gato Project", slug: "gato-project" },
   locales: ["pl", "en"],
+  defaultLocale: "pl",
   modules: {},
   projectModules: {},
   ejected: {},
