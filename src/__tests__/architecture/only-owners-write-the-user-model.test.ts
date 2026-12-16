@@ -253,6 +253,172 @@ describe("findUserWrites", () => {
     expect(findUserWrites(source)).toEqual([]);
   });
 
+  it("does not make the callback parameter of a client method other than $transaction a client", () => {
+    const source = lines(
+      P,
+      "prisma.$use(async (params, next) => {",
+      "  await params.user.update({ where: {}, data: {} });",
+      "  return next(params);",
+      "});",
+      "prisma.$extends((client) => client.user.delete({}));",
+    );
+
+    expect(findUserWrites(source)).toEqual([]);
+  });
+
+  it("does not make the callback parameter of a non-client forEach a client", () => {
+    const source = lines(
+      P,
+      "export async function each(items: { user: { update(): void } }[]) {",
+      "  items.forEach((row) => row.user.update());",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([]);
+  });
+
+  it("reports a write through an alias declared before the alias it copies", () => {
+    const source = lines(
+      P,
+      "export async function change() {",
+      "  const db = client;",
+      "  await db.user.update({ where: {}, data: {} });",
+      "}",
+      "const client = prisma;",
+    );
+
+    expect(findUserWrites(source)).toEqual([{ method: "update", line: 4 }]);
+  });
+
+  it("reports a write through a chain of aliases", () => {
+    const source = lines(
+      P,
+      "const first = prisma;",
+      "const second = first;",
+      "const third = second;",
+      "export async function change() {",
+      "  await third.user.delete({ where: {} });",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([{ method: "delete", line: 6 }]);
+  });
+
+  it("reports a transaction opened on a transaction parameter that is found later in the file", () => {
+    const source = lines(
+      P,
+      "function nested() {",
+      "  return outer.$transaction(async (inner) => inner.user.upsert({}));",
+      "}",
+      "export async function run() {",
+      "  await prisma.$transaction(async (outer) => nested());",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([{ method: "upsert", line: 3 }]);
+  });
+
+  it("does not make a constant initialized with a string or a call a client", () => {
+    const source = lines(
+      P,
+      'const label = "prisma";',
+      "const built = createClient();",
+      "const delegate = prisma.user;",
+      "export async function change() {",
+      "  await label.user.update({});",
+      "  await built.user.update({});",
+      "  await delegate.user.update({});",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([]);
+  });
+
+  it("does not make a destructured binding a client", () => {
+    const source = lines(
+      P,
+      "const { $transaction: open } = prisma;",
+      "const [copy] = [prisma];",
+      "export async function change() {",
+      "  await open.user.update({});",
+      "  await copy.user.update({});",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([]);
+  });
+
+  it("handles declarations without an initializer", () => {
+    const source = lines(
+      P,
+      "let pending;",
+      "let later: string;",
+      "export async function change() {",
+      "  await prisma.user.create({ data: {} });",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([{ method: "create", line: 5 }]);
+  });
+
+  it("does not invent clients from short names", () => {
+    const source = lines(
+      'import { prisma as t } from "@/shared/lib/prisma";',
+      "export async function change() {",
+      "  await S.user.update({});",
+      "  await t.user.update({});",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([{ method: "update", line: 4 }]);
+  });
+
+  it("does not report a call whose callee is not a member of the user delegate", () => {
+    const source = lines(
+      P,
+      "export async function change() {",
+      "  await prisma.user({});",
+      "  await update({});",
+      "  await user.update({});",
+      "  await prisma.update({});",
+      "  await prisma.users.update({});",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([]);
+  });
+
+  it("parses JSX by default so a write after markup is still reported", () => {
+    const source = lines(
+      P,
+      "export async function View({ name }: { name: string }) {",
+      '  const view = <div className="card">{name}</div>;',
+      "  await prisma.user.update({ where: {}, data: {} });",
+      "  return view;",
+      "}",
+    );
+
+    expect(findUserWrites(source)).toEqual([{ method: "update", line: 4 }]);
+  });
+
+  it("parses JSX by default so a write on the same line after a closing tag is reported", () => {
+    const source = lines(
+      P,
+      'const view = <a href="x">{name}</a>; prisma.user.update({ where: { path: "/x" } });',
+    );
+
+    expect(findUserWrites(source)).toEqual([{ method: "update", line: 2 }]);
+  });
+
+  it("parses JSX by default so the text of a write inside markup is not a call", () => {
+    const source = lines(
+      P,
+      "export const view = <p>call prisma.user.update({}) from the users feature</p>;",
+    );
+
+    expect(findUserWrites(source)).toEqual([]);
+  });
+
   test.prop([
     fc.constantFrom(
       "create",
@@ -540,6 +706,51 @@ describe("findForbiddenUserWrites and findUserWriteSites on a fixture repository
     expect(findUserWriteSites(root)).toEqual([
       "src/features/billing/services/commands/sync.ts:4 user.upsert",
       "src/features/users/services/commands/account-write.ts:3 user.update",
+    ]);
+  });
+
+  it("parses a .ts file as TypeScript so a write after an angle-bracket assertion is reported", () => {
+    write(
+      "src/features/billing/services/commands/cast.ts",
+      lines(
+        P,
+        "export async function change(value: unknown) {",
+        "  const count = <number>value;",
+        "  await prisma.user.update({ where: {}, data: { name: String(count) } });",
+        "}",
+      ),
+    );
+
+    expect(findForbiddenUserWrites(root)).toEqual([
+      "src/features/billing/services/commands/cast.ts:4 user.update",
+    ]);
+  });
+
+  it("parses a .tsx file as JSX so a write after markup is reported", () => {
+    write(
+      "src/features/billing/components/card.tsx",
+      lines(
+        P,
+        "export async function Card({ name }: { name: string }) {",
+        '  const view = <div className="card">{name}</div>;',
+        "  await prisma.user.update({ where: {}, data: {} });",
+        "  return view;",
+        "}",
+      ),
+    );
+
+    expect(findForbiddenUserWrites(root)).toEqual([
+      "src/features/billing/components/card.tsx:4 user.update",
+    ]);
+  });
+
+  it("still scans a file inside a folder whose name only looks like a test file", () => {
+    write("src/features/billing/a.test.helpers/writer.ts", updateUser);
+    write("src/features/billing/sync.spec.d/writer.ts", updateUser);
+
+    expect(findForbiddenUserWrites(root)).toEqual([
+      "src/features/billing/a.test.helpers/writer.ts:3 user.update",
+      "src/features/billing/sync.spec.d/writer.ts:3 user.update",
     ]);
   });
 });
