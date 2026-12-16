@@ -5,14 +5,21 @@ export type LineRange = { start: number; end: number };
 const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/;
 const NEW_PATH = /^\+\+\+ b\/(.+)$/;
 
-export function parseDiffRanges(diff: string): Map<string, LineRange[]> {
+export function parseDiffRanges(
+  diff: string,
+  pathPrefix = "",
+): Map<string, LineRange[]> {
   const ranges = new Map<string, LineRange[]>();
   let current: LineRange[] | undefined;
   for (const line of diff.split("\n")) {
     const path = NEW_PATH.exec(line)?.[1];
     if (path !== undefined) {
-      current = [];
-      ranges.set(path, current);
+      if (path.startsWith(pathPrefix)) {
+        current = [];
+        ranges.set(path.slice(pathPrefix.length), current);
+      } else {
+        current = undefined;
+      }
       continue;
     }
     const hunk = HUNK_HEADER.exec(line);
