@@ -499,6 +499,7 @@ async function restrictedImports(code: string, filePath: string) {
 
 describe("next config on files next.config.ts loads", () => {
   it.each([
+    "next.config.ts",
     "src/gato.next.ts",
     "src/shared/lib/next-config/apply-project-next-config.ts",
     "src/shared/lib/next-config/nested/helper.ts",
@@ -554,15 +555,18 @@ describe("next config on files next.config.ts loads", () => {
   );
 
   it(
-    "accepts relative and package imports in src/gato.next.ts",
+    "accepts relative, package and scoped package imports in src/gato.next.ts",
     async () => {
       expect(
         await restrictedImports(
           [
             'import type { NextConfig } from "next";',
+            'import withBundleAnalyzer from "@next/bundle-analyzer";',
+            'import { withSentryConfig } from "@sentry/nextjs";',
             'import { securityHeaders } from "./shared/lib/security-headers";',
             "export const x: NextConfig = { headers: undefined };",
             "export const y = securityHeaders;",
+            "export const z = [withBundleAnalyzer, withSentryConfig];",
             "",
           ].join("\n"),
           "src/gato.next.ts",

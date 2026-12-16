@@ -1,5 +1,6 @@
 // @vitest-environment node
 import type { NextConfig } from "next";
+import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
   applyProjectNextConfig,
@@ -249,6 +250,32 @@ describe("applyProjectNextConfig", () => {
     expect(await gato.headers?.()).toEqual([GATO_HEADER_ENTRY]);
   });
 
+  it("returns only the hook's header entry when the GatoJS config has no headers", async () => {
+    const result = applyProjectNextConfig(
+      { output: "standalone", serverExternalPackages: ["bullmq", "ioredis"] },
+      (config) => ({
+        ...config,
+        headers: async () => [
+          { source: "/api/(.*)", headers: [{ key: "X-Api", value: "1" }] },
+        ],
+      }),
+      "phase-development-server",
+    );
+
+    expect(await result.headers?.()).toEqual([API_HEADER_ENTRY]);
+  });
+
+  it("accepts a GatoJS config without server externals and an identity hook", () => {
+    const result = applyProjectNextConfig(
+      { output: "standalone" },
+      identity,
+      "phase-development-server",
+    );
+
+    expect(result.output).toBe("standalone");
+    expect(result.serverExternalPackages).toBeUndefined();
+  });
+
   it("lets an error thrown by the hook propagate", () => {
     expect(() =>
       applyProjectNextConfig(
@@ -260,4 +287,54 @@ describe("applyProjectNextConfig", () => {
       ),
     ).toThrow("hook failed");
   });
+});
+
+const headerEntry = (prefix: string) =>
+  fc.record({
+    source: fc
+      .stringMatching(/^[a-z0-9]{1,8}$/)
+      .map((tail) => `/${prefix}/${tail}`),
+    headers: fc.array(
+      fc.record({
+        key: fc.stringMatching(/^X-[A-Za-z]{1,8}$/),
+        value: fc.stringMatching(/^[a-z0-9]{1,8}$/),
+      }),
+      { minLength: 1, maxLength: 3 },
+    ),
+  });
+
+const uniqueEntries = (prefix: string) =>
+  fc.uniqueArray(headerEntry(prefix), {
+    maxLength: 4,
+    selector: (entry) => entry.source,
+  });
+
+describe("applyProjectNextConfig header merge", () => {
+  test.prop([uniqueEntries("gato"), uniqueEntries("project"), fc.boolean()])(
+    "lists GatoJS entries first and once, then the hook's own entries in order",
+    async (gatoEntries, projectEntries, hookWrapsGato) => {
+      const gato: NextConfig = {
+        output: "standalone",
+        serverExternalPackages: ["bullmq", "ioredis"],
+        headers: async () => gatoEntries,
+      };
+
+      const result = applyProjectNextConfig(
+        gato,
+        (config) => ({
+          ...config,
+          headers: async () =>
+            hookWrapsGato
+              ? [...((await config.headers?.()) ?? []), ...projectEntries]
+              : projectEntries,
+        }),
+        "phase-development-server",
+      );
+
+      expect(await result.headers?.()).toEqual([
+        ...gatoEntries,
+        ...projectEntries,
+      ]);
+    },
+  );
 });
