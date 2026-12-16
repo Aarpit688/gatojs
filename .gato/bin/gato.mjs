@@ -27393,7 +27393,9 @@ function assertLocaleCode(code) {
 function validLocales(codes) {
   const parsed = localesSchema.safeParse(codes);
   if (!parsed.success) {
-    throw new Error(parsed.error.issues[0]?.message ?? "invalid locales");
+    throw new Error(
+      parsed.error.issues.map((issue2) => issue2.message).join("; ")
+    );
   }
   return parsed.data;
 }
