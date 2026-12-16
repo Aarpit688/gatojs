@@ -43,6 +43,7 @@ vi.mock("@/shared/lib/auth/welcome-set-password", () => ({
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Acme App", slug: "acme-app" },
 }));
+vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
 }));
