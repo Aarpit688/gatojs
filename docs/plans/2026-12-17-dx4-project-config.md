@@ -91,7 +91,7 @@ Seams:
 4. `{ app: { icons: { icon: { src: "icon.png", width: 32, height: 32 } } } }` -> `['app.icons.icon.src: must be an https:// URL or start with a single "/": icon.png']`; `width: 0` -> `["app.icons.icon.width: must be a positive integer: 0"]`; `openGraph.image.src: "//cdn.x/og.png"` -> `['app.openGraph.image.src: must be an https:// URL or start with a single "/": //cdn.x/og.png']`.
 5. `{ app: { homePath: "dashboard" } }` -> `['app.homePath: must start with a single "/": dashboard']`; `"//evil.com"` -> `['app.homePath: must start with a single "/": //evil.com']`.
 6. `homePath: "/a?b=1"` -> `['app.homePath: must be a path without "?", "#", "\\" or control characters: /a?b=1']`; `"/en/projects"` -> `["app.homePath: must not start with a locale segment: /en/projects"]`.
-7. `homePath: "/reports"` with no module whose `routePrefixes` covers it -> `["app.homePath: no enabled module serves /reports"]`; `"/dashboardx"` -> the same line with `/dashboardx`; `"/dashboard/stats"` -> `[]`; `"/dashboard"` -> `[]`.
+7. `homePath: "/reports"` with no enabled module declaring a nav item with that `href` -> `["app.homePath: no enabled module has a page at /reports"]`; `"/dashboard/stats"` (under the `dashboard` route prefix, no nav item) -> `["app.homePath: no enabled module has a page at /dashboard/stats"]`; `"/dashboard"` -> `[]`; `"/account"` with `modules.account.nav: { "account.home": { hidden: true } }` -> `[]`; `"/account"` with `modules.account.enabled: false` -> `["app.homePath: no enabled module has a page at /account"]`.
 8. `{ modules: { dashboard: { enabled: false } } }` without `homePath` -> `["app.homePath: modules.dashboard is disabled; set app.homePath to a page of an enabled module"]`; the same with `homePath: "/account"` -> `[]`.
 9. `securityProblems({ security: { headers: { "X Frame": "a" } } })` -> `["security.headers.X Frame: not a valid header name"]`; `{ "Content-Security-Policy": "x" }` -> `["security.headers.Content-Security-Policy: set the policy in security.csp"]`; `{ "Set-Cookie": "a" }` -> `["security.headers.Set-Cookie: not allowed"]`.
 10. `{ "X-Frame-Options": "" }` -> `["security.headers.X-Frame-Options: must not be blank"]`; `"a\nb"` -> `["security.headers.X-Frame-Options: must not contain line breaks"]`; `{ "x-frame-options": "a", "X-Frame-Options": "b" }` -> `["security.headers.X-Frame-Options: duplicates x-frame-options"]`.
@@ -105,7 +105,8 @@ Seams:
 
 ### Mutations to kill
 
-- The `routePrefixes` match accepting a bare prefix (`startsWith(prefix)` without `/`) -> behavior 7 (`/dashboardx`).
+- The check accepting a path under a `routePrefixes` entry instead of an exact nav `href` -> behavior 7 (`/dashboard/stats`).
+- Hidden nav items excluded, or disabled modules included -> behavior 7 (`/account` cases).
 - The disabled-dashboard check removed -> behavior 8.
 - Locale segment check removed -> behavior 6.
 - Header names compared case-sensitively -> behavior 10.
@@ -194,10 +195,12 @@ Seams:
 - `src/shared/lib/proxy/nonce.ts` (new): `export function createNonce(): string` (16 random bytes, base64).
 - `src/shared/lib/proxy/proxy-hooks.ts` (new): `export interface ProxyHooks { before?: (request: NextRequest) => Response | undefined | Promise<Response | undefined>; after?: (request: NextRequest, response: Response) => void | Promise<void> }`; `export function defineProxyHooks(hooks: ProxyHooks): ProxyHooks`.
 - `src/shared/lib/proxy/gato-proxy.ts` (new): `export function createGatoProxy(deps: { intl: (request: NextRequest) => Response | Promise<Response>; hooks: ProxyHooks; config: GatoConfig; development: boolean; nonce?: () => string }): (request: NextRequest) => Promise<Response>`; validates `securityProblems` at creation; order: nonce, `before`, intl with request headers `x-nonce` and the CSP, security headers and CSP on the response, `after`.
-- `src/proxy.ts`: default export from `createGatoProxy`; `config.matcher` becomes `["/((?!api(?:/|$)|_next/|_vercel|favicon\\.ico$|.*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|ttf|otf|eot|css|js|mjs|map|txt|xml|json|webmanifest|pdf|mp4|webm|mp3|wasm)$).*)"]` (spec D9: only listed static extensions skip the proxy, not every dotted path).
+- `src/shared/lib/proxy/static-file-extensions.ts` (new): `export const STATIC_FILE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "bmp", "woff", "woff2", "ttf", "otf", "eot", "css", "js", "mjs", "map", "txt", "xml", "json", "webmanifest", "pdf", "mp4", "webm", "mp3", "wasm", "csv", "tsv", "zip", "gz", "docx", "xlsx", "pptx", "odt", "ods", "rtf", "epub", "ics", "vcf"] as const`; `export function staticFileMatcher(extensions: readonly string[]): string` (builds the matcher string for the architecture test).
+- `src/proxy.ts`: default export from `createGatoProxy`; `config.matcher` becomes the literal `["/((?!api(?:/|$)|_next/|_vercel|favicon\\.ico$|.*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico|bmp|woff|woff2|ttf|otf|eot|css|js|mjs|map|txt|xml|json|webmanifest|pdf|mp4|webm|mp3|wasm|csv|tsv|zip|gz|docx|xlsx|pptx|odt|ods|rtf|epub|ics|vcf)$).*)"]` (spec D9).
+- `src/__tests__/architecture/proxy-static-extensions.test.ts` (new): the literal equals `staticFileMatcher(STATIC_FILE_EXTENSIONS)`; no page route segment under `src/app` (route groups `(x)` and dynamic segments `[x]` excluded) ends with `.<listed extension>`; every file under `public/` has a listed extension (or is `favicon.ico`).
 - `src/shared/lib/proxy/csp-nonce.ts` (new): `export async function getCspNonce(): Promise<string | undefined>` (reads `x-nonce` with `headers()` from `next/headers`; for Server Components that render a project `next/script`).
 - `src/gato.proxy.ts` (new seed): `export default defineProxyHooks({});`; `gato/gato.json` `seedFiles` gains it.
-- `e2e/csp.spec.ts` (new), both e2e projects.
+- `e2e/csp.spec.ts` (new), added to the explicit `testMatch` lists of both production Playwright projects, `core-auth` and `multi-org` (`playwright.config.ts`).
 
 ### Behaviors
 
@@ -211,28 +214,30 @@ Seams:
 8. `before` throwing `new Error("boom")` -> the proxy rejects with `"boom"`; `mode: "off"` -> no CSP header, no `x-nonce` on the request.
 9. `createGatoProxy({ config: { security: { csp: { mode: "strict" } } }, ... })` throws `GatoConfigError` with `['security.csp.mode: must be "enforce", "report-only" or "off": strict']`.
 10. `createNonce()` twice -> two different strings matching `/^[A-Za-z0-9+/]{22}==$/`.
-11. `src/__tests__/proxy-matcher.test.ts`: the existing cases keep their results; `/en/dashboard/v1.2` and `/dashboard/v1.2` -> matched; `/logo.svg`, `/_next/static/x.js`, `/_next/image`, `/robots.txt`, `/site.webmanifest`, `/fonts/inter.woff2` -> not matched.
-12. Proxy on `GET /en/dashboard/v1.2` (intl stub `200`) -> response `content-security-policy` equals behavior 1.
-13. e2e (production build, both projects): `/sign-in` response `content-security-policy` contains `'strict-dynamic'`; sign-in, dashboard, users, account and terms pages log no console message containing `Content Security Policy`; sign-in and sign-out work.
-14. `npm run test:e2e` dev console workflow (development) -> green with `'unsafe-eval'`.
-15. `getCspNonce()` with request header `x-nonce: abc` -> `"abc"`; without the header -> `undefined`.
+11. `src/__tests__/proxy-matcher.test.ts`: the existing cases keep their results; `/en/dashboard/v1.2` and `/dashboard/v1.2` -> matched; `/logo.svg`, `/_next/static/x.js`, `/_next/image`, `/robots.txt`, `/site.webmanifest`, `/fonts/inter.woff2`, `/exports/report.csv`, `/files/a.docx` -> not matched.
+12. The architecture test on a temporary tree: matcher literal missing `csv` while the list has it -> fails with `src/proxy.ts matcher does not match STATIC_FILE_EXTENSIONS: missing csv`; a page folder `src/app/[locale]/(app)/report.csv/page.tsx` -> fails with `src/app/[locale]/(app)/report.csv: page route segment ends with a static file extension (csv); the proxy would skip it`; `src/app/[locale]/files/[file]/route.ts` -> passes (dynamic segment); `public/data.parquet` -> fails with `public/data.parquet: extension parquet is not in STATIC_FILE_EXTENSIONS; rename the file or extend the list in GatoJS`; the repository tree -> passes.
+13. Proxy on `GET /en/dashboard/v1.2` (intl stub `200`) -> response `content-security-policy` equals behavior 1.
+14. e2e (production build, both projects): `/sign-in` response `content-security-policy` contains `'strict-dynamic'`; sign-in, dashboard, users, account and terms pages log no console message containing `Content Security Policy`; sign-in and sign-out work.
+15. `npm run test:e2e:dev-console` (development) -> green with `'unsafe-eval'`.
+16. `getCspNonce()` with request header `x-nonce: abc` -> `"abc"`; without the header -> `undefined`.
 
 ### Mutations to kill
 
-- `'strict-dynamic'` or `'nonce-<n>'` dropped -> behavior 1, 13.
+- `'strict-dynamic'` or `'nonce-<n>'` dropped -> behavior 1, 14.
 - `'unsafe-eval'` added in production -> behavior 1.
 - Additions replacing the GatoJS sources -> behavior 3.
 - Report-only header name swapped -> behavior 4.
-- Nonce not forwarded on the request headers -> behavior 5, 13 (Next does not apply it and scripts are blocked).
+- Nonce not forwarded on the request headers -> behavior 5, 14 (Next does not apply it and scripts are blocked).
 - A directive missing from the default policy created with project sources only (no `'self'` seed) -> behavior 3.
-- `getCspNonce` reading another header or returning `""` when missing -> behavior 15.
+- `getCspNonce` reading another header or returning `""` when missing -> behavior 16.
 - Header overrides applied before the intl response -> behavior 6.
 - The matcher reverted to skip any path with a dot -> behavior 11 (`/en/dashboard/v1.2`).
-- An extension dropped from the static list (for example `txt`) -> behavior 11 (`/robots.txt`).
+- An extension dropped from the matcher literal (for example `txt`) -> behavior 11 (`/robots.txt`) and behavior 12 (literal and list differ).
+- The page-segment or `public/` check removed, or dynamic segments not excluded -> behavior 12.
 - Short-circuit response skipping security headers, or intl called after `before` returned -> behavior 7.
 - A `catch` around the hooks -> behavior 8.
 
-Gates: `npm run verify`; `npm run test:e2e`; the `gato-code-review` skill; the `gato-security-review` skill (headers, CSP).
+Gates: `npm run verify`; `npm run test:e2e`; `npm run test:e2e:dev-console`; the `gato-code-review` skill; the `gato-security-review` skill (headers, CSP).
 
 ## T5. `next.config` hook and font seed
 
