@@ -1,4 +1,5 @@
 import { APIError } from "better-auth/api";
+import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { ORG_ROLES, toOrgRole, type OrgRole } from "@/shared/lib/auth/roles";
 import { joinOrganizationCommand } from "./commands/member-commands";
@@ -39,12 +40,13 @@ async function resolveInvitation(
   invitationId: string,
   email: string | undefined,
 ): Promise<SignupMembership> {
-  if (!email) {
+  const parsedId = idSchema.safeParse(invitationId);
+  if (!email || !parsedId.success) {
     throw invalidInvitation();
   }
   const invitation = await prisma.invitation.findFirst({
     where: {
-      id: invitationId,
+      id: parsedId.data,
       email: { equals: email, mode: "insensitive" },
       status: "pending",
       expiresAt: { gt: new Date() },

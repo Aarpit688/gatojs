@@ -1,3 +1,4 @@
+import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { assertSignupAllowed } from "./signup-policy";
 
@@ -10,14 +11,14 @@ export function readBodyString(body: unknown, key: string): string | undefined {
 }
 
 async function hasPendingInvitation(body: unknown): Promise<boolean> {
-  const invitationId = readBodyString(body, "invitationId");
+  const invitationId = idSchema.safeParse(readBodyString(body, "invitationId"));
   const email = readBodyString(body, "email");
-  if (!invitationId || !email) {
+  if (!invitationId.success || !email) {
     return false;
   }
   const invitation = await prisma.invitation.findFirst({
     where: {
-      id: invitationId,
+      id: invitationId.data,
       email: { equals: email, mode: "insensitive" },
       status: "pending",
       expiresAt: { gt: new Date() },

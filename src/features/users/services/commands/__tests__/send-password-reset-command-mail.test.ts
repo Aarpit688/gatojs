@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { testId } from "@/test/ids";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -89,7 +90,7 @@ const RESET_URL =
   "https://app.example.com/api/auth/reset-password/tokSecret?callbackURL=%2Freset-password";
 
 const TARGET = {
-  id: "u1",
+  id: testId("u1"),
   email: "ann@example.com",
   role: "user",
   banned: false,
@@ -121,9 +122,9 @@ afterEach(() => {
 
 describe("users.send-password-reset mail", () => {
   it("a working send emits the event once and the mail is the direct, sensitive reset template", async () => {
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     expect(outbox.sent).toHaveLength(1);
     expect(outbox.sent[0]).toMatchObject({
       templateId: "auth.password-reset",
@@ -142,7 +143,7 @@ describe("users.send-password-reset mail", () => {
   it("pl: the mail follows the request locale", async () => {
     translationState.locale = "pl";
 
-    await sendPasswordResetCommand({ userId: "u1" });
+    await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(outbox.sent[0]).toMatchObject({
       locale: "pl",
@@ -154,11 +155,11 @@ describe("users.send-password-reset mail", () => {
     outbox.restore();
     outbox = captureMail({ fail: "mail.provider-failed" });
 
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1" },
+      data: { userId: testId("u1") },
       warning: "mail-failed",
     });
     expect(emitted).toEqual([]);
@@ -174,7 +175,7 @@ describe("users.send-password-reset mail", () => {
   it("a locale lookup that throws returns the users.send-reset-failed failure, sends nothing and emits no event", async () => {
     translationState.rejectLocale = true;
 
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(result).toMatchObject({
       success: false,
@@ -187,7 +188,7 @@ describe("users.send-password-reset mail", () => {
   it("a mail props error returns the users.send-reset-failed failure and logs without the link", async () => {
     mockCreateUrl.mockResolvedValue("tokSecret is not a url");
 
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(result).toMatchObject({
       success: false,
@@ -207,7 +208,7 @@ describe("users.send-password-reset mail", () => {
   it("a caller without the admin role sends no mail", async () => {
     mockGetSession.mockResolvedValue(null);
 
-    const result = await sendPasswordResetCommand({ userId: "u1" });
+    const result = await sendPasswordResetCommand({ userId: testId("u1") });
 
     expect(result.success).toBe(false);
     expect(outbox.sent).toEqual([]);
@@ -224,7 +225,7 @@ describe("users.send-password-reset mail", () => {
   it("an unknown target sends no mail", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(null);
 
-    const result = await sendPasswordResetCommand({ userId: "ghost" });
+    const result = await sendPasswordResetCommand({ userId: testId("ghost") });
 
     expect(result.success).toBe(false);
     expect(outbox.sent).toEqual([]);

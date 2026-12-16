@@ -13,6 +13,7 @@ import {
 } from "@/shared/lib/devtools/probe";
 import { createCollector } from "../services/collector";
 import { createSink } from "../services/sink";
+import { testId } from "@/test/ids";
 
 type DevelopmentPrisma = typeof import("@/shared/lib/prisma").prisma;
 
@@ -53,7 +54,7 @@ describe("query probe against a real database", () => {
       () => undefined,
     );
 
-    await prisma.organization.findMany({ where: { id: "x" } });
+    await prisma.organization.findMany({ where: { id: testId("x") } });
 
     await vi.waitFor(() => {
       expect(queryRecords(records).length).toBeGreaterThan(0);
@@ -65,7 +66,7 @@ describe("query probe against a real database", () => {
     expect(entry.sql).toContain("organizations");
     expect(typeof entry.durationMs).toBe("number");
     expect(Array.isArray(entry.params)).toBe(true);
-    expect(entry.params).toContain("x");
+    expect(entry.params).toContain(testId("x"));
   });
 
   it("drops the params in the stored entry without the opt-in", async () => {
@@ -82,7 +83,7 @@ describe("query probe against a real database", () => {
     });
     installDevtoolsSink(sink, () => undefined);
 
-    await prisma.organization.findMany({ where: { id: "x" } });
+    await prisma.organization.findMany({ where: { id: testId("x") } });
 
     await vi.waitFor(async () => {
       await collector.settled();
@@ -100,11 +101,13 @@ describe("query probe against a real database", () => {
       expect(entry.data).not.toHaveProperty("params");
       expect(entry.data).toHaveProperty("sql");
     }
-    expect(JSON.stringify(stored)).not.toContain('"x"');
+    expect(JSON.stringify(stored)).not.toContain(`"${testId("x")}"`);
   });
 
   it("returns the same rows with no sink and with a throwing sink", async () => {
-    const without = await prisma.organization.findMany({ where: { id: "x" } });
+    const without = await prisma.organization.findMany({
+      where: { id: testId("x") },
+    });
     installDevtoolsSink(
       {
         record: () => {
@@ -115,7 +118,7 @@ describe("query probe against a real database", () => {
     );
 
     const withThrowing = await prisma.organization.findMany({
-      where: { id: "x" },
+      where: { id: testId("x") },
     });
 
     expect(without).toEqual([]);

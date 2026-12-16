@@ -160,6 +160,25 @@ describe("izolacja uploadów między organizacjami", () => {
     expect(stored!.contentType).toBe("image/jpeg");
   });
 
+  it("creates the upload with a UUIDv7 id and a key under the organization purpose prefix", async () => {
+    await signInAs(world.alice, world.orgA);
+
+    const result = await createUpload(await pngForm());
+
+    expect(result.status).toBe(201);
+    if (result.status !== 201) {
+      return;
+    }
+    const upload = await prisma.upload.findFirstOrThrow({
+      where: { id: result.body.id, organizationId: world.orgA.id },
+    });
+    writtenKeys.push(upload.key);
+    expect(upload.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
+    expect(upload.key).toBe(
+      `orgs/${world.orgA.id}/editor-image/${upload.id}.jpg`,
+    );
+  });
+
   it("an object written for A is unreachable through the scoped api with B's scope", async () => {
     await signInAs(world.alice, world.orgA);
     await createUpload(await pngForm());

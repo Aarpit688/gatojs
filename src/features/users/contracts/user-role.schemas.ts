@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { USER_ROLES } from "@/shared/lib/auth/roles";
+import { userIdSchema } from "./user-suspension.schemas";
 
 export const setUserRoleSchema = z.object({
-  userId: z.string().min(1),
+  userId: userIdSchema,
   role: z.enum([USER_ROLES.USER, USER_ROLES.ADMIN, USER_ROLES.SUPERADMIN]),
 });
 

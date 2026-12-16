@@ -56,6 +56,7 @@ import {
 } from "@/test/integration/database";
 import { startImpersonationCommand } from "../start-impersonation-command";
 import { translationState } from "./users-translations-double";
+import { testId } from "@/test/ids";
 
 type Ids = { id: string };
 
@@ -371,7 +372,7 @@ describe("users.start-impersonation refusals on the real auth", () => {
   });
 
   it("an unknown userId is users.user-not-found", async () => {
-    const result = await startAsSuperadmin("no-such-user", "TICKET-1");
+    const result = await startAsSuperadmin(testId("no-such-user"), "TICKET-1");
 
     expect(result).toMatchObject({
       success: false,

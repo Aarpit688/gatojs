@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -57,7 +58,7 @@ const COPY = {
   },
 };
 
-const TARGET = { id: "u1", name: "Jan Kowalski" };
+const TARGET = { id: testId("u1"), name: "Jan Kowalski" };
 
 function renderDialog(
   locale: SuspensionLocale,
@@ -71,7 +72,7 @@ function renderDialog(
     <TestIntlProvider locale={locale} messages={suspensionMessages[locale]}>
       <ServiceModeProvider
         active={options.serviceMode ?? false}
-        organizationId="org-7"
+        organizationId={testId("org-7")}
         organizationName="Acme"
       >
         <SuspendUserDialog user={TARGET} open onOpenChange={onOpenChange} />
@@ -110,7 +111,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockBan.mockResolvedValue({
     success: true,
-    data: { userId: "u1", banExpires: null },
+    data: { userId: testId("u1"), banExpires: null },
   });
 });
 
@@ -154,7 +155,7 @@ describe("SuspendUserDialog", () => {
       await fillAndSubmit(locale, "spam");
       await waitFor(() => expect(mockBan).toHaveBeenCalledTimes(1));
       expect(mockBan).toHaveBeenCalledWith({
-        userId: "u1",
+        userId: testId("u1"),
         reason: "spam",
         duration: "7d",
       });
@@ -208,8 +209,8 @@ describe("SuspendUserDialog", () => {
     await user.click(within(alert).getByRole("button", { name: "Change" }));
     await waitFor(() => expect(mockBan).toHaveBeenCalledTimes(1));
     expect(mockBan).toHaveBeenCalledWith(
-      { userId: "u1", reason: "spam", duration: "7d" },
-      { serviceModeConfirmed: true, organizationId: "org-7" },
+      { userId: testId("u1"), reason: "spam", duration: "7d" },
+      { serviceModeConfirmed: true, organizationId: testId("org-7") },
     );
   });
 
@@ -234,7 +235,7 @@ function ReopenHarness() {
     <TestIntlProvider locale="en" messages={suspensionMessages.en}>
       <ServiceModeProvider
         active={false}
-        organizationId="org-7"
+        organizationId={testId("org-7")}
         organizationName="Acme"
       >
         <button type="button" onClick={() => setOpen(true)}>

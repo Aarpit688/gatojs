@@ -86,6 +86,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { testId } from "@/test/ids";
 
 const IN_AN_HOUR = () => new Date(Date.now() + 60 * 60 * 1000);
 
@@ -383,7 +384,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
     await expect(
       auth.api.updateMemberRole({
         headers: world.headersA,
-        body: { memberId: "member-that-does-not-exist", role: "admin" },
+        body: { memberId: testId("member-that-does-not-exist"), role: "admin" },
       }),
     ).rejects.toThrow();
 
@@ -394,7 +395,7 @@ describe("core auth events plugin on real better-auth, without audit-logs", () =
     await expect(
       auth.api.removeMember({
         headers: world.headersA,
-        body: { memberIdOrEmail: "member-that-does-not-exist" },
+        body: { memberIdOrEmail: testId("member-that-does-not-exist") },
       }),
     ).rejects.toThrow();
 
@@ -770,7 +771,7 @@ describe("deleting an organization on real better-auth", () => {
     envOverrides.MULTI_ORG = true;
 
     const response = await postToAuth("/organization/delete", world.headersA, {
-      organizationId: "organization-that-does-not-exist",
+      organizationId: testId("organization-that-does-not-exist"),
     });
 
     expect(response.status).not.toBe(200);

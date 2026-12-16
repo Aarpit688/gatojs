@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { testId } from "@/test/ids";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegisteredCommandHook } from "@/shared/lib/commands/define-command";
 
@@ -86,14 +87,14 @@ import {
 const NOW = new Date("2026-12-07T10:00:00.000Z");
 
 const PLAIN_USER = {
-  id: "u1",
+  id: testId("u1"),
   email: "u1@example.com",
   role: "user",
   banned: false,
   banExpires: null,
 };
 
-const ADMIN_TARGET = { ...PLAIN_USER, id: "a2", role: "admin" };
+const ADMIN_TARGET = { ...PLAIN_USER, id: testId("a2"), role: "admin" };
 
 function signIn(
   session: (typeof SESSION_OF)[keyof typeof SESSION_OF],
@@ -157,17 +158,20 @@ afterEach(() => {
 
 describe("users.set-role: success", () => {
   it("an admin promotes a plain user to admin: result and one row write by id inside the transaction", async () => {
-    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "admin",
+    });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1", role: "admin" },
+      data: { userId: testId("u1"), role: "admin" },
     });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
     expect(mockTx.user.updateMany).toHaveBeenCalledTimes(1);
     expect(mockTx.user.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ id: "u1" }),
+        where: expect.objectContaining({ id: testId("u1") }),
         data: { role: "admin" },
       }),
     );
@@ -179,11 +183,14 @@ describe("users.set-role: success", () => {
     mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
     mockTx.user.count.mockResolvedValue(1);
 
-    const result = await setUserRoleCommand({ userId: "a2", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("a2"),
+      role: "user",
+    });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "a2", role: "user" },
+      data: { userId: testId("a2"), role: "user" },
     });
     expect(timeline).toEqual(["lock", "update"]);
     expect(mockTx.user.updateMany).toHaveBeenCalledWith(
@@ -207,25 +214,25 @@ describe("users.set-role: success", () => {
       return { count: 1 };
     });
 
-    await setUserRoleCommand({ userId: "a2", role: "user" });
+    await setUserRoleCommand({ userId: testId("a2"), role: "user" });
 
     expect(order).toEqual(["lock", "count", "update"]);
     expect(mockTx.user.count).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ id: { not: "a2" } }),
+        where: expect.objectContaining({ id: { not: testId("a2") } }),
       }),
     );
   });
 
   it("revalidates the users page once", async () => {
-    await setUserRoleCommand({ userId: "u1", role: "admin" });
+    await setUserRoleCommand({ userId: testId("u1"), role: "admin" });
 
     expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/users");
   });
 
   it("does not touch the translations for a success result", async () => {
-    await setUserRoleCommand({ userId: "u1", role: "admin" });
+    await setUserRoleCommand({ userId: testId("u1"), role: "admin" });
 
     expect(translationCalls).toEqual([]);
   });
@@ -234,13 +241,13 @@ describe("users.set-role: success", () => {
     signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
 
     const result = await setUserRoleCommand({
-      userId: "u1",
+      userId: testId("u1"),
       role: "superadmin",
     });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1", role: "superadmin" },
+      data: { userId: testId("u1"), role: "superadmin" },
     });
     expect(mockTx.user.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { role: "superadmin" } }),
@@ -251,21 +258,24 @@ describe("users.set-role: success", () => {
     signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
     mockPrisma.user.findUnique.mockResolvedValue({
       ...PLAIN_USER,
-      id: "s2",
+      id: testId("s2"),
       role: "superadmin",
     });
     mockTx.user.count.mockResolvedValue(1);
 
-    const result = await setUserRoleCommand({ userId: "s2", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("s2"),
+      role: "user",
+    });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "s2", role: "user" },
+      data: { userId: testId("s2"), role: "user" },
     });
   });
 
   it("an admin's write excludes superadmin rows, a superadmin's does not", async () => {
-    await setUserRoleCommand({ userId: "u1", role: "admin" });
+    await setUserRoleCommand({ userId: testId("u1"), role: "admin" });
     const adminWhere = JSON.stringify(
       mockTx.user.updateMany.mock.calls[0]?.[0]?.where,
     );
@@ -277,7 +287,7 @@ describe("users.set-role: success", () => {
       async (work: (tx: typeof mockTx) => Promise<unknown>) => work(mockTx),
     );
     mockTx.user.updateMany.mockResolvedValue({ count: 1 });
-    await setUserRoleCommand({ userId: "u1", role: "admin" });
+    await setUserRoleCommand({ userId: testId("u1"), role: "admin" });
     const superadminWhere = JSON.stringify(
       mockTx.user.updateMany.mock.calls[0]?.[0]?.where,
     );
@@ -298,7 +308,10 @@ describe("users.set-role: last active admin", () => {
     async (locale) => {
       translationState.locale = locale;
 
-      const result = await setUserRoleCommand({ userId: "a2", role: "user" });
+      const result = await setUserRoleCommand({
+        userId: testId("a2"),
+        role: "user",
+      });
 
       expect(result).toEqual(FAILURES.lastAdmin[locale]);
       expect(mockTx.user.updateMany).not.toHaveBeenCalled();
@@ -314,7 +327,7 @@ describe("users.set-role: last active admin", () => {
       return 0;
     });
 
-    await setUserRoleCommand({ userId: "a2", role: "user" });
+    await setUserRoleCommand({ userId: testId("a2"), role: "user" });
 
     expect(timeline).toEqual(["lock", "count"]);
   });
@@ -323,11 +336,14 @@ describe("users.set-role: last active admin", () => {
     signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
     mockPrisma.user.findUnique.mockResolvedValue({
       ...PLAIN_USER,
-      id: "s2",
+      id: testId("s2"),
       role: "superadmin",
     });
 
-    const result = await setUserRoleCommand({ userId: "s2", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("s2"),
+      role: "user",
+    });
 
     expect(result).toEqual(FAILURES.lastAdmin.pl);
     expect(mockTx.user.updateMany).not.toHaveBeenCalled();
@@ -339,17 +355,23 @@ describe("users.set-role: last active admin", () => {
       role: "user,admin",
     });
 
-    const result = await setUserRoleCommand({ userId: "a2", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("a2"),
+      role: "user",
+    });
 
     expect(result).toEqual(FAILURES.lastAdmin.pl);
   });
 
   it("changing an admin to admin is not a loss of an admin even when nobody else is left", async () => {
-    const result = await setUserRoleCommand({ userId: "a2", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("a2"),
+      role: "admin",
+    });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "a2", role: "admin" },
+      data: { userId: testId("a2"), role: "admin" },
     });
     expect(mockTx.user.updateMany).toHaveBeenCalledTimes(1);
   });
@@ -358,7 +380,7 @@ describe("users.set-role: last active admin", () => {
     signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
 
     const result = await setUserRoleCommand({
-      userId: "a2",
+      userId: testId("a2"),
       role: "superadmin",
     });
 
@@ -370,11 +392,14 @@ describe("users.set-role: last active admin", () => {
     signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
     mockPrisma.user.findUnique.mockResolvedValue({
       ...PLAIN_USER,
-      id: "s2",
+      id: testId("s2"),
       role: "superadmin",
     });
 
-    const result = await setUserRoleCommand({ userId: "s2", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("s2"),
+      role: "admin",
+    });
 
     expect(result.success).toBe(true);
     expect(mockTx.user.updateMany).toHaveBeenCalledTimes(1);
@@ -383,7 +408,10 @@ describe("users.set-role: last active admin", () => {
   it("promoting a plain user never consults the admin count", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(PLAIN_USER);
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "admin",
+    });
 
     expect(result.success).toBe(true);
     expect(mockTx.user.count).not.toHaveBeenCalled();
@@ -392,7 +420,10 @@ describe("users.set-role: last active admin", () => {
   it("setting a plain user to user is accepted without the count", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(PLAIN_USER);
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "user",
+    });
 
     expect(result.success).toBe(true);
     expect(mockTx.user.count).not.toHaveBeenCalled();
@@ -401,10 +432,13 @@ describe("users.set-role: last active admin", () => {
   it("refuses self-demotion as self before the lock or the count", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       ...ADMIN_TARGET,
-      id: "a1",
+      id: testId("a1"),
     });
 
-    const result = await setUserRoleCommand({ userId: "a1", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("a1"),
+      role: "user",
+    });
 
     expect(result).toEqual(FAILURES.self.pl);
     expect(mockTx.$executeRaw).not.toHaveBeenCalled();
@@ -415,7 +449,10 @@ describe("users.set-role: last active admin", () => {
   it("a failing count surfaces as the set-role failure with nothing written", async () => {
     mockTx.user.count.mockRejectedValue(new Error("count failed"));
 
-    const result = await setUserRoleCommand({ userId: "a2", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("a2"),
+      role: "user",
+    });
 
     expect(result).toEqual(FAILURES.setRoleFailed.pl);
     expect(mockTx.user.updateMany).not.toHaveBeenCalled();
@@ -428,15 +465,18 @@ describe("users.set-role: compare and set on the role that was read", () => {
     async (storedRole) => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...PLAIN_USER,
-        id: "t1",
+        id: testId("t1"),
         role: storedRole,
       });
 
-      await setUserRoleCommand({ userId: "t1", role: "admin" });
+      await setUserRoleCommand({ userId: testId("t1"), role: "admin" });
 
       expect(mockTx.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ id: "t1", role: storedRole }),
+          where: expect.objectContaining({
+            id: testId("t1"),
+            role: storedRole,
+          }),
         }),
       );
     },
@@ -445,14 +485,17 @@ describe("users.set-role: compare and set on the role that was read", () => {
   it("a target promoted between the read and the write matches no row: the set-role failure and no revalidation", async () => {
     mockTx.user.updateMany.mockResolvedValue({ count: 0 });
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "user",
+    });
 
     expect(result).toEqual(FAILURES.setRoleFailed.pl);
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 
   it("an admin actor's write keeps excluding any stored role that contains superadmin", async () => {
-    await setUserRoleCommand({ userId: "u1", role: "admin" });
+    await setUserRoleCommand({ userId: testId("u1"), role: "admin" });
 
     expect(mockTx.user.updateMany.mock.calls[0]?.[0]?.where).toMatchObject({
       NOT: { role: { contains: "superadmin" } },
@@ -467,7 +510,7 @@ describe("users.set-role: granting superadmin", () => {
       translationState.locale = locale;
 
       const result = await setUserRoleCommand({
-        userId: "u1",
+        userId: testId("u1"),
         role: "superadmin",
       });
 
@@ -480,7 +523,7 @@ describe("users.set-role: granting superadmin", () => {
     mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
 
     const result = await setUserRoleCommand({
-      userId: "a2",
+      userId: testId("a2"),
       role: "superadmin",
     });
 
@@ -496,7 +539,10 @@ describe("users.set-role: failures", () => {
       translationState.locale = locale;
       mockTx.user.updateMany.mockRejectedValue(new Error("db down"));
 
-      const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+      const result = await setUserRoleCommand({
+        userId: testId("u1"),
+        role: "admin",
+      });
 
       expect(result).toEqual(FAILURES.setRoleFailed[locale]);
       expect(mockRevalidatePath).not.toHaveBeenCalled();
@@ -506,7 +552,10 @@ describe("users.set-role: failures", () => {
   it("a failing lock answers the set-role failure with nothing written", async () => {
     mockTx.$executeRaw.mockRejectedValue(new Error("lock failed"));
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "admin",
+    });
 
     expect(result).toEqual(FAILURES.setRoleFailed.pl);
     expect(mockTx.user.updateMany).not.toHaveBeenCalled();
@@ -515,7 +564,10 @@ describe("users.set-role: failures", () => {
   it("a write that matches no row is reported as the set-role failure and not as success", async () => {
     mockTx.user.updateMany.mockResolvedValue({ count: 0 });
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "admin",
+    });
 
     expect(result).toEqual(FAILURES.setRoleFailed.pl);
     expect(mockRevalidatePath).not.toHaveBeenCalled();
@@ -531,11 +583,14 @@ describe("users.set-role: access and refusals", () => {
     it("an admin acting on their own account is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...PLAIN_USER,
-        id: "a1",
+        id: testId("a1"),
         role: "admin",
       });
 
-      const result = await setUserRoleCommand({ userId: "a1", role: "user" });
+      const result = await setUserRoleCommand({
+        userId: testId("a1"),
+        role: "user",
+      });
 
       expect(result).toEqual(FAILURES.self[locale]);
       expectNothingWritten();
@@ -545,12 +600,12 @@ describe("users.set-role: access and refusals", () => {
       signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
       mockPrisma.user.findUnique.mockResolvedValue({
         ...PLAIN_USER,
-        id: "s1",
+        id: testId("s1"),
         role: "superadmin",
       });
 
       const result = await setUserRoleCommand({
-        userId: "s1",
+        userId: testId("s1"),
         role: "admin",
       });
 
@@ -561,11 +616,14 @@ describe("users.set-role: access and refusals", () => {
     it("an admin acting on a superadmin is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...PLAIN_USER,
-        id: "s2",
+        id: testId("s2"),
         role: "superadmin",
       });
 
-      const result = await setUserRoleCommand({ userId: "s2", role: "user" });
+      const result = await setUserRoleCommand({
+        userId: testId("s2"),
+        role: "user",
+      });
 
       expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingWritten();
@@ -575,7 +633,7 @@ describe("users.set-role: access and refusals", () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
       const result = await setUserRoleCommand({
-        userId: "ghost",
+        userId: testId("ghost"),
         role: "admin",
       });
 
@@ -592,7 +650,7 @@ describe("users.set-role: access and refusals", () => {
         signIn(session, context);
 
         const result = await setUserRoleCommand({
-          userId: "u1",
+          userId: testId("u1"),
           role: "admin",
         });
 
@@ -605,16 +663,22 @@ describe("users.set-role: access and refusals", () => {
     it("a session whose role still says admin but whose context says user is denied", async () => {
       signIn(SESSION_OF.admin, { ...ADMIN_CONTEXT, userRole: "user" });
 
-      const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+      const result = await setUserRoleCommand({
+        userId: testId("u1"),
+        role: "admin",
+      });
 
       expect(result).toEqual(FAILURES.denied[locale]);
       expectNothingWritten();
     });
 
     it("an impersonation session is refused before anything is read", async () => {
-      signIn(SESSION_OF.admin, ADMIN_CONTEXT, "s1");
+      signIn(SESSION_OF.admin, ADMIN_CONTEXT, testId("s1"));
 
-      const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+      const result = await setUserRoleCommand({
+        userId: testId("u1"),
+        role: "admin",
+      });
 
       expect(result).toEqual(FAILURES.impersonating[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -626,7 +690,10 @@ describe("users.set-role: access and refusals", () => {
     mockGetSession.mockResolvedValue(null);
     mockGetOrgContext.mockRejectedValue(new Error("NEXT_REDIRECT"));
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "admin",
+    });
 
     expect(result.success).toBe(false);
     expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -644,7 +711,7 @@ describe("users.set-role: access and refusals", () => {
         translationState.locale = locale;
 
         const result = await setUserRoleCommand({
-          userId: "u1",
+          userId: testId("u1"),
           role: "admin",
         });
 
@@ -656,20 +723,20 @@ describe("users.set-role: access and refusals", () => {
 
     it("a confirmation for the active organization succeeds", async () => {
       const result = await setUserRoleCommand(
-        { userId: "u1", role: "admin" },
+        { userId: testId("u1"), role: "admin" },
         { serviceModeConfirmed: true, organizationId: ORG_ID },
       );
 
       expect(result).toEqual({
         success: true,
-        data: { userId: "u1", role: "admin" },
+        data: { userId: testId("u1"), role: "admin" },
       });
     });
 
     it("a confirmation for another organization is refused", async () => {
       const result = await setUserRoleCommand(
-        { userId: "u1", role: "admin" },
-        { serviceModeConfirmed: true, organizationId: "org-2" },
+        { userId: testId("u1"), role: "admin" },
+        { serviceModeConfirmed: true, organizationId: testId("org-2") },
       );
 
       expect(result).toEqual(SERVICE_MODE_RESULT);
@@ -678,7 +745,7 @@ describe("users.set-role: access and refusals", () => {
 
     it("a confirmation that does not say it is confirmed is refused", async () => {
       const result = await setUserRoleCommand(
-        { userId: "u1", role: "admin" },
+        { userId: testId("u1"), role: "admin" },
         { serviceModeConfirmed: false, organizationId: ORG_ID },
       );
 
@@ -689,8 +756,8 @@ describe("users.set-role: access and refusals", () => {
 
   it("an admin who is a member needs no confirmation, but a stale one for another organization is refused", async () => {
     const result = await setUserRoleCommand(
-      { userId: "u1", role: "admin" },
-      { serviceModeConfirmed: true, organizationId: "org-2" },
+      { userId: testId("u1"), role: "admin" },
+      { serviceModeConfirmed: true, organizationId: testId("org-2") },
     );
 
     expect(result).toEqual(SERVICE_MODE_RESULT);
@@ -706,21 +773,21 @@ describe("users.set-role: invalid input", () => {
       const invalidInputs: unknown[] = [
         {},
         null,
-        "u1",
-        { userId: "u1" },
+        testId("u1"),
+        { userId: testId("u1") },
         { role: "admin" },
         { userId: "", role: "admin" },
         { userId: 1, role: "admin" },
-        { userId: "u1", role: "owner" },
-        { userId: "u1", role: "member" },
-        { userId: "u1", role: "" },
-        { userId: "u1", role: "Admin" },
-        { userId: "u1", role: "user,superadmin" },
-        { userId: "u1", role: "admin,user" },
-        { userId: "u1", role: ["admin"] },
-        { userId: "u1", role: ["user", "superadmin"] },
-        { userId: "u1", role: null },
-        { userId: "u1", role: 7 },
+        { userId: testId("u1"), role: "owner" },
+        { userId: testId("u1"), role: "member" },
+        { userId: testId("u1"), role: "" },
+        { userId: testId("u1"), role: "Admin" },
+        { userId: testId("u1"), role: "user,superadmin" },
+        { userId: testId("u1"), role: "admin,user" },
+        { userId: testId("u1"), role: ["admin"] },
+        { userId: testId("u1"), role: ["user", "superadmin"] },
+        { userId: testId("u1"), role: null },
+        { userId: testId("u1"), role: 7 },
       ];
 
       for (const input of invalidInputs) {
@@ -734,9 +801,12 @@ describe("users.set-role: invalid input", () => {
   );
 
   it.each(["user", "admin"])("role %s is accepted", async (role) => {
-    const result = await setUserRoleCommand({ userId: "u1", role });
+    const result = await setUserRoleCommand({ userId: testId("u1"), role });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1", role } });
+    expect(result).toEqual({
+      success: true,
+      data: { userId: testId("u1"), role },
+    });
   });
 });
 
@@ -756,7 +826,10 @@ describe("users.set-role: a before hook", () => {
         },
       });
 
-      const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+      const result = await setUserRoleCommand({
+        userId: testId("u1"),
+        role: "admin",
+      });
 
       expect(result).toEqual({ success: false, error: "Rola zablokowana" });
       expectNothingWritten();
@@ -773,11 +846,11 @@ describe("users.set-role: a role change revokes the target's sessions", () => {
   });
 
   it("deletes every session of the target in the same transaction after the role write", async () => {
-    await setUserRoleCommand({ userId: "u1", role: "admin" });
+    await setUserRoleCommand({ userId: testId("u1"), role: "admin" });
 
     expect(mockTx.session.deleteMany).toHaveBeenCalledTimes(1);
     expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
+      where: { userId: testId("u1") },
     });
     expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
     expect(timeline).toEqual(["lock", "update", "purge"]);
@@ -786,21 +859,27 @@ describe("users.set-role: a role change revokes the target's sessions", () => {
   it("deletes the sessions of a demoted admin", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
 
-    const result = await setUserRoleCommand({ userId: "a2", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("a2"),
+      role: "user",
+    });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "a2", role: "user" },
+      data: { userId: testId("a2"), role: "user" },
     });
     expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "a2" },
+      where: { userId: testId("a2") },
     });
   });
 
   it("deletes nothing when the role write matched no row", async () => {
     mockTx.user.updateMany.mockResolvedValue({ count: 0 });
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "admin",
+    });
 
     expect(result).toEqual(FAILURES.setRoleFailed.pl);
     expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
@@ -810,7 +889,10 @@ describe("users.set-role: a role change revokes the target's sessions", () => {
   it("deletes nothing when the role write throws", async () => {
     mockTx.user.updateMany.mockRejectedValue(new Error("db down"));
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "admin",
+    });
 
     expect(result).toEqual(FAILURES.setRoleFailed.pl);
     expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
@@ -820,7 +902,10 @@ describe("users.set-role: a role change revokes the target's sessions", () => {
     mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
     mockTx.user.count.mockResolvedValue(0);
 
-    const result = await setUserRoleCommand({ userId: "a2", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("a2"),
+      role: "user",
+    });
 
     expect(result).toEqual(FAILURES.lastAdmin.pl);
     expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
@@ -829,18 +914,24 @@ describe("users.set-role: a role change revokes the target's sessions", () => {
   it("a failing session delete fails the command as the set-role failure with no revalidation", async () => {
     mockTx.session.deleteMany.mockRejectedValue(new Error("purge failed"));
 
-    const result = await setUserRoleCommand({ userId: "u1", role: "admin" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "admin",
+    });
 
     expect(result).toEqual(FAILURES.setRoleFailed.pl);
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 
   it("deletes nothing when the new role equals the stored one", async () => {
-    const result = await setUserRoleCommand({ userId: "u1", role: "user" });
+    const result = await setUserRoleCommand({
+      userId: testId("u1"),
+      role: "user",
+    });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1", role: "user" },
+      data: { userId: testId("u1"), role: "user" },
     });
     expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
     expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
@@ -849,13 +940,13 @@ describe("users.set-role: a role change revokes the target's sessions", () => {
   it("deletes nothing for a same-role request on an admin", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
 
-    await setUserRoleCommand({ userId: "a2", role: "admin" });
+    await setUserRoleCommand({ userId: testId("a2"), role: "admin" });
 
     expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
   });
 
   it("deletes nothing when the actor targets their own account", async () => {
-    await setUserRoleCommand({ userId: "a1", role: "user" });
+    await setUserRoleCommand({ userId: testId("a1"), role: "user" });
 
     expect(mockTx.session.deleteMany).not.toHaveBeenCalled();
     expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();

@@ -250,7 +250,9 @@ describe("issueInvoiceCommand across two organizations", () => {
   it("refuses an unknown invoice id", async () => {
     await signInAs(world.alice, world.orgA);
 
-    const result = await issueInvoiceCommand({ id: "no-such-invoice" });
+    const result = await issueInvoiceCommand({
+      id: "00000000-0000-4000-8000-000000000000",
+    });
 
     expect(result).toEqual({ success: false, error: NOT_ISSUABLE });
   });

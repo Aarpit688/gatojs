@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { testId } from "@/test/ids";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegisteredCommandHook } from "@/shared/lib/commands/define-command";
 
@@ -110,7 +111,7 @@ import {
 const NOW = new Date("2026-12-04T10:00:00.000Z");
 
 const NOT_SUSPENDED_USER = {
-  id: "u1",
+  id: testId("u1"),
   email: "u1@example.com",
   role: "user",
   banned: false,
@@ -120,7 +121,7 @@ const NOT_SUSPENDED_USER = {
 const SUSPENDED_USER = { ...NOT_SUSPENDED_USER, banned: true };
 
 const BAN_INPUT = {
-  userId: "u1",
+  userId: testId("u1"),
   reason: "chargeback abuse",
   duration: "7d",
 };
@@ -207,7 +208,7 @@ describe("users.ban: success", () => {
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1", banExpires: "2026-12-11T10:00:00.000Z" },
+      data: { userId: testId("u1"), banExpires: "2026-12-11T10:00:00.000Z" },
     });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
     expect(mockTx.user.updateMany).toHaveBeenCalledTimes(1);
@@ -222,7 +223,7 @@ describe("users.ban: success", () => {
     );
     expect(mockTx.session.deleteMany).toHaveBeenCalledTimes(1);
     expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
+      where: { userId: testId("u1") },
     });
     expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
     expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
@@ -239,7 +240,7 @@ describe("users.ban: success", () => {
 
       expect(result).toEqual({
         success: true,
-        data: { userId: "u1", banExpires: expiresAt },
+        data: { userId: testId("u1"), banExpires: expiresAt },
       });
       expect(mockTx.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -257,7 +258,7 @@ describe("users.ban: success", () => {
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1", banExpires: null },
+      data: { userId: testId("u1"), banExpires: null },
     });
     expect(mockTx.user.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -267,7 +268,7 @@ describe("users.ban: success", () => {
     expect(emitted).toEqual([
       expect.objectContaining({
         payload: {
-          userId: "u1",
+          userId: testId("u1"),
           reason: "chargeback abuse",
           expiresAt: null,
         },
@@ -277,13 +278,13 @@ describe("users.ban: success", () => {
 
   it("a missing duration defaults to indefinite", async () => {
     const result = await banUserCommand({
-      userId: "u1",
+      userId: testId("u1"),
       reason: "chargeback abuse",
     });
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1", banExpires: null },
+      data: { userId: testId("u1"), banExpires: null },
     });
   });
 
@@ -308,12 +309,12 @@ describe("users.ban: success", () => {
     expect(emitted).toEqual([
       {
         name: "users.banned",
-        organizationId: "org-1",
-        actorUserId: "a1",
+        organizationId: testId("org-1"),
+        actorUserId: testId("a1"),
         serviceMode: false,
         impersonatedBy: null,
         payload: {
-          userId: "u1",
+          userId: testId("u1"),
           reason: "chargeback abuse",
           expiresAt: "2026-12-11T10:00:00.000Z",
         },
@@ -328,7 +329,11 @@ describe("users.ban: success", () => {
     expect(accountActionLogs()).toEqual([
       [
         "[USERS] account action",
-        { action: "users.ban", actorUserId: "a1", userId: "u1" },
+        {
+          action: "users.ban",
+          actorUserId: testId("a1"),
+          userId: testId("u1"),
+        },
       ],
     ]);
     const logged = JSON.stringify(mockLogger.info.mock.calls);
@@ -380,7 +385,7 @@ describe("users.ban: success", () => {
     expect(mockTx.user.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          id: "u1",
+          id: testId("u1"),
           OR: [
             { banned: false },
             { banned: null },
@@ -438,7 +443,7 @@ describe("users.ban: state of the target", () => {
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1", banExpires: "2026-12-11T10:00:00.000Z" },
+      data: { userId: testId("u1"), banExpires: "2026-12-11T10:00:00.000Z" },
     });
   });
 
@@ -522,7 +527,7 @@ describe("users.ban: the compare and set loses", () => {
     await banUserCommand(BAN_INPUT);
 
     expect(mockPrisma.user.findUnique).toHaveBeenNthCalledWith(2, {
-      where: { id: "u1" },
+      where: { id: testId("u1") },
       select: { role: true },
     });
   });
@@ -653,8 +658,11 @@ describe("users.ban: last active admin", () => {
   });
 
   it("refuses self before the guard is consulted", async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({ ...ADMIN_USER, id: "a1" });
-    const result = await banUserCommand({ ...BAN_INPUT, userId: "a1" });
+    mockPrisma.user.findUnique.mockResolvedValue({
+      ...ADMIN_USER,
+      id: testId("a1"),
+    });
+    const result = await banUserCommand({ ...BAN_INPUT, userId: testId("a1") });
 
     expect(result).toEqual(FAILURES.self.pl);
     expect(mockTx.$executeRaw).not.toHaveBeenCalled();
@@ -711,7 +719,7 @@ describe("users.ban: failures", () => {
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
     expect(mockLogger.error).toHaveBeenCalledWith(
       "[USERS] Ban refused: secondary storage keeps sessions",
-      { userId: "u1" },
+      { userId: testId("u1") },
     );
     const logged = JSON.stringify(mockLogger.error.mock.calls);
     expect(logged).not.toContain("chargeback abuse");
@@ -739,9 +747,9 @@ describe("users.unban: success", () => {
   });
 
   it("an admin restores a suspended user: result, row write, sessions untouched", async () => {
-    const result = await unbanUserCommand({ userId: "u1" });
+    const result = await unbanUserCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     const updates = [
       ...mockTx.user.updateMany.mock.calls,
       ...mockPrisma.user.updateMany.mock.calls,
@@ -750,7 +758,7 @@ describe("users.unban: success", () => {
       [
         {
           where: {
-            id: "u1",
+            id: testId("u1"),
             banned: true,
             OR: [
               { banExpires: null },
@@ -766,27 +774,31 @@ describe("users.unban: success", () => {
   });
 
   it("emits exactly one users.unbanned with the organization and the admin as origin", async () => {
-    await unbanUserCommand({ userId: "u1" });
+    await unbanUserCommand({ userId: testId("u1") });
 
     expect(emitted).toEqual([
       {
         name: "users.unbanned",
-        organizationId: "org-1",
-        actorUserId: "a1",
+        organizationId: testId("org-1"),
+        actorUserId: testId("a1"),
         serviceMode: false,
         impersonatedBy: null,
-        payload: { userId: "u1" },
+        payload: { userId: testId("u1") },
       },
     ]);
   });
 
   it("writes one info log line with ids only", async () => {
-    await unbanUserCommand({ userId: "u1" });
+    await unbanUserCommand({ userId: testId("u1") });
 
     expect(accountActionLogs()).toEqual([
       [
         "[USERS] account action",
-        { action: "users.unban", actorUserId: "a1", userId: "u1" },
+        {
+          action: "users.unban",
+          actorUserId: testId("a1"),
+          userId: testId("u1"),
+        },
       ],
     ]);
     expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(
@@ -795,7 +807,7 @@ describe("users.unban: success", () => {
   });
 
   it("revalidates the users page once and does not translate a success", async () => {
-    await unbanUserCommand({ userId: "u1" });
+    await unbanUserCommand({ userId: testId("u1") });
 
     expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/users");
@@ -808,9 +820,9 @@ describe("users.unban: success", () => {
       banExpires: new Date("2026-12-04T10:00:00.000Z"),
     });
 
-    const result = await unbanUserCommand({ userId: "u1" });
+    const result = await unbanUserCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
   });
 });
 
@@ -821,7 +833,7 @@ describe("users.unban: state of the target", () => {
       translationState.locale = locale;
       mockPrisma.user.findUnique.mockResolvedValue(NOT_SUSPENDED_USER);
 
-      const result = await unbanUserCommand({ userId: "u1" });
+      const result = await unbanUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.notSuspended[locale]);
       expectNothingHappened();
@@ -834,7 +846,7 @@ describe("users.unban: state of the target", () => {
       banned: null,
     });
 
-    const result = await unbanUserCommand({ userId: "u1" });
+    const result = await unbanUserCommand({ userId: testId("u1") });
 
     expect(result).toEqual(FAILURES.notSuspended.pl);
     expectNothingHappened();
@@ -846,7 +858,7 @@ describe("users.unban: state of the target", () => {
       banExpires: new Date("2026-12-04T09:59:59.999Z"),
     });
 
-    const result = await unbanUserCommand({ userId: "u1" });
+    const result = await unbanUserCommand({ userId: testId("u1") });
 
     expect(result).toEqual(FAILURES.notSuspended.pl);
     expectNothingHappened();
@@ -860,7 +872,7 @@ describe("users.unban: state of the target", () => {
       mockTx.user.updateMany.mockResolvedValue({ count: 0 });
       mockPrisma.user.updateMany.mockResolvedValue({ count: 0 });
 
-      const result = await unbanUserCommand({ userId: "u1" });
+      const result = await unbanUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.notSuspended[locale]);
       expect(emitted).toEqual([]);
@@ -871,10 +883,10 @@ describe("users.unban: state of the target", () => {
 
   it("a second call after a successful unban is refused as not suspended, with one event in total", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(SUSPENDED_USER);
-    await unbanUserCommand({ userId: "u1" });
+    await unbanUserCommand({ userId: testId("u1") });
     mockPrisma.user.findUnique.mockResolvedValue(NOT_SUSPENDED_USER);
 
-    const second = await unbanUserCommand({ userId: "u1" });
+    const second = await unbanUserCommand({ userId: testId("u1") });
 
     expect(second).toEqual(FAILURES.notSuspended.pl);
     expect(emitted).toHaveLength(1);
@@ -888,7 +900,7 @@ describe("users.unban: state of the target", () => {
       mockTx.user.updateMany.mockRejectedValue(new Error("db down"));
       mockPrisma.user.updateMany.mockRejectedValue(new Error("db down"));
 
-      const result = await unbanUserCommand({ userId: "u1" });
+      const result = await unbanUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.unbanFailed[locale]);
       expect(emitted).toEqual([]);
@@ -935,11 +947,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an admin acting on their own account is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...command.eligible,
-        id: "a1",
+        id: testId("a1"),
         role: "admin",
       });
 
-      const result = await command.run(command.inputFor("a1"));
+      const result = await command.run(command.inputFor(testId("a1")));
 
       expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
@@ -949,11 +961,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
       mockPrisma.user.findUnique.mockResolvedValue({
         ...command.eligible,
-        id: "s1",
+        id: testId("s1"),
         role: "superadmin",
       });
 
-      const result = await command.run(command.inputFor("s1"));
+      const result = await command.run(command.inputFor(testId("s1")));
 
       expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
@@ -962,11 +974,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an admin acting on a superadmin is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...command.eligible,
-        id: "s2",
+        id: testId("s2"),
         role: "superadmin",
       });
 
-      const result = await command.run(command.inputFor("s2"));
+      const result = await command.run(command.inputFor(testId("s2")));
 
       expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
@@ -975,11 +987,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an admin acting on an account whose stored role contains superadmin is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...command.eligible,
-        id: "mixed-1",
+        id: testId("mixed-1"),
         role: "user,superadmin",
       });
 
-      const result = await command.run(command.inputFor("mixed-1"));
+      const result = await command.run(command.inputFor(testId("mixed-1")));
 
       expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
@@ -988,7 +1000,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an unknown user id is reported as not found", async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
-      const result = await command.run(command.inputFor("ghost"));
+      const result = await command.run(command.inputFor(testId("ghost")));
 
       expect(result).toEqual(FAILURES.userNotFound[locale]);
       expectNothingHappened();
@@ -997,11 +1009,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("an admin acting on another admin succeeds", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...command.eligible,
-        id: "a2",
+        id: testId("a2"),
         role: "admin",
       });
 
-      const result = await command.run(command.inputFor("a2"));
+      const result = await command.run(command.inputFor(testId("a2")));
 
       expect(result).toMatchObject({ success: true });
       expect(emitted).toHaveLength(1);
@@ -1011,11 +1023,11 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
       mockPrisma.user.findUnique.mockResolvedValue({
         ...command.eligible,
-        id: "a2",
+        id: testId("a2"),
         role: "admin",
       });
 
-      const result = await command.run(command.inputFor("a2"));
+      const result = await command.run(command.inputFor(testId("a2")));
 
       expect(result).toMatchObject({ success: true });
     });
@@ -1024,24 +1036,24 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
       mockPrisma.user.findUnique.mockResolvedValue({
         ...command.eligible,
-        id: "s2",
+        id: testId("s2"),
         role: "superadmin",
       });
 
-      const result = await command.run(command.inputFor("s2"));
+      const result = await command.run(command.inputFor(testId("s2")));
 
       expect(result).toMatchObject({ success: true });
     });
 
     it.each([
-      ["a member", SESSION_OF.member, MEMBER_CONTEXT, "m1"],
-      ["an organization owner", SESSION_OF.owner, OWNER_CONTEXT, "o1"],
+      ["a member", SESSION_OF.member, MEMBER_CONTEXT, testId("m1")],
+      ["an organization owner", SESSION_OF.owner, OWNER_CONTEXT, testId("o1")],
     ] as const)(
       "%s without a global admin role is denied, with one warning from the admin guard and nothing read or written",
       async (_label, session, context, userId) => {
         signIn(session, context);
 
-        const result = await command.run(command.inputFor("u1"));
+        const result = await command.run(command.inputFor(testId("u1")));
 
         expect(result).toEqual(FAILURES.denied[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -1056,7 +1068,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it("a session whose role still says admin but whose context says user is denied", async () => {
       signIn(SESSION_OF.admin, { ...ADMIN_CONTEXT, userRole: "user" });
 
-      const result = await command.run(command.inputFor("u1"));
+      const result = await command.run(command.inputFor(testId("u1")));
 
       expect(result).toEqual(FAILURES.denied[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -1064,9 +1076,9 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     });
 
     it("an impersonation session is refused before anything is read", async () => {
-      signIn(SESSION_OF.admin, ADMIN_CONTEXT, "s1");
+      signIn(SESSION_OF.admin, ADMIN_CONTEXT, testId("s1"));
 
-      const result = await command.run(command.inputFor("u1"));
+      const result = await command.run(command.inputFor(testId("u1")));
 
       expect(result).toEqual(FAILURES.impersonating[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -1074,9 +1086,9 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     });
 
     it("an impersonated session of a non-admin is reported as impersonation, not as denied", async () => {
-      signIn(SESSION_OF.admin, MEMBER_CONTEXT, "s1");
+      signIn(SESSION_OF.admin, MEMBER_CONTEXT, testId("s1"));
 
-      const result = await command.run(command.inputFor("u1"));
+      const result = await command.run(command.inputFor(testId("u1")));
 
       expect(result).toEqual(FAILURES.impersonating[locale]);
     });
@@ -1093,7 +1105,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       async (locale) => {
         translationState.locale = locale;
 
-        const result = await command.run(command.inputFor("u1"));
+        const result = await command.run(command.inputFor(testId("u1")));
 
         expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -1102,7 +1114,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     );
 
     it("a confirmation for the active organization succeeds and the event origin is marked as service mode", async () => {
-      const result = await command.run(command.inputFor("u1"), {
+      const result = await command.run(command.inputFor(testId("u1")), {
         serviceModeConfirmed: true,
         organizationId: ORG_ID,
       });
@@ -1111,8 +1123,8 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       expect(emitted).toEqual([
         expect.objectContaining({
           name: command.eventName,
-          organizationId: "org-1",
-          actorUserId: "s1",
+          organizationId: testId("org-1"),
+          actorUserId: testId("s1"),
           serviceMode: true,
         }),
       ]);
@@ -1123,9 +1135,9 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
       async (locale) => {
         translationState.locale = locale;
 
-        const result = await command.run(command.inputFor("u1"), {
+        const result = await command.run(command.inputFor(testId("u1")), {
           serviceModeConfirmed: true,
-          organizationId: "org-2",
+          organizationId: testId("org-2"),
         });
 
         expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
@@ -1135,7 +1147,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     );
 
     it("a confirmation that does not say it is confirmed is refused", async () => {
-      const result = await command.run(command.inputFor("u1"), {
+      const result = await command.run(command.inputFor(testId("u1")), {
         serviceModeConfirmed: false,
         organizationId: ORG_ID,
       });
@@ -1148,9 +1160,9 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
   it("an admin who is a member of the organization needs no confirmation but a stale one for another organization is refused", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(command.eligible);
 
-    const stale = await command.run(command.inputFor("u1"), {
+    const stale = await command.run(command.inputFor(testId("u1")), {
       serviceModeConfirmed: true,
-      organizationId: "org-2",
+      organizationId: testId("org-2"),
     });
 
     expect(stale).toEqual(SERVICE_MODE_RESULT);
@@ -1165,7 +1177,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
     it.each([
       ["an empty object", {}],
       ["null", null],
-      ["a string", "u1"],
+      ["a string", testId("u1")],
       ["an empty user id", { userId: "", reason: "spam" }],
       ["a numeric user id", { userId: 1, reason: "spam" }],
     ])("%s is reported as invalid data", async (_label, input) => {
@@ -1194,7 +1206,7 @@ describe.each(COMMANDS)("$name: shared refusals", (command) => {
         });
         mockPrisma.user.findUnique.mockResolvedValue(command.eligible);
 
-        const result = await command.run(command.inputFor("u1"));
+        const result = await command.run(command.inputFor(testId("u1")));
 
         expect(result).toEqual({
           success: false,
@@ -1212,7 +1224,7 @@ describe("users.ban: invalid input", () => {
     async (locale) => {
       translationState.locale = locale;
 
-      const result = await banUserCommand({ userId: "u1", reason: "" });
+      const result = await banUserCommand({ userId: testId("u1"), reason: "" });
 
       expect(result).toEqual(FAILURES.reasonRequired[locale]);
       expectNothingHappened();
@@ -1220,7 +1232,10 @@ describe("users.ban: invalid input", () => {
   );
 
   it("a whitespace-only reason is reported as reason required", async () => {
-    const result = await banUserCommand({ userId: "u1", reason: "   " });
+    const result = await banUserCommand({
+      userId: testId("u1"),
+      reason: "   ",
+    });
 
     expect(result).toEqual(FAILURES.reasonRequired.pl);
   });
@@ -1231,7 +1246,7 @@ describe("users.ban: invalid input", () => {
       translationState.locale = locale;
 
       const result = await banUserCommand({
-        userId: "u1",
+        userId: testId("u1"),
         reason: "x".repeat(501),
       });
 
@@ -1242,7 +1257,7 @@ describe("users.ban: invalid input", () => {
 
   it("a 500 character reason is accepted", async () => {
     const result = await banUserCommand({
-      userId: "u1",
+      userId: testId("u1"),
       reason: "x".repeat(500),
     });
 
@@ -1290,7 +1305,7 @@ describe("users.ban: invalid input", () => {
 
     expect(result).toEqual({
       success: true,
-      data: { userId: "u1", banExpires: "2026-12-05T10:00:00.000Z" },
+      data: { userId: testId("u1"), banExpires: "2026-12-05T10:00:00.000Z" },
     });
   });
 });
@@ -1309,7 +1324,7 @@ describe("users.unban: a before hook", () => {
     });
     mockPrisma.user.findUnique.mockResolvedValue(SUSPENDED_USER);
 
-    const result = await unbanUserCommand({ userId: "u1" });
+    const result = await unbanUserCommand({ userId: testId("u1") });
 
     expect(result).toEqual({ success: false, error: "Konto rozliczeniowe" });
     expectNothingHappened("users.unban-failed");

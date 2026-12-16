@@ -70,6 +70,7 @@ import {
 import { removeUserCommand } from "../remove-user-command";
 import { FAILURES } from "./account-command-fixtures";
 import { translationState } from "./users-translations-double";
+import { testId } from "@/test/ids";
 
 type Ids = { id: string };
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -976,7 +977,7 @@ describe("users.remove: negative cases on real Postgres", () => {
   });
 
   it("an unknown user id is reported as not found", async () => {
-    const result = await remove(world.adminHeaders, "ghost-id");
+    const result = await remove(world.adminHeaders, testId("ghost-id"));
 
     expect(result).toEqual(FAILURES.userNotFound.pl);
   });

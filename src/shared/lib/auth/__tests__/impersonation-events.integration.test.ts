@@ -59,6 +59,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { testId } from "@/test/ids";
 
 type Ids = { id: string };
 
@@ -278,7 +279,7 @@ describe("impersonation start on the real auth, audit-logs disabled", () => {
 
   it.each([
     ["another superadmin", () => world.otherSuperadmin.id],
-    ["an unknown user", () => "u-does-not-exist"],
+    ["an unknown user", () => testId("u-does-not-exist")],
   ])(
     "a start refused for %s emits nothing and creates no session",
     async (_label, targetId) => {

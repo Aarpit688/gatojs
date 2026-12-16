@@ -14,6 +14,7 @@ import {
   type QueueAddOptions,
   type QueueAdder,
 } from "../relay";
+import { testId } from "@/test/ids";
 
 const RENDER = "jobs-test.render";
 const MAIL = "jobs-test.mail";
@@ -78,7 +79,7 @@ function storedEnvelope(
   return {
     v: 1,
     organizationId,
-    actorUserId: "user-1",
+    actorUserId: testId("user-1"),
     serviceMode: false,
     cause: null,
     trace,
@@ -91,7 +92,7 @@ function addedEnvelope(organizationId: string, n: number): JobEnvelope {
   return {
     v: 1,
     organizationId,
-    actorUserId: "user-1",
+    actorUserId: testId("user-1"),
     serviceMode: false,
     cause: null,
     trace: null,
@@ -192,6 +193,37 @@ afterAll(async () => {
 });
 
 describe("outbox relay on a real database", () => {
+  it("claims a row of a uuid organization and passes its organizationId through unchanged", async () => {
+    expect(orgB.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    const row = await createRow({
+      organizationId: orgB.id,
+      createdAt: at(1),
+      n: 7,
+    });
+    const queue = recordingQueue();
+
+    const result = await createOutboxRelay({
+      queue,
+      jobs: [renderJob],
+    }).dispatchBatch();
+
+    expect(result).toEqual({
+      claimed: 1,
+      dispatched: 1,
+      failed: 0,
+      deferred: 0,
+    });
+    expect(queue.calls.map(({ envelope }) => envelope.organizationId)).toEqual([
+      orgB.id,
+    ]);
+    const stored = await readRow(row.id);
+    expect(stored.organizationId).toBe(orgB.id);
+    expect(stored.lastError).toBeNull();
+    expect(stored.dispatchedAt).toBeInstanceOf(Date);
+  });
+
   it("adds rows in creation order with jobId = keyHash ?? id and marks them dispatched", async () => {
     const third = await createRow({ createdAt: at(3), n: 3, keyHash: "k-3" });
     const second = await createRow({ createdAt: at(2), n: 2 });

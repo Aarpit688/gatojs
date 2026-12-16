@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
@@ -30,37 +31,51 @@ describe("constants", () => {
 describe("banUserSchema", () => {
   it("trims the reason and keeps the duration", () => {
     expect(
-      banUserSchema.parse({ userId: "u1", reason: "  spam  ", duration: "7d" }),
-    ).toEqual({ userId: "u1", reason: "spam", duration: "7d" });
+      banUserSchema.parse({
+        userId: testId("u1"),
+        reason: "  spam  ",
+        duration: "7d",
+      }),
+    ).toEqual({ userId: testId("u1"), reason: "spam", duration: "7d" });
   });
 
   it("defaults the duration to indefinite", () => {
-    expect(banUserSchema.parse({ userId: "u1", reason: "spam" })).toEqual({
-      userId: "u1",
+    expect(
+      banUserSchema.parse({ userId: testId("u1"), reason: "spam" }),
+    ).toEqual({
+      userId: testId("u1"),
       reason: "spam",
       duration: "indefinite",
     });
   });
 
   it("rejects a whitespace-only reason with users.reason-required", () => {
-    const result = banUserSchema.safeParse({ userId: "u1", reason: "   " });
+    const result = banUserSchema.safeParse({
+      userId: testId("u1"),
+      reason: "   ",
+    });
     expect(result.success).toBe(false);
     expect(firstMessage(result)).toBe("users.reason-required");
   });
 
   it("rejects an empty reason with users.reason-required", () => {
-    const result = banUserSchema.safeParse({ userId: "u1", reason: "" });
+    const result = banUserSchema.safeParse({
+      userId: testId("u1"),
+      reason: "",
+    });
     expect(result.success).toBe(false);
     expect(firstMessage(result)).toBe("users.reason-required");
   });
 
   it("rejects a missing reason", () => {
-    expect(banUserSchema.safeParse({ userId: "u1" }).success).toBe(false);
+    expect(banUserSchema.safeParse({ userId: testId("u1") }).success).toBe(
+      false,
+    );
   });
 
   it("accepts a reason of exactly 500 characters", () => {
     const result = banUserSchema.safeParse({
-      userId: "u1",
+      userId: testId("u1"),
       reason: "a".repeat(500),
     });
     expect(result.success).toBe(true);
@@ -68,7 +83,7 @@ describe("banUserSchema", () => {
 
   it("rejects a reason of 501 characters with users.reason-too-long", () => {
     const result = banUserSchema.safeParse({
-      userId: "u1",
+      userId: testId("u1"),
       reason: "a".repeat(501),
     });
     expect(result.success).toBe(false);
@@ -77,7 +92,7 @@ describe("banUserSchema", () => {
 
   it("measures the length after trimming", () => {
     const result = banUserSchema.safeParse({
-      userId: "u1",
+      userId: testId("u1"),
       reason: ` ${"a".repeat(500)} `,
     });
     expect(result.success).toBe(true);
@@ -85,8 +100,11 @@ describe("banUserSchema", () => {
 
   it("rejects an unknown duration", () => {
     expect(
-      banUserSchema.safeParse({ userId: "u1", reason: "spam", duration: "2d" })
-        .success,
+      banUserSchema.safeParse({
+        userId: testId("u1"),
+        reason: "spam",
+        duration: "2d",
+      }).success,
     ).toBe(false);
   });
 
@@ -102,21 +120,21 @@ describe("banUserSchema", () => {
 
   it("accepts its own output when parsed a second time", () => {
     const first = banUserSchema.parse({
-      userId: "u1",
+      userId: testId("u1"),
       reason: "  spam  ",
       duration: "30d",
     });
     expect(banUserSchema.parse(first)).toEqual({
-      userId: "u1",
+      userId: testId("u1"),
       reason: "spam",
       duration: "30d",
     });
   });
 
   it("accepts the defaulted output when parsed a second time", () => {
-    const first = banUserSchema.parse({ userId: "u1", reason: "spam" });
+    const first = banUserSchema.parse({ userId: testId("u1"), reason: "spam" });
     expect(banUserSchema.parse(first)).toEqual({
-      userId: "u1",
+      userId: testId("u1"),
       reason: "spam",
       duration: "indefinite",
     });
@@ -147,7 +165,9 @@ describe.each([
   ["revokeSessionsSchema", revokeSessionsSchema],
 ])("%s", (_name, schema) => {
   it("accepts a userId", () => {
-    expect(schema.parse({ userId: "u1" })).toEqual({ userId: "u1" });
+    expect(schema.parse({ userId: testId("u1") })).toEqual({
+      userId: testId("u1"),
+    });
   });
 
   it("rejects an empty object", () => {
@@ -172,7 +192,7 @@ const durationArbitrary = fc.constantFrom("1d", "7d", "30d", "indefinite");
 
 describe("banUserSchema properties", () => {
   test.prop([
-    fc.string({ minLength: 1, maxLength: 30 }),
+    fc.uuid(),
     reasonArbitrary,
     fc.option(durationArbitrary, { nil: undefined }),
   ])(

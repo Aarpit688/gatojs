@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { reasonSchema } from "./user-suspension.schemas";
+import { reasonSchema, userIdSchema } from "./user-suspension.schemas";
 
 export const startImpersonationSchema = z.object({
-  userId: z.string().min(1),
+  userId: userIdSchema,
   reason: reasonSchema,
 });
 

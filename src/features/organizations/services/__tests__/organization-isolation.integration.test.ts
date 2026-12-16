@@ -72,6 +72,7 @@ import {
   readActiveOrganizationId,
   resetDatabase,
 } from "@/test/integration/database";
+import { testId } from "@/test/ids";
 
 const IN_A_DAY = new Date(Date.now() + 24 * 60 * 60 * 1000);
 const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -246,7 +247,7 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
       world.orgA.id,
     );
     await expect(
-      getDefaultActiveOrganizationId("missing-user"),
+      getDefaultActiveOrganizationId(testId("missing-user")),
     ).resolves.toBeNull();
   });
 
@@ -436,7 +437,7 @@ describe("dołączanie do organizacji: atomowość i współbieżność", () => 
         userId: newcomer.id,
         organizationId: world.orgA.id,
         role: "member",
-        invitationId: "missing-invitation",
+        invitationId: testId("missing-invitation"),
       }),
     ).rejects.toThrow();
     await expect(
@@ -562,9 +563,9 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
     const superadmin = await createSuperadmin();
     const session = await signInAs(superadmin, world.orgA, "superadmin");
 
-    await expect(enterOrganizationCommand("nie-istnieje")).resolves.toEqual(
-      ACCESS_DENIED,
-    );
+    await expect(
+      enterOrganizationCommand(testId("nie-istnieje")),
+    ).resolves.toEqual(ACCESS_DENIED);
 
     await expect(readActiveOrganizationId(session.id)).resolves.toBe(
       world.orgA.id,
@@ -625,7 +626,7 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
 
   it("superadmin z aktywną organizacją, której nie ma w bazie → NoOrganizationError", async () => {
     const superadmin = await createSuperadmin();
-    await signInAs(superadmin, { id: "nie-istnieje" }, "superadmin");
+    await signInAs(superadmin, { id: testId("nie-istnieje") }, "superadmin");
 
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
     await expect(getOrganizationMembersQuery()).rejects.toBeInstanceOf(

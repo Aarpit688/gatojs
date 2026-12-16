@@ -26,6 +26,7 @@ import {
   isOutboxWriter,
   OUTBOX_MAX_ENVELOPE_BYTES,
 } from "../insert";
+import { testId } from "@/test/ids";
 
 interface World {
   orgA: { id: string };
@@ -41,7 +42,7 @@ function envelope(
   return {
     v: 1,
     organizationId,
-    actorUserId: organizationId === null ? null : "user-1",
+    actorUserId: organizationId === null ? null : testId("user-1"),
     serviceMode: false,
     cause: null,
     trace: null,
@@ -146,7 +147,7 @@ describe("insertOutboxRow on a real database", () => {
       envelope: {
         v: 1,
         organizationId: world.orgA.id,
-        actorUserId: "user-1",
+        actorUserId: testId("user-1"),
         serviceMode: false,
         cause: null,
         trace: null,

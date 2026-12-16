@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockPrisma, mockEnv, mockSendEmail } = vi.hoisted(() => ({
@@ -75,8 +76,8 @@ async function stubCaller({ globalRole, orgRole }: Caller) {
     updatedAt: now,
   };
   const member = {
-    id: "mem-1",
-    organizationId: "org-1",
+    id: testId("mem-1"),
+    organizationId: testId("org-1"),
     userId: user.id,
     role: orgRole,
     createdAt: now,
@@ -94,7 +95,7 @@ async function stubCaller({ globalRole, orgRole }: Caller) {
     }),
   );
   mockPrisma.organization.findFirst.mockResolvedValue({
-    id: "org-1",
+    id: testId("org-1"),
     name: "Org",
     slug: "org",
     createdAt: now,
@@ -131,7 +132,7 @@ async function inviteMember(headers: Headers) {
     body: {
       email: INVITEE_EMAIL,
       role: "member",
-      organizationId: "org-1",
+      organizationId: testId("org-1"),
     },
   });
 }
@@ -159,7 +160,10 @@ describe("single-org guard on organization endpoints", () => {
     await expect(
       auth.api.removeMember({
         headers,
-        body: { memberIdOrEmail: "mem-2", organizationId: "org-1" },
+        body: {
+          memberIdOrEmail: testId("mem-2"),
+          organizationId: testId("org-1"),
+        },
       }),
     ).rejects.toMatchObject({ statusCode: 403 });
   });
@@ -178,7 +182,7 @@ describe("single-org guard on organization endpoints", () => {
 
     await expect(inviteMember(headers)).resolves.toMatchObject({
       email: INVITEE_EMAIL,
-      organizationId: "org-1",
+      organizationId: testId("org-1"),
     });
     expect(mockPrisma.invitation.create).toHaveBeenCalledTimes(1);
   });
@@ -189,7 +193,7 @@ describe("single-org guard on organization endpoints", () => {
 
     await expect(inviteMember(headers)).resolves.toMatchObject({
       email: INVITEE_EMAIL,
-      organizationId: "org-1",
+      organizationId: testId("org-1"),
     });
     expect(mockPrisma.invitation.create).toHaveBeenCalledTimes(1);
   });

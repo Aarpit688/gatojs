@@ -65,14 +65,15 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 import { getJobsOverviewQuery } from "../jobs-overview-query";
+import { testId } from "@/test/ids";
 
 const redisUrl = process.env.INTEGRATION_REDIS_URL;
 const NOW = new Date("2026-12-04T08:30:00.000Z");
 const PRUNE = "jobs.outbox-prune";
 
 const ADMIN = {
-  userId: "admin-1",
-  organizationId: "org-1",
+  userId: testId("admin-1"),
+  organizationId: testId("org-1"),
   orgRole: "owner",
   userRole: "admin",
   serviceMode: false,
@@ -396,7 +397,12 @@ describe.skipIf(!redisUrl)(
     });
 
     it("resolves a failed job of a deleted organization to a null name", async () => {
-      await failJob("f-gone", envelope("org-that-does-not-exist"), "boom", 1);
+      await failJob(
+        "f-gone",
+        envelope(testId("org-that-does-not-exist")),
+        "boom",
+        1,
+      );
 
       const overview = await getJobsOverviewQuery();
 
@@ -576,7 +582,11 @@ describe("getJobsOverviewQuery denied callers", () => {
       { orgRole: "owner", userRole: "user" },
     ],
   ])("rejects %s", async (_label, roles) => {
-    mockGetOrgContext.mockResolvedValue({ ...ADMIN, userId: "m-1", ...roles });
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN,
+      userId: testId("m-1"),
+      ...roles,
+    });
 
     await expect(getJobsOverviewQuery()).rejects.toMatchObject({
       digest: expect.stringMatching(/404|NOT_FOUND/),

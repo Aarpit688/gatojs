@@ -41,6 +41,7 @@ import {
 } from "../failed-report";
 import { queueNameFor } from "../queue-names";
 import { redisClientListFilter } from "@/test/integration/redis-url";
+import { testId } from "@/test/ids";
 
 const OK = "jobs-test.ok";
 const FLAKY = "jobs-test.flaky";
@@ -157,7 +158,7 @@ function storedEnvelope(
   return {
     v: 1,
     organizationId,
-    actorUserId: "user-1",
+    actorUserId: testId("user-1"),
     serviceMode: false,
     cause: null,
     trace: null,
@@ -215,7 +216,7 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
   let log: ReturnType<typeof recordingLogger>;
 
   const noEnqueue: EnqueueJob = async () => ({
-    outboxId: "outbox-1",
+    outboxId: testId("outbox-1"),
     duplicate: false,
   });
 
@@ -349,7 +350,11 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
     expect(job?.attemptsMade).toBe(3);
     expect(emitted).toStrictEqual([
       [
-        { organizationId: orgA.id, actorUserId: "user-1", serviceMode: false },
+        {
+          organizationId: orgA.id,
+          actorUserId: testId("user-1"),
+          serviceMode: false,
+        },
         { job: FLAKY, jobId: "flaky-1", attempts: 3, reason: "boom" },
       ],
     ]);
@@ -460,7 +465,7 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
     expect(handled.hangRuns).toBe(2);
     expect(emitted[0]?.[0]).toStrictEqual({
       organizationId: orgA.id,
-      actorUserId: "user-1",
+      actorUserId: testId("user-1"),
       serviceMode: false,
     });
     expect(emitted[0]?.[1]).toMatchObject({

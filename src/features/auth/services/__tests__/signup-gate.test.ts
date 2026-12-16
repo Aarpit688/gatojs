@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockFindFirst } = vi.hoisted(() => ({ mockFindFirst: vi.fn() }));
@@ -8,7 +9,7 @@ vi.mock("@/shared/lib/prisma", () => ({
 
 import { enforceSignupPolicy, readBodyString } from "../signup-gate";
 
-const validBody = { email: "Jan@Example.com", invitationId: "inv-1" };
+const validBody = { email: "Jan@Example.com", invitationId: testId("inv-1") };
 
 async function expectForbidden(promise: Promise<void>) {
   await expect(promise).rejects.toMatchObject({
@@ -33,8 +34,8 @@ describe("enforceSignupPolicy", () => {
   it.each([
     [{ email: "a@b.pl", invitationId: 123 }],
     [{ email: "a@b.pl", invitationId: "" }],
-    [{ invitationId: "inv-1" }],
-    [{ email: 5, invitationId: "inv-1" }],
+    [{ invitationId: testId("inv-1") }],
+    [{ email: 5, invitationId: testId("inv-1") }],
     [undefined],
     [null],
   ])("odrzuca nieprawidłowe body %j bez zapytania do bazy", async (body) => {
@@ -43,14 +44,14 @@ describe("enforceSignupPolicy", () => {
   });
 
   it("szuka ważnego zaproszenia na ten email", async () => {
-    mockFindFirst.mockResolvedValue({ id: "inv-1" });
+    mockFindFirst.mockResolvedValue({ id: testId("inv-1") });
     const before = Date.now();
 
     await enforceSignupPolicy(validBody, false);
 
     const { where } = mockFindFirst.mock.calls[0][0];
     expect(where).toMatchObject({
-      id: "inv-1",
+      id: testId("inv-1"),
       email: { equals: "Jan@Example.com", mode: "insensitive" },
       status: "pending",
     });
@@ -64,7 +65,7 @@ describe("enforceSignupPolicy", () => {
   });
 
   it("pozwala gdy zaproszenie pasuje", async () => {
-    mockFindFirst.mockResolvedValue({ id: "inv-1" });
+    mockFindFirst.mockResolvedValue({ id: testId("inv-1") });
     await expect(
       enforceSignupPolicy(validBody, false),
     ).resolves.toBeUndefined();
