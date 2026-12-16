@@ -2,10 +2,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { locales } from "@/i18n/locales.generated";
 import { findMissingEmailMessageKeys } from "../../../scripts/lib/architecture/email-message-keys";
+import { projectLocales } from "../../../scripts/lib/architecture/project-locales";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
+const { locales } = projectLocales(repoRoot);
 
 const PASSWORD_RESET_SOURCE = `export const passwordResetEmail = defineEmail({
   id: "auth.password-reset",

@@ -42,6 +42,10 @@
     ".superpowers/**",
     ".claude/**",
     ".stryker-tmp/**",
-    "reports/**"
+    "reports/**",
+    "**/__tests__/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "src/test/**"
   ]
 }

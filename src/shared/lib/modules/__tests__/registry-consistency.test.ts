@@ -1,11 +1,19 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { locales } from "@/i18n/config";
 import { clientModules } from "@/modules.client.generated";
 import { moduleMessages } from "@/modules.generated";
 import { can, canAccessModule } from "@/shared/lib/auth/permissions";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import type { ModuleDef } from "../define-module";
 import { getNavEntries } from "../nav";
+import { projectLocales } from "../../../../../scripts/lib/architecture/project-locales";
+
+const repoRoot = path.resolve(import.meta.dirname, "../../../../..");
+const { locales } = projectLocales(repoRoot);
+const messageLoadersByLocale: Record<
+  string,
+  (typeof moduleMessages)[keyof typeof moduleMessages] | undefined
+> = moduleMessages;
 
 const USER_ROLES = ["user", "admin", "superadmin"] as const;
 const ORG_ROLES = ["owner", "admin", "member", null] as const;
@@ -68,7 +76,7 @@ describe("spójność rejestru modułów", () => {
     it.each(navItems)(
       "moduł $moduleKey: etykieta pozycji $item.href istnieje w komunikatach",
       async ({ moduleKey, item }) => {
-        const loader = moduleMessages[locale].find(
+        const loader = messageLoadersByLocale[locale]?.find(
           (candidate) => candidate.key === moduleKey,
         );
         expect(loader, `brak loadera ${moduleKey}/${locale}`).toBeDefined();

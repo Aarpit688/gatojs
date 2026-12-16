@@ -1,4 +1,4 @@
-import { locales } from "./locales.generated";
+import { locales } from "@/i18n/locales.generated";
 
 export { locales };
 export type Locale = (typeof locales)[number];
