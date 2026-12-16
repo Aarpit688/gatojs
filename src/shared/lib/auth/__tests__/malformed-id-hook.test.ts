@@ -71,6 +71,18 @@ function post(
   );
 }
 
+function get(
+  pathWithQuery: string,
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  return auth.handler(
+    new Request(`${ORIGIN}/api/auth${pathWithQuery}`, {
+      method: "GET",
+      headers: { origin: ORIGIN, ...headers },
+    }),
+  );
+}
+
 function databaseReads(): unknown[] {
   return [
     ...mockPrisma.session.findFirst.mock.calls,
@@ -257,5 +269,42 @@ describe("null and absent ids", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject(MESSAGES.pl);
     expect(databaseReads()).toEqual([]);
+  });
+});
+
+describe("malformed query ids", () => {
+  it.each([
+    "/organization/list-members?organizationId=x",
+    "/organization/list-invitations?organizationId=x",
+    "/organization/get-full-organization?organizationId=x",
+    `/organization/get-active-member-role?organizationId=${testId("org-a")}&userId=y`,
+    "/admin/get-user?id=x",
+  ])("GET %s gets 400 in Polish before any read", async (pathWithQuery) => {
+    const response = await get(pathWithQuery);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject(MESSAGES.pl);
+    expect(databaseReads()).toEqual([]);
+  });
+
+  it("GET /admin/get-user?id=x gets the English text in en", async () => {
+    const response = await get("/admin/get-user?id=x", {
+      cookie: "NEXT_LOCALE=en",
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject(MESSAGES.en);
+    expect(databaseReads()).toEqual([]);
+  });
+
+  it.each([
+    `/organization/list-members?organizationId=${testId("org-a")}`,
+    `/organization/get-active-member-role?organizationId=${testId("org-a")}&userId=${testId("user")}`,
+    `/admin/get-user?id=${testId("user")}`,
+  ])("GET %s with well-formed ids passes the guard", async (pathWithQuery) => {
+    const response = await get(pathWithQuery);
+
+    expect(response.status).not.toBe(400);
+    expect(await response.text()).not.toContain("core.invalid-input");
   });
 });

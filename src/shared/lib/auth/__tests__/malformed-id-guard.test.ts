@@ -247,3 +247,42 @@ describe("assertWellFormedIds with no body or query", () => {
     expect(thrownBy(() => assertWellFormedIds(path, body, query))).toBeNull();
   });
 });
+
+describe("assertWellFormedIds on query ids", () => {
+  it.each([
+    ["/organization/list-members", { organizationId: "x" }],
+    ["/organization/list-invitations", { organizationId: "org-a" }],
+    ["/organization/get-full-organization", { organizationId: "1" }],
+    [
+      "/organization/get-active-member-role",
+      { organizationId: testId("org-a"), userId: "y" },
+    ],
+    [
+      "/organization/get-active-member-role",
+      { organizationId: "x", userId: testId("user") },
+    ],
+    ["/admin/get-user", { id: "x" }],
+    ["/admin/get-user", { id: "user-1" }],
+  ])("%s rejects the query %j", (path, query) => {
+    expect(
+      thrownBy(() => assertWellFormedIds(path, undefined, query)),
+    ).toMatchObject(INVALID_INPUT);
+  });
+
+  it.each([
+    ["/organization/list-members", { organizationId: testId("org-a") }],
+    [
+      "/organization/get-active-member-role",
+      {
+        organizationId: "87590A0B-B019-8FE3-A98A-A0A463001A0D",
+        userId: testId("user"),
+      },
+    ],
+    ["/admin/get-user", { id: testId("user") }],
+    ["/admin/list-users", { searchValue: "ala", limit: "10" }],
+  ])("%s lets the query %j through", (path, query) => {
+    expect(
+      thrownBy(() => assertWellFormedIds(path, undefined, query)),
+    ).toBeNull();
+  });
+});
