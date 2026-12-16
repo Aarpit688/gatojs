@@ -13,6 +13,7 @@ vi.mock("next-intl", () => ({
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ push: mockPush, refresh: vi.fn() }),
 }));
+vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock(
   "@/features/organizations/services/commands/accept-invitation-command",
   () => ({ acceptInvitationCommand: mockCommand }),

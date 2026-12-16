@@ -13,6 +13,7 @@ const { mockSignIn, mockPush, mockToastError } = vi.hoisted(() => ({
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: { signIn: { email: mockSignIn } },
 }));
+vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ push: mockPush }),
   Link: ({
