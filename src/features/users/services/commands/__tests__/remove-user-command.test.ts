@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { testId } from "@/test/ids";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegisteredCommandHook } from "@/shared/lib/commands/define-command";
 
@@ -108,15 +109,19 @@ import {
 const NOW = new Date("2026-12-08T10:00:00.000Z");
 
 const PLAIN_USER = {
-  id: "u1",
+  id: testId("u1"),
   email: "u1@example.com",
   role: "user",
   banned: false,
   banExpires: null,
 };
 
-const ADMIN_TARGET = { ...PLAIN_USER, id: "a2", role: "admin" };
-const SUPERADMIN_TARGET = { ...PLAIN_USER, id: "s2", role: "superadmin" };
+const ADMIN_TARGET = { ...PLAIN_USER, id: testId("a2"), role: "admin" };
+const SUPERADMIN_TARGET = {
+  ...PLAIN_USER,
+  id: testId("s2"),
+  role: "superadmin",
+};
 
 function signIn(
   session: (typeof SESSION_OF)[keyof typeof SESSION_OF],
@@ -179,7 +184,9 @@ beforeEach(() => {
   });
   mockTx.user.count.mockResolvedValue(1);
   mockTx.member.findMany.mockReset();
-  mockTx.member.findMany.mockResolvedValue([{ organizationId: "org-a" }]);
+  mockTx.member.findMany.mockResolvedValue([
+    { organizationId: testId("org-a") },
+  ]);
   soleOwnerOrganizationCount.mockReset();
   soleOwnerOrganizationCount.mockResolvedValue(0);
   mockTx.session.deleteMany.mockImplementation(async () => {
@@ -198,28 +205,28 @@ afterEach(() => {
 
 describe("users.remove: success", () => {
   it("an admin removes a plain user: the result carries only the user id", async () => {
-    const result = await removeUserCommand({ userId: "u1" });
+    const result = await removeUserCommand({ userId: testId("u1") });
 
-    expect(result).toEqual({ success: true, data: { userId: "u1" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     expect(mockTx.user.deleteMany).toHaveBeenCalledTimes(1);
     expect(mockTx.user.deleteMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ id: "u1", role: "user" }),
+        where: expect.objectContaining({ id: testId("u1"), role: "user" }),
       }),
     );
   });
 
   it("emits exactly one users.removed with the user id only, after the transaction and with the admin as origin", async () => {
-    await removeUserCommand({ userId: "u1" });
+    await removeUserCommand({ userId: testId("u1") });
 
     expect(emitted).toEqual([
       {
         name: "users.removed",
-        organizationId: "org-1",
-        actorUserId: "a1",
+        organizationId: testId("org-1"),
+        actorUserId: testId("a1"),
         serviceMode: false,
         impersonatedBy: null,
-        payload: { userId: "u1" },
+        payload: { userId: testId("u1") },
       },
     ]);
     expect(timeline.at(-1)).toBe("event");
@@ -228,12 +235,16 @@ describe("users.remove: success", () => {
   });
 
   it("writes one info log line with ids only: no email", async () => {
-    await removeUserCommand({ userId: "u1" });
+    await removeUserCommand({ userId: testId("u1") });
 
     expect(accountActionLogs()).toEqual([
       [
         "[USERS] account action",
-        { action: "users.remove", actorUserId: "a1", userId: "u1" },
+        {
+          action: "users.remove",
+          actorUserId: testId("a1"),
+          userId: testId("u1"),
+        },
       ],
     ]);
     expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(
@@ -243,7 +254,7 @@ describe("users.remove: success", () => {
   });
 
   it("does not touch the translations for a success result", async () => {
-    await removeUserCommand({ userId: "u1" });
+    await removeUserCommand({ userId: testId("u1") });
 
     expect(translationCalls).toEqual([]);
   });
@@ -251,7 +262,7 @@ describe("users.remove: success", () => {
   it("a plain user target is removed even when no other admin counts: the guard concerns admin targets only", async () => {
     mockTx.user.count.mockResolvedValue(0);
 
-    const result = await removeUserCommand({ userId: "u1" });
+    const result = await removeUserCommand({ userId: testId("u1") });
 
     expect(result.success).toBe(true);
   });
@@ -260,9 +271,9 @@ describe("users.remove: success", () => {
     mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
     mockTx.user.count.mockResolvedValue(1);
 
-    const result = await removeUserCommand({ userId: "a2" });
+    const result = await removeUserCommand({ userId: testId("a2") });
 
-    expect(result).toEqual({ success: true, data: { userId: "a2" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("a2") } });
     expect(emitted).toHaveLength(1);
   });
 
@@ -271,9 +282,9 @@ describe("users.remove: success", () => {
     mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
     mockTx.user.count.mockResolvedValue(1);
 
-    const result = await removeUserCommand({ userId: "a2" });
+    const result = await removeUserCommand({ userId: testId("a2") });
 
-    expect(result).toEqual({ success: true, data: { userId: "a2" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("a2") } });
   });
 
   it("a superadmin removes another superadmin while a third active admin exists", async () => {
@@ -281,21 +292,24 @@ describe("users.remove: success", () => {
     mockPrisma.user.findUnique.mockResolvedValue(SUPERADMIN_TARGET);
     mockTx.user.count.mockResolvedValue(1);
 
-    const result = await removeUserCommand({ userId: "s2" });
+    const result = await removeUserCommand({ userId: testId("s2") });
 
-    expect(result).toEqual({ success: true, data: { userId: "s2" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("s2") } });
     expect(mockTx.user.deleteMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ id: "s2", role: "superadmin" }),
+        where: expect.objectContaining({
+          id: testId("s2"),
+          role: "superadmin",
+        }),
       }),
     );
   });
 
   it("a second call after a successful removal finds nobody and emits nothing more", async () => {
-    await removeUserCommand({ userId: "u1" });
+    await removeUserCommand({ userId: testId("u1") });
     mockPrisma.user.findUnique.mockResolvedValue(null);
 
-    const second = await removeUserCommand({ userId: "u1" });
+    const second = await removeUserCommand({ userId: testId("u1") });
 
     expect(second).toEqual(FAILURES.userNotFound.pl);
     expect(emitted).toHaveLength(1);
@@ -304,7 +318,7 @@ describe("users.remove: success", () => {
 
 describe("users.remove: who may delete which role", () => {
   it("an admin actor's delete excludes superadmin rows", async () => {
-    await removeUserCommand({ userId: "u1" });
+    await removeUserCommand({ userId: testId("u1") });
 
     expect(mockTx.user.deleteMany.mock.calls[0]?.[0]?.where).toMatchObject({
       NOT: { role: { contains: "superadmin" } },
@@ -315,18 +329,18 @@ describe("users.remove: who may delete which role", () => {
     signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
     mockPrisma.user.findUnique.mockResolvedValue(SUPERADMIN_TARGET);
 
-    const result = await removeUserCommand({ userId: "s2" });
+    const result = await removeUserCommand({ userId: testId("s2") });
 
-    expect(result).toEqual({ success: true, data: { userId: "s2" } });
+    expect(result).toEqual({ success: true, data: { userId: testId("s2") } });
     expect(mockTx.user.deleteMany).toHaveBeenCalledWith({
-      where: { id: "s2", role: "superadmin" },
+      where: { id: testId("s2"), role: "superadmin" },
     });
   });
 
   it("an admin actor removing a superadmin is refused and nothing is deleted", async () => {
     mockPrisma.user.findUnique.mockResolvedValue(SUPERADMIN_TARGET);
 
-    const result = await removeUserCommand({ userId: "s2" });
+    const result = await removeUserCommand({ userId: testId("s2") });
 
     expect(result).toEqual(FAILURES.superadminTarget.pl);
     expect(mockTx.user.deleteMany).not.toHaveBeenCalled();
@@ -335,7 +349,7 @@ describe("users.remove: who may delete which role", () => {
 
 describe("users.remove: revalidation and logs", () => {
   it("revalidates the users page exactly once on success", async () => {
-    await removeUserCommand({ userId: "u1" });
+    await removeUserCommand({ userId: testId("u1") });
 
     expect(mockRevalidatePath).toHaveBeenCalledTimes(1);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/users");
@@ -353,7 +367,7 @@ describe("users.remove: revalidation and logs", () => {
   ])("does not revalidate after %s", async (_label, arrange) => {
     arrange();
 
-    await removeUserCommand({ userId: "u1" });
+    await removeUserCommand({ userId: testId("u1") });
 
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
@@ -361,12 +375,12 @@ describe("users.remove: revalidation and logs", () => {
   it("a configured secondary storage logs exactly one error with the exact message and only the user id", async () => {
     authOptions.secondaryStorage = { get: vi.fn(), set: vi.fn() };
 
-    await removeUserCommand({ userId: "u1" });
+    await removeUserCommand({ userId: testId("u1") });
 
     expect(mockLogger.error).toHaveBeenCalledTimes(1);
     expect(mockLogger.error).toHaveBeenCalledWith(
       "[USERS] Remove refused: secondary storage keeps sessions",
-      { userId: "u1" },
+      { userId: testId("u1") },
     );
   });
 });
@@ -382,7 +396,7 @@ describe("users.remove: last active admin", () => {
     async (locale) => {
       translationState.locale = locale;
 
-      const result = await removeUserCommand({ userId: "a2" });
+      const result = await removeUserCommand({ userId: testId("a2") });
 
       expect(result).toEqual(FAILURES.lastAdmin[locale]);
       expect(mockTx.user.deleteMany).not.toHaveBeenCalled();
@@ -395,7 +409,7 @@ describe("users.remove: last active admin", () => {
   it("the last admin refusal wins when the same user is also the only owner of an organization", async () => {
     soleOwnerOrganizationCount.mockResolvedValue(1);
 
-    const result = await removeUserCommand({ userId: "a2" });
+    const result = await removeUserCommand({ userId: testId("a2") });
 
     expect(result).toEqual(FAILURES.lastAdmin.pl);
   });
@@ -404,7 +418,7 @@ describe("users.remove: last active admin", () => {
     signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
     mockPrisma.user.findUnique.mockResolvedValue(SUPERADMIN_TARGET);
 
-    const result = await removeUserCommand({ userId: "s2" });
+    const result = await removeUserCommand({ userId: testId("s2") });
 
     expect(result).toEqual(FAILURES.lastAdmin.pl);
     expect(mockTx.user.deleteMany).not.toHaveBeenCalled();
@@ -421,7 +435,7 @@ describe("users.remove: last owner", () => {
     async (locale) => {
       translationState.locale = locale;
 
-      const result = await removeUserCommand({ userId: "u1" });
+      const result = await removeUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.lastOwner[locale]);
       expect(mockTx.user.deleteMany).not.toHaveBeenCalled();
@@ -434,7 +448,7 @@ describe("users.remove: last owner", () => {
   it("removing succeeds when the user is not the sole owner of any organization", async () => {
     soleOwnerOrganizationCount.mockResolvedValue(0);
 
-    const result = await removeUserCommand({ userId: "u1" });
+    const result = await removeUserCommand({ userId: testId("u1") });
 
     expect(result.success).toBe(true);
   });
@@ -447,7 +461,7 @@ describe("users.remove: compare and set", () => {
       translationState.locale = locale;
       mockTx.user.deleteMany.mockResolvedValue({ count: 0 });
 
-      const result = await removeUserCommand({ userId: "u1" });
+      const result = await removeUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.removeFailed[locale]);
       expect(emitted).toEqual([]);
@@ -458,15 +472,15 @@ describe("users.remove: compare and set", () => {
   it("the delete filters on the role that was read", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       ...PLAIN_USER,
-      id: "t1",
+      id: testId("t1"),
       role: "admin",
     });
 
-    await removeUserCommand({ userId: "t1" });
+    await removeUserCommand({ userId: testId("t1") });
 
     expect(mockTx.user.deleteMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ id: "t1", role: "admin" }),
+        where: expect.objectContaining({ id: testId("t1"), role: "admin" }),
       }),
     );
   });
@@ -481,7 +495,7 @@ describe("users.remove: failures", () => {
         .mockResolvedValueOnce(PLAIN_USER)
         .mockResolvedValueOnce(null);
 
-      const result = await removeUserCommand({ userId: "u1" });
+      const result = await removeUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.removeFailed[locale]);
       expect(result).toMatchObject({ code: "users.remove-failed" });
@@ -496,7 +510,7 @@ describe("users.remove: failures", () => {
       translationState.locale = locale;
       mockTx.user.deleteMany.mockRejectedValue(new Error("db down"));
 
-      const result = await removeUserCommand({ userId: "u1" });
+      const result = await removeUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.removeFailed[locale]);
       expect(emitted).toEqual([]);
@@ -507,7 +521,7 @@ describe("users.remove: failures", () => {
   it("a failing session purge answers the remove failure with no event", async () => {
     mockTx.session.deleteMany.mockRejectedValue(new Error("purge failed"));
 
-    const result = await removeUserCommand({ userId: "u1" });
+    const result = await removeUserCommand({ userId: testId("u1") });
 
     expect(result).toEqual(FAILURES.removeFailed.pl);
     expect(emitted).toEqual([]);
@@ -517,7 +531,7 @@ describe("users.remove: failures", () => {
     mockPrisma.user.findUnique.mockResolvedValue(ADMIN_TARGET);
     mockTx.$executeRaw.mockRejectedValue(new Error("lock failed"));
 
-    const result = await removeUserCommand({ userId: "a2" });
+    const result = await removeUserCommand({ userId: testId("a2") });
 
     expect(result).toEqual(FAILURES.removeFailed.pl);
     expect(mockTx.user.deleteMany).not.toHaveBeenCalled();
@@ -530,7 +544,7 @@ describe("users.remove: failures", () => {
       translationState.locale = locale;
       authOptions.secondaryStorage = { get: vi.fn(), set: vi.fn() };
 
-      const result = await removeUserCommand({ userId: "u1" });
+      const result = await removeUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.removeFailed[locale]);
       expect(writeCalls()).toEqual([]);
@@ -552,10 +566,10 @@ describe("users.remove: access and refusals", () => {
     it("an admin removing their own account is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         ...ADMIN_TARGET,
-        id: "a1",
+        id: testId("a1"),
       });
 
-      const result = await removeUserCommand({ userId: "a1" });
+      const result = await removeUserCommand({ userId: testId("a1") });
 
       expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
@@ -565,10 +579,10 @@ describe("users.remove: access and refusals", () => {
       signIn(SESSION_OF.superadmin, SUPERADMIN_MEMBER_CONTEXT);
       mockPrisma.user.findUnique.mockResolvedValue({
         ...SUPERADMIN_TARGET,
-        id: "s1",
+        id: testId("s1"),
       });
 
-      const result = await removeUserCommand({ userId: "s1" });
+      const result = await removeUserCommand({ userId: testId("s1") });
 
       expect(result).toEqual(FAILURES.self[locale]);
       expectNothingHappened();
@@ -577,7 +591,7 @@ describe("users.remove: access and refusals", () => {
     it("an admin removing a superadmin is refused", async () => {
       mockPrisma.user.findUnique.mockResolvedValue(SUPERADMIN_TARGET);
 
-      const result = await removeUserCommand({ userId: "s2" });
+      const result = await removeUserCommand({ userId: testId("s2") });
 
       expect(result).toEqual(FAILURES.superadminTarget[locale]);
       expectNothingHappened();
@@ -586,7 +600,7 @@ describe("users.remove: access and refusals", () => {
     it("an unknown user id is reported as not found", async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
-      const result = await removeUserCommand({ userId: "ghost" });
+      const result = await removeUserCommand({ userId: testId("ghost") });
 
       expect(result).toEqual(FAILURES.userNotFound[locale]);
       expectNothingHappened();
@@ -600,7 +614,7 @@ describe("users.remove: access and refusals", () => {
       async (_label, session, context) => {
         signIn(session, context);
 
-        const result = await removeUserCommand({ userId: "u1" });
+        const result = await removeUserCommand({ userId: testId("u1") });
 
         expect(result).toEqual(FAILURES.denied[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -609,9 +623,9 @@ describe("users.remove: access and refusals", () => {
     );
 
     it("an impersonation session is refused before anything is read", async () => {
-      signIn(SESSION_OF.admin, ADMIN_CONTEXT, "s1");
+      signIn(SESSION_OF.admin, ADMIN_CONTEXT, testId("s1"));
 
-      const result = await removeUserCommand({ userId: "u1" });
+      const result = await removeUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual(FAILURES.impersonating[locale]);
       expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -623,7 +637,7 @@ describe("users.remove: access and refusals", () => {
     mockGetSession.mockResolvedValue(null);
     mockGetOrgContext.mockRejectedValue(new Error("NEXT_REDIRECT"));
 
-    const result = await removeUserCommand({ userId: "u1" });
+    const result = await removeUserCommand({ userId: testId("u1") });
 
     expect(result.success).toBe(false);
     expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -640,7 +654,7 @@ describe("users.remove: access and refusals", () => {
       async (locale) => {
         translationState.locale = locale;
 
-        const result = await removeUserCommand({ userId: "u1" });
+        const result = await removeUserCommand({ userId: testId("u1") });
 
         expect(result).toEqual(SERVICE_MODE_RESULTS[locale]);
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
@@ -650,18 +664,18 @@ describe("users.remove: access and refusals", () => {
 
     it("a confirmation for the active organization succeeds", async () => {
       const result = await removeUserCommand(
-        { userId: "u1" },
+        { userId: testId("u1") },
         { serviceModeConfirmed: true, organizationId: ORG_ID },
       );
 
-      expect(result).toEqual({ success: true, data: { userId: "u1" } });
+      expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
       expect(emitted).toEqual([expect.objectContaining({ serviceMode: true })]);
     });
 
     it("a confirmation for another organization is refused", async () => {
       const result = await removeUserCommand(
-        { userId: "u1" },
-        { serviceModeConfirmed: true, organizationId: "org-2" },
+        { userId: testId("u1") },
+        { serviceModeConfirmed: true, organizationId: testId("org-2") },
       );
 
       expect(result).toEqual(SERVICE_MODE_RESULT);
@@ -670,7 +684,7 @@ describe("users.remove: access and refusals", () => {
 
     it("a confirmation that does not say it is confirmed is refused", async () => {
       const result = await removeUserCommand(
-        { userId: "u1" },
+        { userId: testId("u1") },
         { serviceModeConfirmed: false, organizationId: ORG_ID },
       );
 
@@ -681,8 +695,8 @@ describe("users.remove: access and refusals", () => {
 
   it("an admin who is a member needs no confirmation, but a stale one for another organization is refused", async () => {
     const result = await removeUserCommand(
-      { userId: "u1" },
-      { serviceModeConfirmed: true, organizationId: "org-2" },
+      { userId: testId("u1") },
+      { serviceModeConfirmed: true, organizationId: testId("org-2") },
     );
 
     expect(result).toEqual(SERVICE_MODE_RESULT);
@@ -698,11 +712,11 @@ describe("users.remove: invalid input", () => {
       const invalidInputs: unknown[] = [
         {},
         null,
-        "u1",
+        testId("u1"),
         { userId: "" },
         { userId: 1 },
         { userId: null },
-        { userId: ["u1"] },
+        { userId: [testId("u1")] },
       ];
 
       for (const input of invalidInputs) {
@@ -732,7 +746,7 @@ describe("users.remove: a before hook", () => {
         },
       });
 
-      const result = await removeUserCommand({ userId: "u1" });
+      const result = await removeUserCommand({ userId: testId("u1") });
 
       expect(result).toEqual({ success: false, error: "Usuwanie zablokowane" });
       expectNothingHappened("users.remove-failed");

@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BetterAuthOptions } from "better-auth";
 
@@ -199,7 +200,7 @@ beforeEach(() => {
 });
 
 describe("sesja: domyślna aktywna organizacja", () => {
-  const caller = buildUser({ id: "user-1", email: CALLER_EMAIL });
+  const caller = buildUser({ id: testId("user-1"), email: CALLER_EMAIL });
 
   it("logowanie ustawia activeOrganizationId na organizację najstarszego członkostwa", async () => {
     await stubUsers(auth, [caller]);
@@ -208,9 +209,18 @@ describe("sesja: domyślna aktywna organizacja", () => {
         where?: { userId?: string };
         orderBy?: { createdAt?: string };
       }) =>
-        args?.where?.userId === "user-1" && args?.orderBy?.createdAt === "asc"
-          ? { id: "mem-old", organizationId: "org-oldest", userId: "user-1" }
-          : { id: "mem-new", organizationId: "org-newest", userId: "user-1" },
+        args?.where?.userId === testId("user-1") &&
+        args?.orderBy?.createdAt === "asc"
+          ? {
+              id: "mem-old",
+              organizationId: "org-oldest",
+              userId: testId("user-1"),
+            }
+          : {
+              id: "mem-new",
+              organizationId: "org-newest",
+              userId: testId("user-1"),
+            },
     );
 
     await auth.api.signInEmail({
@@ -227,7 +237,7 @@ describe("sesja: domyślna aktywna organizacja", () => {
     mockPrisma.member.findFirst.mockResolvedValue({
       id: "mem-old",
       organizationId: "org-oldest",
-      userId: "user-1",
+      userId: testId("user-1"),
     });
 
     const result = await auth.api.signInEmail({
@@ -235,7 +245,7 @@ describe("sesja: domyślna aktywna organizacja", () => {
     });
 
     const data = storedSessionData();
-    expect(data.userId).toBe("user-1");
+    expect(data.userId).toBe(testId("user-1"));
     expect(data.token).toBe(result.token);
     expect(typeof data.token).toBe("string");
     expect(data.expiresAt).toBeInstanceOf(Date);
@@ -250,7 +260,7 @@ describe("sesja: domyślna aktywna organizacja", () => {
       body: { email: CALLER_EMAIL, password: PASSWORD },
     });
 
-    expect(result.user.id).toBe("user-1");
+    expect(result.user.id).toBe(testId("user-1"));
     expect(storedSessionData().activeOrganizationId).toBeNull();
   });
 });
@@ -258,7 +268,7 @@ describe("sesja: domyślna aktywna organizacja", () => {
 describe("plugin admin: role", () => {
   it("globalny admin może wywołać listUsers", async () => {
     const admin = buildUser({
-      id: "admin-1",
+      id: testId("admin-1"),
       email: CALLER_EMAIL,
       role: "admin",
     });
@@ -271,12 +281,16 @@ describe("plugin admin: role", () => {
     const result = await auth.api.listUsers({ headers, query: {} });
 
     expect(result.users).toEqual([
-      expect.objectContaining({ id: "admin-1", email: CALLER_EMAIL }),
+      expect.objectContaining({ id: testId("admin-1"), email: CALLER_EMAIL }),
     ]);
   });
 
   it("użytkownik z rolą user nie może wywołać listUsers", async () => {
-    const user = buildUser({ id: "user-1", email: CALLER_EMAIL, role: "user" });
+    const user = buildUser({
+      id: testId("user-1"),
+      email: CALLER_EMAIL,
+      role: "user",
+    });
     await stubUsers(auth, [user]);
     mockPrisma.member.findFirst.mockResolvedValue(null);
     mockPrisma.user.findMany.mockResolvedValue([user]);
@@ -296,12 +310,12 @@ describe("plugin admin: role", () => {
 
   it("globalny admin nie może podszyć się pod innego admina", async () => {
     const admin = buildUser({
-      id: "admin-1",
+      id: testId("admin-1"),
       email: CALLER_EMAIL,
       role: "admin",
     });
     const otherAdmin = buildUser({
-      id: "admin-2",
+      id: testId("admin-2"),
       email: "other-admin@example.com",
       role: "admin",
     });
@@ -311,19 +325,19 @@ describe("plugin admin: role", () => {
     mockPrisma.session.create.mockClear();
 
     await expect(
-      impersonate(auth.api, { headers, body: { userId: "admin-2" } }),
+      impersonate(auth.api, { headers, body: { userId: testId("admin-2") } }),
     ).rejects.toMatchObject({ statusCode: 403 });
     expect(mockPrisma.session.create).not.toHaveBeenCalled();
   });
 
   it("globalny admin przy ADMIN_IMPERSONATION=false nie może podszyć się pod zwykłego użytkownika", async () => {
     const admin = buildUser({
-      id: "admin-1",
+      id: testId("admin-1"),
       email: CALLER_EMAIL,
       role: "admin",
     });
     const regular = buildUser({
-      id: "user-2",
+      id: testId("user-2"),
       email: "regular@example.com",
       role: "user",
     });
@@ -333,7 +347,7 @@ describe("plugin admin: role", () => {
     mockPrisma.session.create.mockClear();
 
     await expect(
-      impersonate(auth.api, { headers, body: { userId: "user-2" } }),
+      impersonate(auth.api, { headers, body: { userId: testId("user-2") } }),
     ).rejects.toMatchObject({ statusCode: 403 });
     expect(mockPrisma.session.create).not.toHaveBeenCalled();
   });
@@ -383,21 +397,21 @@ describe("plugin admin: role", () => {
 
 async function stubInvitingAdmin(authInstance: Auth) {
   const admin = buildUser({
-    id: "admin-1",
+    id: testId("admin-1"),
     name: "Anna Admin",
     email: CALLER_EMAIL,
     role: "admin",
   });
   await stubUsers(authInstance, [admin]);
   const member = {
-    id: "mem-1",
-    organizationId: "org-1",
+    id: testId("mem-1"),
+    organizationId: testId("org-1"),
     userId: admin.id,
     role: "owner",
     createdAt: now,
   };
   mockPrisma.organization.findFirst.mockResolvedValue({
-    id: "org-1",
+    id: testId("org-1"),
     name: "Firma Testowa",
     slug: "firma-testowa",
     createdAt: now,
@@ -410,7 +424,7 @@ async function stubInvitingAdmin(authInstance: Auth) {
   mockPrisma.invitation.create.mockImplementation(
     async ({ data }: { data: Record<string, unknown> }) => ({
       ...data,
-      id: "inv-42",
+      id: testId("inv-42"),
     }),
   );
   mockSendEmail.mockResolvedValue({ ok: true, queued: false, id: null });
@@ -420,7 +434,11 @@ async function inviteMember(authInstance: Auth) {
   const headers = await signInHeaders(authInstance);
   return authInstance.api.createInvitation({
     headers,
-    body: { email: INVITEE_EMAIL, role: "member", organizationId: "org-1" },
+    body: {
+      email: INVITEE_EMAIL,
+      role: "member",
+      organizationId: testId("org-1"),
+    },
   });
 }
 
@@ -437,7 +455,7 @@ describe("organizacja: mail z zaproszeniem", () => {
       props: {
         organizationName: "Firma Testowa",
         inviterName: "Anna Admin",
-        acceptUrl: "http://localhost:3000/accept-invitation/inv-42",
+        acceptUrl: `http://localhost:3000/accept-invitation/${testId("inv-42")}`,
       },
       locale: "pl",
     });
@@ -454,7 +472,7 @@ describe("organizacja: mail z zaproszeniem", () => {
     expect(mockSendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         props: expect.objectContaining({
-          acceptUrl: "http://localhost:3000/accept-invitation/inv-42",
+          acceptUrl: `http://localhost:3000/accept-invitation/${testId("inv-42")}`,
         }),
       }),
     );
@@ -463,7 +481,9 @@ describe("organizacja: mail z zaproszeniem", () => {
 
 describe("mail resetu hasła", () => {
   it("prośba o reset dla istniejącego użytkownika wysyła jeden mail z linkiem resetu", async () => {
-    await stubUsers(auth, [buildUser({ id: "user-1", email: CALLER_EMAIL })]);
+    await stubUsers(auth, [
+      buildUser({ id: testId("user-1"), email: CALLER_EMAIL }),
+    ]);
     mockPrisma.verification.create.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => ({
         ...data,
@@ -511,27 +531,27 @@ const OTHER_ADMIN_EMAIL = "other-admin@example.com";
 const REGULAR_EMAIL = "regular@example.com";
 
 const adminCaller = buildUser({
-  id: "admin-1",
+  id: testId("admin-1"),
   email: CALLER_EMAIL,
   role: "admin",
 });
 const superadminAccount = buildUser({
-  id: "super-1",
+  id: testId("super-1"),
   email: SUPERADMIN_EMAIL,
   role: "superadmin",
 });
 const otherSuperadminAccount = buildUser({
-  id: "super-2",
+  id: testId("super-2"),
   email: OTHER_SUPERADMIN_EMAIL,
   role: "superadmin",
 });
 const otherAdminAccount = buildUser({
-  id: "admin-2",
+  id: testId("admin-2"),
   email: OTHER_ADMIN_EMAIL,
   role: "admin",
 });
 const regularAccount = buildUser({
-  id: "user-2",
+  id: testId("user-2"),
   email: REGULAR_EMAIL,
   role: "user",
 });
@@ -582,27 +602,35 @@ describe("plugin admin: konto superadmina jest nietykalne dla admina", () => {
     [
       "setRole",
       (api, headers) =>
-        api.setRole({ headers, body: { userId: "super-1", role: "user" } }),
+        api.setRole({
+          headers,
+          body: { userId: testId("super-1"), role: "user" },
+        }),
     ],
     [
       "removeUser",
       (api, headers) =>
-        api.removeUser({ headers, body: { userId: "super-1" } }),
+        api.removeUser({ headers, body: { userId: testId("super-1") } }),
     ],
     [
       "banUser",
-      (api, headers) => api.banUser({ headers, body: { userId: "super-1" } }),
+      (api, headers) =>
+        api.banUser({ headers, body: { userId: testId("super-1") } }),
     ],
     [
       "unbanUser",
-      (api, headers) => api.unbanUser({ headers, body: { userId: "super-1" } }),
+      (api, headers) =>
+        api.unbanUser({ headers, body: { userId: testId("super-1") } }),
     ],
     [
       "setUserPassword",
       (api, headers) =>
         api.setUserPassword({
           headers,
-          body: { userId: "super-1", newPassword: "hijacked-password-1" },
+          body: {
+            userId: testId("super-1"),
+            newPassword: "hijacked-password-1",
+          },
         }),
     ],
     [
@@ -610,23 +638,26 @@ describe("plugin admin: konto superadmina jest nietykalne dla admina", () => {
       (api, headers) =>
         api.adminUpdateUser({
           headers,
-          body: { userId: "super-1", data: { name: "Przejęty" } },
+          body: { userId: testId("super-1"), data: { name: "Przejęty" } },
         }),
     ],
     [
       "impersonateUser",
       (api, headers) =>
-        impersonate(api, { headers, body: { userId: "super-1" } }),
+        impersonate(api, { headers, body: { userId: testId("super-1") } }),
     ],
     [
       "revokeUserSessions",
       (api, headers) =>
-        api.revokeUserSessions({ headers, body: { userId: "super-1" } }),
+        api.revokeUserSessions({
+          headers,
+          body: { userId: testId("super-1") },
+        }),
     ],
     [
       "listUserSessions",
       (api, headers) =>
-        api.listUserSessions({ headers, body: { userId: "super-1" } }),
+        api.listUserSessions({ headers, body: { userId: testId("super-1") } }),
     ],
   ])(
     "admin → %s na koncie superadmina → 403 i brak zmian w bazie",
@@ -670,7 +701,7 @@ describe("plugin admin: konto superadmina jest nietykalne dla admina", () => {
     const error = await rejection(
       impersonate(authWithImpersonation.api, {
         headers,
-        body: { userId: "super-1" },
+        body: { userId: testId("super-1") },
       }),
     );
 
@@ -686,7 +717,7 @@ describe("plugin admin: nadanie roli superadmin", () => {
       (api, headers) =>
         api.setRole({
           headers,
-          body: { userId: "user-2", role: "superadmin" },
+          body: { userId: testId("user-2"), role: "superadmin" },
         }),
     ],
     [
@@ -694,7 +725,7 @@ describe("plugin admin: nadanie roli superadmin", () => {
       (api, headers) =>
         api.setRole({
           headers,
-          body: { userId: "admin-1", role: "superadmin" },
+          body: { userId: testId("admin-1"), role: "superadmin" },
         }),
     ],
     [
@@ -702,7 +733,7 @@ describe("plugin admin: nadanie roli superadmin", () => {
       (api, headers) =>
         api.setRole({
           headers,
-          body: { userId: "user-2", role: ["user", "superadmin"] },
+          body: { userId: testId("user-2"), role: ["user", "superadmin"] },
         }),
     ],
     [
@@ -736,7 +767,7 @@ describe("plugin admin: nadanie roli superadmin", () => {
       (api, headers) =>
         api.adminUpdateUser({
           headers,
-          body: { userId: "user-2", data: { role: "superadmin" } },
+          body: { userId: testId("user-2"), data: { role: "superadmin" } },
         }),
     ],
   ])("admin → %s = superadmin → 403 i brak zmian w bazie", async (_, call) => {
@@ -752,7 +783,10 @@ describe("plugin admin: nadanie roli superadmin", () => {
     const headers = await signInAs(auth, CALLER_EMAIL);
 
     const error = await rejection(
-      auth.api.setRole({ headers, body: { userId: "user-2", role: "admin" } }),
+      auth.api.setRole({
+        headers,
+        body: { userId: testId("user-2"), role: "admin" },
+      }),
     );
 
     expect(error).toMatchObject({
@@ -772,7 +806,7 @@ describe("plugin admin: adminUpdateUser nie zmienia roli", () => {
       const error = await rejection(
         auth.api.adminUpdateUser({
           headers,
-          body: { userId: "user-2", data: { role } },
+          body: { userId: testId("user-2"), data: { role } },
         }),
       );
 
@@ -800,7 +834,7 @@ describe("plugin admin: adminUpdateUser odmawia każdego pola role", () => {
       const error = await rejection(
         auth.api.adminUpdateUser({
           headers,
-          body: { userId: "admin-1", data: { role } },
+          body: { userId: testId("admin-1"), data: { role } },
         }),
       );
 
@@ -824,7 +858,7 @@ describe("plugin admin: adminUpdateUser odmawia każdego pola role", () => {
     const error = await rejection(
       auth.api.adminUpdateUser({
         headers,
-        body: { userId: "user-2", data: { name: "Nowa Nazwa" } },
+        body: { userId: testId("user-2"), data: { name: "Nowa Nazwa" } },
       }),
     );
 
@@ -838,7 +872,10 @@ describe("plugin admin: uprawnienia superadmina", () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
     const error = await rejection(
-      auth.api.setRole({ headers, body: { userId: "admin-2", role: "user" } }),
+      auth.api.setRole({
+        headers,
+        body: { userId: testId("admin-2"), role: "user" },
+      }),
     );
 
     expect(error).toMatchObject({
@@ -851,22 +888,28 @@ describe("plugin admin: uprawnienia superadmina", () => {
   it("superadmin → impersonateUser admina → sukces", async () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
-    await impersonate(auth.api, { headers, body: { userId: "admin-2" } });
+    await impersonate(auth.api, {
+      headers,
+      body: { userId: testId("admin-2") },
+    });
 
     expect(storedSessionData()).toMatchObject({
-      userId: "admin-2",
-      impersonatedBy: "super-1",
+      userId: testId("admin-2"),
+      impersonatedBy: testId("super-1"),
     });
   });
 
   it("superadmin → impersonateUser zwykłego użytkownika → sukces", async () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
-    await impersonate(auth.api, { headers, body: { userId: "user-2" } });
+    await impersonate(auth.api, {
+      headers,
+      body: { userId: testId("user-2") },
+    });
 
     expect(storedSessionData()).toMatchObject({
-      userId: "user-2",
-      impersonatedBy: "super-1",
+      userId: testId("user-2"),
+      impersonatedBy: testId("super-1"),
     });
   });
 
@@ -874,7 +917,7 @@ describe("plugin admin: uprawnienia superadmina", () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
     const error = await rejection(
-      impersonate(auth.api, { headers, body: { userId: "super-2" } }),
+      impersonate(auth.api, { headers, body: { userId: testId("super-2") } }),
     );
 
     expect(error).toMatchObject({ statusCode: 403 });
@@ -885,7 +928,10 @@ describe("plugin admin: uprawnienia superadmina", () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
     const error = await rejection(
-      auth.api.setRole({ headers, body: { userId: "super-2", role: "user" } }),
+      auth.api.setRole({
+        headers,
+        body: { userId: testId("super-2"), role: "user" },
+      }),
     );
 
     expect(error).toMatchObject({
@@ -903,7 +949,10 @@ describe("plugin admin: uprawnienia superadmina", () => {
     const result = await auth.api.listUsers({ headers, query: {} });
 
     expect(result.users).toEqual([
-      expect.objectContaining({ id: "super-1", email: SUPERADMIN_EMAIL }),
+      expect.objectContaining({
+        id: testId("super-1"),
+        email: SUPERADMIN_EMAIL,
+      }),
     ]);
   });
 });
@@ -922,12 +971,12 @@ describe("plugin admin: ADMIN_IMPERSONATION=true", () => {
 
     await impersonate(authWithImpersonation.api, {
       headers,
-      body: { userId: "user-2" },
+      body: { userId: testId("user-2") },
     });
 
     expect(storedSessionData()).toMatchObject({
-      userId: "user-2",
-      impersonatedBy: "admin-1",
+      userId: testId("user-2"),
+      impersonatedBy: testId("admin-1"),
     });
   });
 
@@ -938,7 +987,7 @@ describe("plugin admin: ADMIN_IMPERSONATION=true", () => {
     const error = await rejection(
       impersonate(authWithImpersonation.api, {
         headers,
-        body: { userId: "admin-2" },
+        body: { userId: testId("admin-2") },
       }),
     );
 
@@ -947,7 +996,7 @@ describe("plugin admin: ADMIN_IMPERSONATION=true", () => {
   });
 });
 
-const SUPERADMIN_ID_AS_ARRAY = ["super-1"] as unknown as string;
+const SUPERADMIN_ID_AS_ARRAY = [testId("super-1")] as unknown as string;
 
 describe("plugin admin: userId spoza stringa nie omija ochrony superadmina", () => {
   it.each<[string, AdminCall]>([
@@ -997,13 +1046,16 @@ describe("plugin admin: userId spoza stringa nie omija ochrony superadmina", () 
         }),
     ],
   ])(
-    'admin → %s z userId ["super-1"] → 403 i brak zmian w bazie',
+    'admin → %s z userId ["super-1"] → 400 i brak zmian w bazie',
     async (_, call) => {
       const headers = await signInAs(auth, CALLER_EMAIL);
 
       const error = await rejection(call(auth.api, headers));
 
-      expect(error).toMatchObject({ statusCode: 403 });
+      expect(error).toMatchObject({
+        statusCode: 400,
+        body: { code: "core.invalid-input" },
+      });
       expectNoUserWrites();
       expect(mockPrisma.session.findMany).not.toHaveBeenCalled();
     },
@@ -1023,35 +1075,38 @@ describe("plugin admin: userId spoza stringa nie omija ochrony superadmina", () 
     );
   }
 
-  it('POST /api/auth/admin/ban-user z userId ["super-1"] przez handler HTTP → 403', async () => {
+  it('POST /api/auth/admin/ban-user z userId ["super-1"] przez handler HTTP → 400', async () => {
     const headers = await signInAs(auth, CALLER_EMAIL);
 
-    const response = await postBanUser(headers, ["super-1"]);
+    const response = await postBanUser(headers, [testId("super-1")]);
 
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(400);
     expectNoUserWrites();
   });
 
   it("POST /api/auth/admin/ban-user zwykłego użytkownika przez handler HTTP → 403 i brak zmian w bazie", async () => {
     const headers = await signInAs(auth, CALLER_EMAIL);
 
-    const response = await postBanUser(headers, "user-2");
+    const response = await postBanUser(headers, testId("user-2"));
 
     expect(response.status).toBe(403);
     expectNoUserWrites();
   });
 
-  it('superadmin → impersonateUser z userId ["super-2"] → 403', async () => {
+  it('superadmin → impersonateUser z userId ["super-2"] → 400', async () => {
     const headers = await signInAs(auth, SUPERADMIN_EMAIL);
 
     const error = await rejection(
       impersonate(auth.api, {
         headers,
-        body: { userId: ["super-2"] as unknown as string },
+        body: { userId: [testId("super-2")] as unknown as string },
       }),
     );
 
-    expect(error).toMatchObject({ statusCode: 403 });
+    expect(error).toMatchObject({
+      statusCode: 400,
+      body: { code: "core.invalid-input" },
+    });
     expectNoUserWrites();
   });
 });
@@ -1068,7 +1123,7 @@ describe("plugin admin: rola aktora z bazy, nie z cookie cache", () => {
     const error = await rejection(
       auth.api.setRole({
         headers,
-        body: { userId: "super-1", role: "superadmin" },
+        body: { userId: testId("super-1"), role: "superadmin" },
       }),
     );
 
@@ -1085,7 +1140,7 @@ describe("plugin admin: rola aktora z bazy, nie z cookie cache", () => {
     demotable.role = "admin";
 
     const error = await rejection(
-      impersonate(auth.api, { headers, body: { userId: "admin-2" } }),
+      impersonate(auth.api, { headers, body: { userId: testId("admin-2") } }),
     );
 
     expect(error).toMatchObject({ statusCode: 403 });
@@ -1150,7 +1205,7 @@ describe("plugin admin: zaufane wywołanie serwerowe createUser", () => {
 describe("plugin admin: cel z rolą wielowartościową", () => {
   it('admin → banUser na koncie z rolą "user,superadmin" → 403', async () => {
     const mixedRole = buildUser({
-      id: "mixed-1",
+      id: testId("mixed-1"),
       email: "mixed@example.com",
       role: "user,superadmin",
     });
@@ -1160,7 +1215,7 @@ describe("plugin admin: cel z rolą wielowartościową", () => {
     mockPrisma.session.create.mockClear();
 
     const error = await rejection(
-      auth.api.banUser({ headers, body: { userId: "mixed-1" } }),
+      auth.api.banUser({ headers, body: { userId: testId("mixed-1") } }),
     );
 
     expect(error).toMatchObject({ statusCode: 403 });
@@ -1174,7 +1229,7 @@ describe("plugin admin: cel z rolą wielowartościową", () => {
       auth.api.setRole({
         headers,
         body: {
-          userId: "user-2",
+          userId: testId("user-2"),
           role: "user,superadmin" as unknown as "user",
         },
       }),
@@ -1193,7 +1248,10 @@ describe("plugin admin: nieustalony cel → odmowa", () => {
     mockPrisma.session.findMany.mockResolvedValue([]);
 
     const error = await rejection(
-      auth.api.listUserSessions({ headers, body: { userId: "ghost-1" } }),
+      auth.api.listUserSessions({
+        headers,
+        body: { userId: testId("ghost-1") },
+      }),
     );
 
     expect(error).toMatchObject({ statusCode: 403 });
@@ -1229,7 +1287,10 @@ describe("plugin admin: nieustalony cel → odmowa", () => {
       const headers = await signInAs(freshAuth, email);
 
       const error = await rejection(
-        impersonate(freshAuth.api, { headers, body: { userId: "ghost-1" } }),
+        impersonate(freshAuth.api, {
+          headers,
+          body: { userId: testId("ghost-1") },
+        }),
       );
 
       expect(error).toMatchObject({ statusCode: 403 });
@@ -1257,7 +1318,7 @@ describe("plugin admin: cel z userId i sessionToken naraz", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          userId: "user-2",
+          userId: testId("user-2"),
           sessionToken: superadminSignIn.token,
         }),
       }),
@@ -1287,7 +1348,7 @@ describe("plugin admin: wywołanie z request bez headers", () => {
     const error = await rejection(
       auth.api.banUser({
         request: banUserRequest(headers.get("cookie") ?? ""),
-        body: { userId: "super-1" },
+        body: { userId: testId("super-1") },
       }),
     );
 
@@ -1301,7 +1362,7 @@ describe("plugin admin: wywołanie z request bez headers", () => {
     const error = await rejection(
       auth.api.banUser({
         request: banUserRequest(null),
-        body: { userId: "super-1" },
+        body: { userId: testId("super-1") },
       }),
     );
 

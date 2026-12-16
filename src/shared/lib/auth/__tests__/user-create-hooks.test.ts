@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -222,13 +223,16 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
   it("signing up with an invitation emits auth.signed-up, users.invitation-accepted and organizations.member-added in that order", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
     mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: "inv-1",
+      id: testId("inv-1"),
       organizationId: "org-invited",
       role: "admin",
     });
 
     await auth.api.signUpEmail({
-      body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+      body: {
+        ...signupBody,
+        invitationId: testId("inv-1"),
+      } as typeof signupBody,
     });
 
     expect(timeline).toEqual([
@@ -243,7 +247,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         actorUserId: "user-new",
         serviceMode: false,
         impersonatedBy: null,
-        payload: { invitationId: "inv-1", userId: "user-new" },
+        payload: { invitationId: testId("inv-1"), userId: "user-new" },
       },
     ]);
     expect(memberAdded).toEqual([
@@ -265,13 +269,16 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
   it("signing up with an invitation emits auth.signed-up for the invitation's organization", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
     mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: "inv-1",
+      id: testId("inv-1"),
       organizationId: "org-invited",
       role: "admin",
     });
 
     await auth.api.signUpEmail({
-      body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+      body: {
+        ...signupBody,
+        invitationId: testId("inv-1"),
+      } as typeof signupBody,
     });
 
     expect(signedUp).toEqual([
@@ -350,7 +357,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
   it("a failing membership transaction when joining by invitation emits no auth.signed-up", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = false;
     mockPrisma.invitation.findFirst.mockResolvedValue({
-      id: "inv-1",
+      id: testId("inv-1"),
       organizationId: "org-invited",
       role: "admin",
     });
@@ -358,7 +365,10 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 
     await auth.api
       .signUpEmail({
-        body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-1"),
+        } as typeof signupBody,
       })
       .catch(() => undefined);
 
@@ -422,7 +432,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         action: "join",
         organizationId: "org-7",
         role: "owner",
-        invitationId: "inv-77",
+        invitationId: testId("inv-77"),
       },
     } as unknown as Parameters<AfterUserCreate>[1]);
 
@@ -438,7 +448,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
         actorUserId: "user-direct",
         serviceMode: false,
         impersonatedBy: null,
-        payload: { invitationId: "inv-77", userId: "user-direct" },
+        payload: { invitationId: testId("inv-77"), userId: "user-direct" },
       },
     ]);
     expect(memberAdded).toEqual([
@@ -477,7 +487,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
 });
 
 const INVITATION = {
-  id: "inv-1",
+  id: testId("inv-1"),
   organizationId: "org-invited",
   role: "admin",
 };
@@ -489,7 +499,10 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
     await withInviteSignup(() =>
       auth.api.signUpEmail({
-        body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-1"),
+        } as typeof signupBody,
       }),
     );
 
@@ -541,7 +554,10 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
 
     const outcome = await withInviteSignup(() =>
       auth.api.signUpEmail({
-        body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-1"),
+        } as typeof signupBody,
       }),
     );
 
@@ -605,7 +621,10 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     const [invited] = await Promise.all([
       withInviteSignup(() =>
         auth.api.signUpEmail({
-          body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+          body: {
+            ...signupBody,
+            invitationId: testId("inv-1"),
+          } as typeof signupBody,
         }),
       ),
       auth.api.signUpEmail({
@@ -622,7 +641,10 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
     await withInviteSignup(() =>
       auth.api.signUpEmail({
-        body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-1"),
+        } as typeof signupBody,
       }),
     );
 
@@ -630,7 +652,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
       body: {
         ...signupBody,
         email: "ewa@example.com",
-        invitationId: "inv-1",
+        invitationId: testId("inv-1"),
       } as typeof signupBody,
     });
 
@@ -656,7 +678,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         actorUserId: "user-new",
         serviceMode: false,
         impersonatedBy: null,
-        payload: { invitationId: "inv-1", userId: "user-new" },
+        payload: { invitationId: testId("inv-1"), userId: "user-new" },
       },
     ]);
   });
@@ -674,7 +696,10 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     await Promise.all([
       withInviteSignup(() =>
         auth.api.signUpEmail({
-          body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+          body: {
+            ...signupBody,
+            invitationId: testId("inv-1"),
+          } as typeof signupBody,
         }),
       ),
       auth.api.signUpEmail({
@@ -741,7 +766,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: "inv-1",
+        invitationId: testId("inv-1"),
         inviteSignup: true,
         adminInvite: "true",
         isInviteSignup: "1",
@@ -770,7 +795,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
         actorUserId: "user-new",
         serviceMode: false,
         impersonatedBy: null,
-        payload: { invitationId: "inv-1", userId: "user-new" },
+        payload: { invitationId: testId("inv-1"), userId: "user-new" },
       },
     ]);
     expect(memberAdded).toEqual([
@@ -819,7 +844,10 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
 
     await auth.api.signUpEmail({
-      body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+      body: {
+        ...signupBody,
+        invitationId: testId("inv-1"),
+      } as typeof signupBody,
       headers: new Headers({
         "x-invite-signup": "true",
         "x-admin-invite": "true",
@@ -908,7 +936,10 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
 
     await withInviteSignup(() =>
       auth.api.signUpEmail({
-        body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-1"),
+        } as typeof signupBody,
       }),
     );
 
@@ -939,7 +970,10 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
     mockPrisma.invitation.findFirst.mockResolvedValue(INVITATION);
 
     await auth.api.signUpEmail({
-      body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+      body: {
+        ...signupBody,
+        invitationId: testId("inv-1"),
+      } as typeof signupBody,
     });
 
     expect(createdUserData()).toEqual([
@@ -957,7 +991,7 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: "inv-1",
+        invitationId: testId("inv-1"),
         emailVerified: true,
         inviteSignup: true,
         isInviteSignup: true,
@@ -980,7 +1014,10 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
     await Promise.all([
       withInviteSignup(() =>
         auth.api.signUpEmail({
-          body: { ...signupBody, invitationId: "inv-1" } as typeof signupBody,
+          body: {
+            ...signupBody,
+            invitationId: testId("inv-1"),
+          } as typeof signupBody,
         }),
       ),
       auth.api.signUpEmail({

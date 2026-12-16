@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -39,7 +40,7 @@ const COPY = {
   },
 };
 
-const TARGET = { id: "u1", name: "Jan Kowalski" };
+const TARGET = { id: testId("u1"), name: "Jan Kowalski" };
 
 function renderDialog(
   locale: SuspensionLocale,
@@ -53,7 +54,7 @@ function renderDialog(
     <TestIntlProvider locale={locale} messages={suspensionMessages[locale]}>
       <ServiceModeProvider
         active={options.serviceMode ?? false}
-        organizationId="org-7"
+        organizationId={testId("org-7")}
         organizationName="Acme"
       >
         <ImpersonateUserDialog user={TARGET} open onOpenChange={onOpenChange} />
@@ -74,7 +75,10 @@ async function typeReason(locale: SuspensionLocale, reason: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockStart.mockResolvedValue({ success: true, data: { userId: "u1" } });
+  mockStart.mockResolvedValue({
+    success: true,
+    data: { userId: testId("u1") },
+  });
 });
 
 describe("ImpersonateUserDialog", () => {
@@ -135,7 +139,7 @@ describe("ImpersonateUserDialog", () => {
 
       await waitFor(() => expect(mockStart).toHaveBeenCalledTimes(1));
       expect(mockStart.mock.calls[0]).toEqual([
-        { userId: "u1", reason: "TICKET-42" },
+        { userId: testId("u1"), reason: "TICKET-42" },
       ]);
       await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/"));
       expect(mockRefresh).toHaveBeenCalled();
@@ -183,8 +187,8 @@ describe("ImpersonateUserDialog", () => {
 
     await waitFor(() => expect(mockStart).toHaveBeenCalledTimes(1));
     expect(mockStart).toHaveBeenCalledWith(
-      { userId: "u1", reason: "TICKET-42" },
-      { serviceModeConfirmed: true, organizationId: "org-7" },
+      { userId: testId("u1"), reason: "TICKET-42" },
+      { serviceModeConfirmed: true, organizationId: testId("org-7") },
     );
   });
 

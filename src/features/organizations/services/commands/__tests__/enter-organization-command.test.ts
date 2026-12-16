@@ -1,3 +1,4 @@
+import { testId } from "@/test/ids";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createFakePrisma,
@@ -83,27 +84,27 @@ function seed() {
   const fake = createFakePrisma({
     users: Object.values(USERS).map((user) => ({ ...user })),
     organizations: [
-      { id: "org-a", name: "Org A", createdAt: new Date("2026-01-01") },
-      { id: "org-b", name: "Org B", createdAt: new Date("2026-02-01") },
+      { id: testId("org-a"), name: "Org A", createdAt: new Date("2026-01-01") },
+      { id: testId("org-b"), name: "Org B", createdAt: new Date("2026-02-01") },
     ],
     members: [
       {
         id: "m-1",
-        organizationId: "org-a",
+        organizationId: testId("org-a"),
         userId: USERS.owner.id,
         role: "owner",
         createdAt: new Date("2026-01-01"),
       },
       {
         id: "m-2",
-        organizationId: "org-a",
+        organizationId: testId("org-a"),
         userId: USERS.admin.id,
         role: "member",
         createdAt: new Date("2026-01-01"),
       },
       {
         id: "m-3",
-        organizationId: "org-a",
+        organizationId: testId("org-a"),
         userId: USERS.outsider.id,
         role: "member",
         createdAt: new Date("2026-01-01"),
@@ -113,7 +114,7 @@ function seed() {
       id: sessionIdOf(user.id),
       userId: user.id,
       token: `token-${user.id}`,
-      activeOrganizationId: "org-a",
+      activeOrganizationId: testId("org-a"),
     })),
   });
   database.prisma = fake.prisma;
@@ -127,7 +128,7 @@ function signInAs(user: { id: string; role: string }) {
     session: {
       id: sessionIdOf(user.id),
       userId: user.id,
-      activeOrganizationId: "org-a",
+      activeOrganizationId: testId("org-a"),
     },
   }));
 }
@@ -144,10 +145,10 @@ function activeOrganizations(): Record<string, unknown> {
 }
 
 const UNCHANGED = {
-  "s-u-owner": "org-a",
-  "s-u-outsider": "org-a",
-  "s-u-admin": "org-a",
-  "s-u-sa": "org-a",
+  "s-u-owner": testId("org-a"),
+  "s-u-outsider": testId("org-a"),
+  "s-u-admin": testId("org-a"),
+  "s-u-sa": testId("org-a"),
 };
 
 describe("enterOrganizationCommand", () => {
@@ -163,8 +164,8 @@ describe("enterOrganizationCommand", () => {
     intlState.locale = "en";
     signInAs(USERS.owner);
 
-    const foreign = await enterOrganizationCommand("org-b");
-    const missing = await enterOrganizationCommand("org-missing");
+    const foreign = await enterOrganizationCommand(testId("org-b"));
+    const missing = await enterOrganizationCommand(testId("org-missing"));
 
     expect(foreign).toEqual(ACCESS_DENIED_EN);
     expect(missing).toEqual(ACCESS_DENIED_EN);
@@ -186,7 +187,7 @@ describe("enterOrganizationCommand", () => {
   it("without a session the result carries the no-access code", async () => {
     mockGetSession.mockResolvedValue(null);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toEqual(ACCESS_DENIED);
     expect(activeOrganizations()).toEqual(UNCHANGED);
@@ -201,7 +202,7 @@ describe("enterOrganizationCommand", () => {
     prisma.session.update.mockImplementation(failure);
     prisma.session.updateMany.mockImplementation(failure);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toEqual(ACCESS_DENIED_EN);
   });
@@ -209,17 +210,17 @@ describe("enterOrganizationCommand", () => {
   it("a superadmin without membership enters with no confirmation argument and no service mode refusal", async () => {
     signInAs(USERS.superadmin);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toEqual({ success: true });
-    expect(activeOrganizationOf(USERS.superadmin.id)).toBe("org-b");
+    expect(activeOrganizationOf(USERS.superadmin.id)).toBe(testId("org-b"));
   });
 
   it("when translations are unavailable the result carries the code as its text", async () => {
     intlState.failTranslations = true;
     signInAs(USERS.owner);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toEqual({
       success: false,
@@ -231,16 +232,19 @@ describe("enterOrganizationCommand", () => {
   it("superadmin bez członkostwa wchodzi do istniejącej organizacji", async () => {
     signInAs(USERS.superadmin);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toMatchObject({ success: true });
-    expect(activeOrganizations()).toEqual({ ...UNCHANGED, "s-u-sa": "org-b" });
+    expect(activeOrganizations()).toEqual({
+      ...UNCHANGED,
+      "s-u-sa": testId("org-b"),
+    });
   });
 
   it("superadmin → nieistniejąca organizacja → odmowa, sesja bez zmian", async () => {
     signInAs(USERS.superadmin);
 
-    const result = await enterOrganizationCommand("org-missing");
+    const result = await enterOrganizationCommand(testId("org-missing"));
 
     expect(result).toEqual(ACCESS_DENIED);
     expect(activeOrganizations()).toEqual(UNCHANGED);
@@ -249,23 +253,23 @@ describe("enterOrganizationCommand", () => {
   it("członek przełącza się na organizację, do której należy", async () => {
     tables.members.push({
       id: "m-4",
-      organizationId: "org-b",
+      organizationId: testId("org-b"),
       userId: USERS.owner.id,
       role: "member",
       createdAt: new Date("2026-03-01"),
     });
     signInAs(USERS.owner);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toMatchObject({ success: true });
-    expect(activeOrganizationOf(USERS.owner.id)).toBe("org-b");
+    expect(activeOrganizationOf(USERS.owner.id)).toBe(testId("org-b"));
   });
 
   it("owner organizacji A → organizacja B bez członkostwa → odmowa, sesja bez zmian", async () => {
     signInAs(USERS.owner);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toEqual(ACCESS_DENIED);
     expect(activeOrganizations()).toEqual(UNCHANGED);
@@ -274,7 +278,7 @@ describe("enterOrganizationCommand", () => {
   it("globalny admin bez członkostwa w B → odmowa, sesja bez zmian", async () => {
     signInAs(USERS.admin);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toEqual(ACCESS_DENIED);
     expect(activeOrganizations()).toEqual(UNCHANGED);
@@ -283,14 +287,14 @@ describe("enterOrganizationCommand", () => {
   it("członkostwo innego użytkownika w B nie otwiera dostępu", async () => {
     tables.members.push({
       id: "m-5",
-      organizationId: "org-b",
+      organizationId: testId("org-b"),
       userId: USERS.admin.id,
       role: "owner",
       createdAt: new Date("2026-03-01"),
     });
     signInAs(USERS.outsider);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toEqual(ACCESS_DENIED);
     expect(activeOrganizations()).toEqual(UNCHANGED);
@@ -301,33 +305,33 @@ describe("enterOrganizationCommand", () => {
       id: "s-u-sa-phone",
       userId: USERS.superadmin.id,
       token: "token-phone",
-      activeOrganizationId: "org-a",
+      activeOrganizationId: testId("org-a"),
     });
     signInAs(USERS.superadmin);
 
-    await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
 
     expect(activeOrganizations()).toEqual({
       ...UNCHANGED,
-      "s-u-sa": "org-b",
-      "s-u-sa-phone": "org-a",
+      "s-u-sa": testId("org-b"),
+      "s-u-sa-phone": testId("org-a"),
     });
   });
 
   it("dwukrotne wejście do tej samej organizacji jest bezpieczne", async () => {
     signInAs(USERS.superadmin);
 
-    await enterOrganizationCommand("org-b");
-    const second = await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
+    const second = await enterOrganizationCommand(testId("org-b"));
 
     expect(second).toMatchObject({ success: true });
-    expect(activeOrganizationOf(USERS.superadmin.id)).toBe("org-b");
+    expect(activeOrganizationOf(USERS.superadmin.id)).toBe(testId("org-b"));
   });
 
   it("czyta sesję z pominięciem cookie cache", async () => {
     signInAs(USERS.superadmin);
 
-    await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
 
     expect(mockGetSession).toHaveBeenCalledWith(
       expect.objectContaining({ query: { disableCookieCache: true } }),
@@ -348,12 +352,12 @@ describe("enterOrganizationCommand", () => {
         session: {
           id: sessionIdOf(USERS.superadmin.id),
           userId: USERS.superadmin.id,
-          activeOrganizationId: "org-a",
+          activeOrganizationId: testId("org-a"),
         },
       }),
     );
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toEqual(ACCESS_DENIED);
     expect(activeOrganizations()).toEqual(UNCHANGED);
@@ -375,8 +379,8 @@ describe("enterOrganizationCommand", () => {
     ["liczba", 42],
     ["pusty napis", ""],
     ["null", null],
-    ["obiekt z id", { id: "org-b" }],
-    ["tablica", ["org-b"]],
+    ["obiekt z id", { id: testId("org-b") }],
+    ["tablica", [testId("org-b")]],
   ])(
     "niepoprawne wejście (%s) → odmowa bez zmiany sesji",
     async (_label, input) => {
@@ -392,7 +396,7 @@ describe("enterOrganizationCommand", () => {
   it("brak sesji → brak zmiany w żadnej sesji", async () => {
     mockGetSession.mockResolvedValue(null);
 
-    const outcome = await enterOrganizationCommand("org-b").then(
+    const outcome = await enterOrganizationCommand(testId("org-b")).then(
       (result) => result,
       (error: unknown) => error,
     );
@@ -409,7 +413,7 @@ describe("enterOrganizationCommand", () => {
     prisma.session.update.mockImplementation(failure);
     prisma.session.updateMany.mockImplementation(failure);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result.success).toBe(false);
   });
@@ -417,15 +421,15 @@ describe("enterOrganizationCommand", () => {
   it("superadmin bez członkostwa → jeden wpis organization.entered z serviceMode true", async () => {
     signInAs(USERS.superadmin);
 
-    await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
 
     expect(mockTrackAudit).toHaveBeenCalledTimes(1);
     expect(mockTrackAudit.mock.calls[0][0]).toEqual({
-      organizationId: "org-b",
+      organizationId: testId("org-b"),
       actorUserId: "u-sa",
       action: "organization.entered",
       entityType: "organization",
-      entityId: "org-b",
+      entityId: testId("org-b"),
       serviceMode: true,
     });
   });
@@ -437,22 +441,22 @@ describe("enterOrganizationCommand", () => {
       seenAtCall.push(activeOrganizationOf(USERS.superadmin.id));
     });
 
-    await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
 
-    expect(seenAtCall).toEqual(["org-b"]);
+    expect(seenAtCall).toEqual([testId("org-b")]);
   });
 
   it("członek wchodzący do swojej organizacji → brak wpisu", async () => {
     tables.members.push({
       id: "m-4",
-      organizationId: "org-b",
+      organizationId: testId("org-b"),
       userId: USERS.owner.id,
       role: "member",
       createdAt: new Date("2026-03-01"),
     });
     signInAs(USERS.owner);
 
-    await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
 
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
@@ -460,14 +464,14 @@ describe("enterOrganizationCommand", () => {
   it("superadmin będący członkiem organizacji → brak wpisu", async () => {
     tables.members.push({
       id: "m-6",
-      organizationId: "org-b",
+      organizationId: testId("org-b"),
       userId: USERS.superadmin.id,
       role: "member",
       createdAt: new Date("2026-03-01"),
     });
     signInAs(USERS.superadmin);
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toMatchObject({ success: true });
     expect(mockTrackAudit).not.toHaveBeenCalled();
@@ -476,7 +480,7 @@ describe("enterOrganizationCommand", () => {
   it("odmowa dostępu (obca organizacja) → brak wpisu", async () => {
     signInAs(USERS.owner);
 
-    await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
 
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
@@ -484,7 +488,7 @@ describe("enterOrganizationCommand", () => {
   it("superadmin → nieistniejąca organizacja → brak wpisu", async () => {
     signInAs(USERS.superadmin);
 
-    await enterOrganizationCommand("org-missing");
+    await enterOrganizationCommand(testId("org-missing"));
 
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
@@ -505,7 +509,7 @@ describe("enterOrganizationCommand", () => {
     prisma.session.update.mockImplementation(failure);
     prisma.session.updateMany.mockImplementation(failure);
 
-    await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
 
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
@@ -517,7 +521,7 @@ describe("enterOrganizationCommand", () => {
     });
     const updateSession = vi.spyOn(prisma.session, "update");
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toMatchObject({ success: false });
     expect(updateSession).not.toHaveBeenCalled();
@@ -530,7 +534,7 @@ describe("enterOrganizationCommand", () => {
     const findMembership = vi.spyOn(prisma.member, "findFirst");
     const updateSession = vi.spyOn(prisma.session, "update");
 
-    await enterOrganizationCommand("org-b");
+    await enterOrganizationCommand(testId("org-b"));
 
     expect(findMembership).toHaveBeenCalled();
     expect(updateSession).toHaveBeenCalledTimes(1);
@@ -545,9 +549,77 @@ describe("enterOrganizationCommand", () => {
       throw new Error("db down");
     });
 
-    const result = await enterOrganizationCommand("org-b");
+    const result = await enterOrganizationCommand(testId("org-b"));
 
     expect(result).toMatchObject({ success: false });
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+});
+
+describe("enterOrganizationCommand with malformed and upper-case ids", () => {
+  beforeEach(() => {
+    mockGetSession.mockReset();
+    mockTrackAudit.mockReset();
+    intlState.locale = "pl";
+    intlState.failTranslations = false;
+    seed();
+  });
+
+  it.each(["org-a", "87590a0b", "clx0d9k2b0000abcd12345678"])(
+    "%j gets the no-access code without reading the session",
+    async (input) => {
+      signInAs(USERS.owner);
+
+      const result = await enterOrganizationCommand(input);
+
+      expect(result).toEqual(ACCESS_DENIED);
+      expect(mockGetSession).not.toHaveBeenCalled();
+      expect(activeOrganizations()).toEqual(UNCHANGED);
+    },
+  );
+
+  it("a malformed id gets the English no-access text in en", async () => {
+    intlState.locale = "en";
+    signInAs(USERS.superadmin);
+
+    const result = await enterOrganizationCommand("org-a");
+
+    expect(result).toEqual(ACCESS_DENIED_EN);
+    expect(activeOrganizations()).toEqual(UNCHANGED);
+  });
+
+  it("the upper-case id of the member's organization enters it and stores the lower-case id", async () => {
+    tables.organizations.push({
+      id: "87590a0b-b019-8fe3-a98a-a0a463001a0d",
+      name: "Org Upper",
+      createdAt: new Date("2026-03-01"),
+    });
+    tables.members.push({
+      id: "m-upper",
+      organizationId: "87590a0b-b019-8fe3-a98a-a0a463001a0d",
+      userId: USERS.owner.id,
+      role: "member",
+      createdAt: new Date("2026-03-01"),
+    });
+    signInAs(USERS.owner);
+
+    const result = await enterOrganizationCommand(
+      "87590A0B-B019-8FE3-A98A-A0A463001A0D",
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(activeOrganizationOf(USERS.owner.id)).toBe(
+      "87590a0b-b019-8fe3-a98a-a0a463001a0d",
+    );
+  });
+
+  it("a well-formed id of an organization the user is not in gets no-access, with no service mode involved", async () => {
+    signInAs(USERS.outsider);
+
+    const result = await enterOrganizationCommand(testId("org-b"));
+
+    expect(result).toEqual(ACCESS_DENIED);
+    expect(activeOrganizations()).toEqual(UNCHANGED);
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
 });
