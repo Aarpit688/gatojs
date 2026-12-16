@@ -97,25 +97,20 @@ async function shippedLocaleChoices(kitDir: string): Promise<SelectChoice[]> {
     }));
 }
 
-async function askLocales(
-  options: CreateOptions,
-): Promise<{ locales: string[]; asked: boolean }> {
+async function askLocales(options: CreateOptions): Promise<string[]> {
   const { prompter, yes } = options;
   if (options.locales !== null) {
-    return { locales: parseLocales(options.locales.join(",")), asked: false };
+    return parseLocales(options.locales.join(","));
   }
   if (yes) {
-    return { locales: parseLocales(DEFAULT_LOCALES), asked: false };
+    return parseLocales(DEFAULT_LOCALES);
   }
   const chosen = await prompter.select(
     "Languages",
     await shippedLocaleChoices(options.kitDir),
   );
   const other = await prompter.ask(OTHER_LOCALES_QUESTION, "");
-  return {
-    locales: parseLocales([...chosen, ...parseList(other)].join(",")),
-    asked: true,
-  };
+  return parseLocales([...chosen, ...parseList(other)].join(","));
 }
 
 async function chooseOne(
@@ -133,10 +128,13 @@ async function chooseOne(
 async function askDefaultLocale(
   options: CreateOptions,
   locales: string[],
-  asked: boolean,
 ): Promise<string> {
   let defaultLocale = options.defaultLocale;
-  if (defaultLocale === null && asked && locales.length > 1) {
+  if (
+    defaultLocale === null &&
+    options.locales === null &&
+    locales.length > 1
+  ) {
     defaultLocale = await chooseOne(
       options.prompter,
       DEFAULT_LOCALE_QUESTION,
@@ -172,8 +170,8 @@ async function collectAnswers(
   if (options.modules === null && !yes && choices.length > 0) {
     modules = await prompter.select("Modules", choices);
   }
-  const { locales, asked } = await askLocales(options);
-  const defaultLocale = await askDefaultLocale(options, locales, asked);
+  const locales = await askLocales(options);
+  const defaultLocale = await askDefaultLocale(options, locales);
   let title = options.title;
   if (title === null && !yes) {
     title = await prompter.ask("Display name", names.name);

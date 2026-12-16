@@ -22871,20 +22871,17 @@ async function shippedLocaleChoices(kitDir) {
 async function askLocales(options) {
   const { prompter, yes } = options;
   if (options.locales !== null) {
-    return { locales: parseLocales(options.locales.join(",")), asked: false };
+    return parseLocales(options.locales.join(","));
   }
   if (yes) {
-    return { locales: parseLocales(DEFAULT_LOCALES), asked: false };
+    return parseLocales(DEFAULT_LOCALES);
   }
   const chosen = await prompter.select(
     "Languages",
     await shippedLocaleChoices(options.kitDir)
   );
   const other = await prompter.ask(OTHER_LOCALES_QUESTION, "");
-  return {
-    locales: parseLocales([...chosen, ...parseList(other)].join(",")),
-    asked: true
-  };
+  return parseLocales([...chosen, ...parseList(other)].join(","));
 }
 async function chooseOne(prompter, question, choices) {
   if (prompter.choose !== void 0) {
@@ -22893,9 +22890,9 @@ async function chooseOne(prompter, question, choices) {
   const [first] = await prompter.select(question, choices);
   return first;
 }
-async function askDefaultLocale(options, locales2, asked) {
+async function askDefaultLocale(options, locales2) {
   let defaultLocale = options.defaultLocale;
-  if (defaultLocale === null && asked && locales2.length > 1) {
+  if (defaultLocale === null && options.locales === null && locales2.length > 1) {
     defaultLocale = await chooseOne(
       options.prompter,
       DEFAULT_LOCALE_QUESTION,
@@ -22923,8 +22920,8 @@ async function collectAnswers(options, manifests, names) {
   if (options.modules === null && !yes && choices.length > 0) {
     modules = await prompter.select("Modules", choices);
   }
-  const { locales: locales2, asked } = await askLocales(options);
-  const defaultLocale = await askDefaultLocale(options, locales2, asked);
+  const locales2 = await askLocales(options);
+  const defaultLocale = await askDefaultLocale(options, locales2);
   let title = options.title;
   if (title === null && !yes) {
     title = await prompter.ask("Display name", names.name);
