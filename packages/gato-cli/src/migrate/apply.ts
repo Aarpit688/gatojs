@@ -13,6 +13,7 @@ import { contentHash } from "../assemble/hash.js";
 import { gatoFileHashes } from "../doctor/files.js";
 import { parseStateFile, validateProjectModules } from "../manifest/state.js";
 import type { GatoState } from "../manifest/schema.js";
+import { resolveDefaultLocale } from "../manifest/schema.js";
 import { migrateCliDependency } from "./cli-dependency.js";
 import { migrateGitignore } from "./gitignore.js";
 import { migrateEslintIgnores, migratePrettierIgnore } from "./ignore-lines.js";
@@ -117,6 +118,7 @@ function fromMigrated({
     kitRepo: gatoRepo,
     kitFormat: gatoFormat,
     ...rest,
+    defaultLocale: rest.defaultLocale ?? resolveDefaultLocale(rest.locales),
   };
 }
 

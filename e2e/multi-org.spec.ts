@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectDevtoolsAbsentFromBuild } from "./devtools-absence";
-import { LABELS, signIn, signUp } from "./helpers";
+import { LABELS, signIn, signUp, t } from "./helpers";
 
 const AMY = {
   name: "Amy",
@@ -32,7 +32,9 @@ test.describe("MULTI_ORG=true, AUTH_PUBLIC_SIGNUP=true", () => {
 
     await page.goto("/users");
     await expect(
-      page.getByRole("heading", { name: "Amy — organizacja" }),
+      page.getByRole("heading", {
+        name: t("organizations.default-organization-name", { name: AMY.name }),
+      }),
     ).toBeVisible();
     await expect(page.getByText(AMY.email)).toBeVisible();
   });
@@ -45,7 +47,9 @@ test.describe("MULTI_ORG=true, AUTH_PUBLIC_SIGNUP=true", () => {
 
     await page.goto("/users");
     await expect(
-      page.getByRole("heading", { name: "Ben — organizacja" }),
+      page.getByRole("heading", {
+        name: t("organizations.default-organization-name", { name: BEN.name }),
+      }),
     ).toBeVisible();
     await expect(page.getByText(BEN.email)).toBeVisible();
     await expect(page.getByText(AMY.email)).toHaveCount(0);

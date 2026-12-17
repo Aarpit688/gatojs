@@ -18,7 +18,7 @@ Write `docs/specs/YYYY-MM-DD-<slug>.md` (today's date, a short English slug) fro
 3. **Validate the current state.** Fill the "Current state" table: every claim is `verified` (you read the file or ran the command), `assumed` (not checked yet) or `wrong` (checked and false, with the correction). An `assumed` row must become `verified` or an open question before the spec is done.
 4. **Decide.** Every decision lists the alternatives and a recommendation with the reason.
 5. **Ask.** Follow Asking the user. Every open question carries a recommendation, so the owner can answer "yes".
-6. **Messages.** Messages visible to users of the feature are i18n keys with `pl` and `en` text from the start (`src/features/<x>/i18n/{pl,en}.json`), never literals in code. Say so in the spec's decisions.
+6. **Messages.** Messages visible to users of the feature are i18n keys with text for every locale the project declares (`gato locales` lists them; GatoJS itself: `pl` and `en`) from the start (`src/features/<x>/i18n/<locale>.json`), never literals in code. Say so in the spec's decisions.
 7. **Hand over.** Report the path and the open questions. Do not start the plan until the owner answered them or accepted the recommendations.
 
 ## Asking the user

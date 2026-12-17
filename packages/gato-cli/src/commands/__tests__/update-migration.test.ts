@@ -38,6 +38,7 @@ const STATE_KEYS = [
   "gatoFormat",
   "project",
   "locales",
+  "defaultLocale",
   "modules",
   "projectModules",
   "ejected",

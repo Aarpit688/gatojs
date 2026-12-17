@@ -10,8 +10,22 @@ describe("slugifyOrganizationName", () => {
   });
 
   it("pusta nazwa → domyślny prefiks", () => {
-    expect(slugifyOrganizationName("——")).toMatch(/^organizacja-[a-f0-9]{8}$/);
+    expect(slugifyOrganizationName("——")).toMatch(/^organization-[a-f0-9]{8}$/);
   });
+
+  test.prop([
+    fc.string({
+      unit: fc.constantFrom("—", " ", ".", "-", "_", "!", "Ж", "中", "😀"),
+      maxLength: 20,
+    }),
+  ])(
+    "a name with no Latin letter or digit falls back to the locale-neutral organization prefix",
+    (name) => {
+      expect(slugifyOrganizationName(name)).toMatch(
+        /^organization-[a-f0-9]{8}$/,
+      );
+    },
+  );
 
   it("kolejne wywołania dają różne slugi", () => {
     expect(slugifyOrganizationName("Firma")).not.toBe(

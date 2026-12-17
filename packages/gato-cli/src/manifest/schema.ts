@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidCoreRange } from "./core-range.js";
+import { localeCodeProblem } from "./locale-code.js";
 
 const SCALAR_TYPES = new Set([
   "String",
@@ -84,17 +85,25 @@ export type ModuleManifest = z.infer<typeof moduleManifestSchema>;
 
 export const DEFAULT_KIT_REPO = "https://github.com/webamigos/wa-kit.git";
 
-const localesSchema = z
-  .array(z.enum(["pl", "en"]))
-  .min(1)
-  .refine((locales) => locales.includes("pl"), {
-    message: 'locales must include "pl"',
-  })
+export const localesSchema = z
+  .array(
+    z.string().superRefine((code, ctx) => {
+      const problem = localeCodeProblem(code);
+      if (problem) {
+        ctx.addIssue({ code: "custom", message: problem });
+      }
+    }),
+  )
+  .min(1, { message: "locales must not be empty" })
   .refine((locales) => new Set(locales).size === locales.length, {
     message: "locales must not contain duplicates",
   });
 
-export const stateSchema = z.object({
+export function resolveDefaultLocale(locales: readonly string[]): string {
+  return locales.includes("pl") ? "pl" : (locales[0] ?? "pl");
+}
+
+export const stateObjectSchema = z.object({
   kitVersion: z.string(),
   kitRepo: z.string().default(DEFAULT_KIT_REPO),
   kitFormat: z.number().int().positive().default(1),
@@ -104,6 +113,7 @@ export const stateSchema = z.object({
     // its files hold the old placeholder values, so updates must keep substituting them.
     .default({ name: "WA App", slug: "wa-app" }),
   locales: localesSchema.default(["pl", "en"]),
+  defaultLocale: z.string().optional(),
   modules: z.record(
     z.string(),
     z.object({
@@ -121,6 +131,20 @@ export const stateSchema = z.object({
       z.object({ reason: z.string().trim().min(1), ejectedAt: z.string() }),
     )
     .default({}),
+});
+
+export const stateSchema = stateObjectSchema.transform((state, ctx) => {
+  const defaultLocale =
+    state.defaultLocale ?? resolveDefaultLocale(state.locales);
+  if (!state.locales.includes(defaultLocale)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["defaultLocale"],
+      message: `defaultLocale "${defaultLocale}" is not in locales: ${state.locales.join(", ")}`,
+    });
+    return z.NEVER;
+  }
+  return { ...state, defaultLocale };
 });
 
 export type GatoState = z.infer<typeof stateSchema>;

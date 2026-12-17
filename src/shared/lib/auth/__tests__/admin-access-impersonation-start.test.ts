@@ -171,17 +171,16 @@ describe("assertAdminActionAllowed: the start scope opens nothing else", () => {
     },
   );
 
-  it.each([
-    "/admin/update-user",
-    "/admin/list-user-sessions",
-    "/admin/revoke-user-session",
-  ])("%s is allowed for a superadmin regardless of the scope", (path) => {
-    for (const impersonationStartOpen of [true, false]) {
-      expect(
-        caughtError(inputFor({ path, impersonationStartOpen })),
-      ).toBeNull();
-    }
-  });
+  it.each(["/admin/list-user-sessions", "/admin/revoke-user-session"])(
+    "%s is allowed for a superadmin regardless of the scope",
+    (path) => {
+      for (const impersonationStartOpen of [true, false]) {
+        expect(
+          caughtError(inputFor({ path, impersonationStartOpen })),
+        ).toBeNull();
+      }
+    },
+  );
 
   it.each(["/admin/stop-impersonating", "/admin/list-users"])(
     "%s is allowed for every actor regardless of the scope",
@@ -212,6 +211,7 @@ describe("assertAdminActionAllowed: the start scope opens nothing else", () => {
       "/admin/set-role",
       "/admin/set-user-password",
       "/admin/unban-user",
+      "/admin/update-user",
     ]);
     expect(ADMIN_TARGET_PATHS).toContain(IMPERSONATE_PATH);
     expect(CLOSED_ADMIN_PATHS).not.toContain(IMPERSONATE_PATH);
@@ -256,7 +256,7 @@ describe("assertAdminActionAllowed: a start from an impersonation session", () =
   it.each([
     "/admin/stop-impersonating",
     "/admin/list-users",
-    "/admin/update-user",
+    "/admin/list-user-sessions",
   ])("%s is not affected by an impersonated session", (path) => {
     expect(
       caughtError(

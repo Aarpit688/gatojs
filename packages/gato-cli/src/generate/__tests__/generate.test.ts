@@ -175,7 +175,7 @@ describe("generate", () => {
     const dir = await copyFixture("minimal");
     await generate(dir);
     expect(await read(dir, "src/i18n/locales.generated.ts")).toBe(
-      `${HEADER}\nexport const locales = ["pl", "en"] as const;\n`,
+      `${HEADER}\nexport const locales = ["pl", "en"] as const;\nexport const defaultLocale = "pl";\n`,
     );
   });
 
@@ -184,13 +184,13 @@ describe("generate", () => {
     await setState(dir, { locales: ["pl"] });
     await generate(dir);
     expect(await read(dir, "src/i18n/locales.generated.ts")).toBe(
-      `${HEADER}\nexport const locales = ["pl"] as const;\n`,
+      `${HEADER}\nexport const locales = ["pl"] as const;\nexport const defaultLocale = "pl";\n`,
     );
     const reg = await read(dir, "src/server-registry.generated.ts");
     expect(reg).not.toMatch(/^\s+en:/m);
     expect(reg).not.toContain("en.json");
     expect(reg).toContain(
-      "export const moduleMessages: Record<Locale, MessageLoader[]> = {\n  pl: enabledEntries<MessageLoader>([",
+      "export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {\n  pl: enabledEntries<MessageLoader>([",
     );
     expect(reg).toContain('import("@/features/auth/i18n/pl.json")');
   });
@@ -200,7 +200,7 @@ describe("generate", () => {
     await setState(dir, { locales: ["pl", "en"] });
     await generate(dir);
     expect(await read(dir, "src/i18n/locales.generated.ts")).toBe(
-      `${HEADER}\nexport const locales = ["pl", "en"] as const;\n`,
+      `${HEADER}\nexport const locales = ["pl", "en"] as const;\nexport const defaultLocale = "pl";\n`,
     );
     const reg = await read(dir, "src/server-registry.generated.ts");
     expect(reg).toMatch(/^ {2}en: enabledEntries<MessageLoader>\(\[/m);
@@ -335,7 +335,7 @@ describe("generate", () => {
       [
         HEADER,
         EMPTY_CONFIG_IMPORT,
-        'import type { Locale } from "@/i18n/config";',
+        'import type { MessageLocale } from "@/i18n/messages.generated";',
         'import { createEnv } from "@gatojs/env";',
         'import { enabledEntries } from "@/shared/lib/modules/gato-config";',
         'import { commandHookRegistry } from "@/shared/lib/commands/define-command";',
@@ -361,11 +361,11 @@ describe("generate", () => {
         "export const jobRuntimes: never[] = [];",
         "export const moduleMailAttachmentSources: never[] = [];",
         "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
-        "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {",
+        "export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {",
         '  pl: () => import("@/app/messages/pl.json").then((m) => m.default),',
         '  en: () => import("@/app/messages/en.json").then((m) => m.default),',
         "};",
-        "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
+        "export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {",
         "  pl: enabledEntries<MessageLoader>([",
         '    { module: "auth", value: { key: "auth", load: () => import("@/features/auth/i18n/pl.json").then((m) => m.default) } },',
         '    { module: "demo", value: { key: "demo", load: () => import("@/features/demo/i18n/pl.json").then((m) => m.default) } },',

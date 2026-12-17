@@ -15,6 +15,6 @@ topics: ['typescript', 'vitest', 'tsconfig', 'test-writer']
 - The test-writer shows only a Vitest run, so the type error surfaces after implementation, when the implementer may not edit tests (`.gato/phase` = `implement`).
 - The fix then needs another round trip to the test-writer.
 
-**Rule**: The test-writer runs `npx tsc --noEmit -p tsconfig.json` next to the red Vitest run (type errors from missing exports are expected; any other error is a test bug). Write bigints as `BigInt(10)`.
+**Rule**: The test-writer runs `npm run typecheck` (`tsconfig.app.json` for the app, then `tsconfig.test.json` for the tests) next to the red Vitest run (type errors from missing exports are expected; any other error is a test bug). Write bigints as `BigInt(10)`.
 
-**Applies to**: `tsconfig.json`, `.claude/agents/test-writer.md`, tests in `src/**` and `packages/*/src/**`.
+**Applies to**: `tsconfig.json`, `tsconfig.app.json`, `tsconfig.test.json`, `.claude/agents/test-writer.md`, tests in `src/**` and `packages/*/src/**`.
