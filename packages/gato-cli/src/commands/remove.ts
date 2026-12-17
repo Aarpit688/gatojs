@@ -17,6 +17,7 @@ import {
   removeModuleScripts,
 } from "../assemble/package-json.js";
 import { generate } from "../generate/index.js";
+import { LOCALE_CODE } from "../manifest/locale-code.js";
 import {
   projectModuleManifests,
   readState,
@@ -36,6 +37,8 @@ export type RemoveOptions = {
 
 const HASH_CONFIG = { managedFiles: [], seedFiles: [] };
 const SEED = "seed";
+const FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
+const LOCALE_FILE = /^(.+)\.json$/;
 
 function assertRemovable(state: GatoState, module: string): void {
   if (module === "core") {
@@ -186,6 +189,49 @@ async function keptSeedFiles(
   return kept.sort(compareCodePoint);
 }
 
+async function generatedLocaleFiles(
+  projectDir: string,
+  entry: GatoState["modules"][string] & object,
+): Promise<string[]> {
+  const features = new Set(
+    entry.manifest.files
+      .map((glob) => FEATURE_GLOB.exec(glob)?.[1])
+      .filter(
+        (feature): feature is string =>
+          feature !== undefined && feature !== "." && feature !== "..",
+      ),
+  );
+  const found: string[] = [];
+  for (const feature of features) {
+    const directory = `src/features/${feature}/i18n`;
+    let names: string[];
+    try {
+      names = await readdir(join(projectDir, directory));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        continue;
+      }
+      throw error;
+    }
+    for (const name of names) {
+      const code = LOCALE_FILE.exec(name)?.[1];
+      const file = `${directory}/${name}`;
+      if (
+        code === undefined ||
+        !LOCALE_CODE.test(code) ||
+        file in entry.files
+      ) {
+        continue;
+      }
+      const path = await insideProject(projectDir, file);
+      if ((await lstatIfExists(path))?.isFile()) {
+        found.push(file);
+      }
+    }
+  }
+  return found.sort(compareCodePoint);
+}
+
 export async function remove(
   options: RemoveOptions,
 ): Promise<{ removed: string[] }> {
@@ -227,7 +273,14 @@ export async function remove(
   );
 
   const kept = await keptSeedFiles(projectDir, entry.files);
+  const localeFiles = await generatedLocaleFiles(projectDir, entry);
   for (const path of absolutePaths) {
+    await rm(path, { force: true });
+    await removeEmptyParents(projectDir, path);
+  }
+
+  for (const file of localeFiles) {
+    const path = join(projectDir, file);
     await rm(path, { force: true });
     await removeEmptyParents(projectDir, path);
   }
@@ -248,6 +301,12 @@ export async function remove(
   if (kept.length > 0) {
     log(`Kept seed files of ${module} (yours, edit or delete them):`);
     for (const file of kept) {
+      log(`  ${file}`);
+    }
+  }
+  if (localeFiles.length > 0) {
+    log(`Removed generated locale files of ${module}:`);
+    for (const file of localeFiles) {
       log(`  ${file}`);
     }
   }
