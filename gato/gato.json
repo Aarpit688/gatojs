@@ -86,6 +86,7 @@
     "src/features/legal/content/privacy.en.tsx",
     "src/gato.config.ts",
     "src/gato.next.ts",
-    "src/gato.fonts.ts"
+    "src/gato.fonts.ts",
+    "src/gato.proxy.ts"
   ]
 }

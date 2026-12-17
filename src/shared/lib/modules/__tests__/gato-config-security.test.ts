@@ -137,6 +137,24 @@ describe("securityProblems: header names", () => {
     ]);
   });
 
+  it("X-Middleware-Rewrite is not allowed, because Next reads x-middleware-* as instructions", () => {
+    expect(
+      securityProblems(withHeaders({ "X-Middleware-Rewrite": "/admin" })),
+    ).toEqual(["security.headers.X-Middleware-Rewrite: not allowed"]);
+  });
+
+  it("a lowercase x-middleware-next is not allowed", () => {
+    expect(securityProblems(withHeaders({ "x-middleware-next": "1" }))).toEqual(
+      ["security.headers.x-middleware-next: not allowed"],
+    );
+  });
+
+  it("a name that only contains middleware is allowed", () => {
+    expect(
+      securityProblems(withHeaders({ "X-Project-Middleware": "1" })),
+    ).toEqual([]);
+  });
+
   it("a lowercase set-cookie is not allowed", () => {
     expect(securityProblems(withHeaders({ "set-cookie": "a" }))).toEqual([
       "security.headers.set-cookie: not allowed",
@@ -171,6 +189,31 @@ describe("securityProblems: header values", () => {
     ).toEqual([
       "security.headers.X-Frame-Options: must not contain line breaks",
     ]);
+  });
+
+  it("a value with a non-ASCII character is rejected", () => {
+    expect(securityProblems(withHeaders({ "X-Frame-Options": "ł" }))).toEqual([
+      "security.headers.X-Frame-Options: must contain only visible ASCII characters, spaces or tabs",
+    ]);
+  });
+
+  it("a value with a NUL character is rejected", () => {
+    expect(
+      securityProblems(withHeaders({ "X-Frame-Options": "a\u0000b" })),
+    ).toEqual([
+      "security.headers.X-Frame-Options: must contain only visible ASCII characters, spaces or tabs",
+    ]);
+  });
+
+  it("a value with a space and a tab is accepted", () => {
+    expect(
+      securityProblems(
+        withHeaders({ "Permissions-Policy": "camera=(),\tmicrophone=()" }),
+      ),
+    ).toEqual([]);
+    expect(
+      securityProblems(withHeaders({ "Cache-Control": "no-store, private" })),
+    ).toEqual([]);
   });
 
   it("two names that differ only in case are duplicates", () => {
@@ -297,6 +340,24 @@ describe("securityProblems: reportUri", () => {
     expect(securityProblems(withCsp({ reportUri: "//x/csp" }))).toEqual([
       'security.csp.reportUri: must be an https:// URL or start with a single "/": //x/csp',
     ]);
+  });
+
+  it.each([
+    ["/csp; sandbox"],
+    ["/a,b"],
+    ["/a b"],
+    ["/a\nb"],
+    ["/ł"],
+    ["https://r.example.com/a b"],
+    ["https://r.example.com/csp;x"],
+  ])("%j is rejected as more than one plain URL", (reportUri) => {
+    expect(securityProblems(withCsp({ reportUri }))).toEqual([
+      `security.csp.reportUri: must be one URL without ';', ',', spaces or non-ASCII characters: ${reportUri}`,
+    ]);
+  });
+
+  it("/api/csp is accepted", () => {
+    expect(securityProblems(withCsp({ reportUri: "/api/csp" }))).toEqual([]);
   });
 
   it("a single-slash path is accepted", () => {
