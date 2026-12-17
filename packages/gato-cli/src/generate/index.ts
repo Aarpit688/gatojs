@@ -5,6 +5,7 @@ import { compareCodePoint } from "../compare.js";
 import { LOCALE_CODE } from "../manifest/locale-code.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
+import { notARelationMessage } from "../manifest/schema.js";
 import { readState, registeredModules } from "../manifest/state.js";
 import {
   EXTENSION_POINTS_MD,
@@ -152,6 +153,49 @@ async function featureEntries(
   return entries;
 }
 
+async function declaredEnums(projectDir: string): Promise<Set<string>> {
+  const schemaDir = join(projectDir, "prisma", "schema");
+  const files = await readdir(schemaDir).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return [];
+      }
+      throw error;
+    },
+  );
+  const enums = new Set<string>();
+  for (const file of files.filter((name) => name.endsWith(".prisma"))) {
+    const content = await readFile(join(schemaDir, file), "utf8");
+    for (const match of content.matchAll(/^[ \t]*enum[ \t]+(\w+)[ \t]*\{/gm)) {
+      enums.add(match[1]);
+    }
+  }
+  return enums;
+}
+
+function isEnumRelationLine(field: string, enums: Set<string>): boolean {
+  return [...enums].some((name) =>
+    new RegExp(`^\\s*\\w+[ \\t]+${name}(?:\\?|\\[\\])`).test(field),
+  );
+}
+
+async function assertRelationsAreNotEnums(
+  projectDir: string,
+  manifests: {
+    name: string;
+    schemaRelations: { model: string; field: string }[];
+  }[],
+): Promise<void> {
+  const enums = await declaredEnums(projectDir);
+  for (const manifest of manifests) {
+    for (const relation of manifest.schemaRelations) {
+      if (isEnumRelationLine(relation.field, enums)) {
+        throw new Error(notARelationMessage(manifest.name, relation));
+      }
+    }
+  }
+}
+
 async function assertCoreMessageFiles(
   projectDir: string,
   locales: readonly string[],
@@ -175,6 +219,7 @@ export async function generate(
   const state = await readState(projectDir);
   await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
+  await assertRelationsAreNotEnums(projectDir, manifests);
   const loaderLocales = await messageLocales(projectDir, state.locales);
   const features = await featureEntries(projectDir, manifests, loaderLocales);
   const registry = renderRegistry(features, loaderLocales, {
