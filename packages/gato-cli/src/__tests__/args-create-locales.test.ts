@@ -26,6 +26,9 @@ describe("parseLocales", () => {
       'invalid locale "english": use a language code like "en" or "pt-BR"',
     ],
     ["pl,EN", 'invalid locale "EN": use "en"'],
+    ["en,iw", 'invalid locale "iw": use "he"'],
+    ["in", 'invalid locale "in": use "id"'],
+    ["und", 'invalid locale "und": use a language code like "en" or "pt-BR"'],
   ])("%j is rejected with %s", (value, message) => {
     expect(() => parseLocales(value)).toThrow(message);
   });
@@ -53,8 +56,18 @@ describe("parseLocales", () => {
     expect(() => parseLocales(value)).toThrow("locales must not be empty");
   });
 
-  test.prop([fc.uniqueArray(fc.stringMatching(LOCALE_CODE), { minLength: 1 })])(
-    "any list of distinct valid codes parses back to the same list",
+  test.prop([
+    fc.uniqueArray(
+      fc
+        .stringMatching(LOCALE_CODE)
+        .filter(
+          (code) =>
+            code !== "und" && Intl.getCanonicalLocales(code)[0] === code,
+        ),
+      { minLength: 1 },
+    ),
+  ])(
+    "any list of distinct canonical codes parses back to the same list",
     (codes) => {
       expect(parseLocales(codes.join(","))).toEqual(codes);
     },

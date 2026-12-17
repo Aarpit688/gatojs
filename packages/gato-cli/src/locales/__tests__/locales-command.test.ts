@@ -206,6 +206,20 @@ describe("gato locales <codes> [--default <code>]", () => {
     await expect(read(dir, LOCALES_FILE)).rejects.toThrow(/ENOENT/);
   });
 
+  it("rejects the deprecated iw with he and leaves the state unchanged", async () => {
+    const dir = await makeLocaleProject();
+    const stateBefore = await read(dir, STATE_PATH);
+
+    await expect(setLocales(dir, ["en", "iw"])).rejects.toThrow(
+      'invalid locale "iw": use "he"',
+    );
+
+    expect(await read(dir, STATE_PATH)).toBe(stateBefore);
+    await expect(read(dir, "src/app/messages/iw.json")).rejects.toThrow(
+      /ENOENT/,
+    );
+  });
+
   it("rejects an invalid code next to valid ones without creating files for the valid ones", async () => {
     const dir = await makeLocaleProject();
     const stateBefore = await read(dir, STATE_PATH);

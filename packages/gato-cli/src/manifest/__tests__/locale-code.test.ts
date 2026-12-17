@@ -7,6 +7,8 @@ import {
 } from "../locale-code.js";
 
 const SPEC_LOCALE_CODE = /^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$/;
+const isCanonical = (code: string) =>
+  code !== "und" && Intl.getCanonicalLocales(code)[0] === code;
 const IDENTIFIER = /^[A-Z][a-z]+([A-Z][a-z]+|[0-9]{3})?$/;
 
 describe("localeCodeProblem", () => {
@@ -19,6 +21,8 @@ describe("localeCodeProblem", () => {
 
   it.each([
     ["EN", 'invalid locale "EN": use "en"'],
+    ["BH", 'invalid locale "BH": use "bh"'],
+    ["TW", 'invalid locale "TW": use "tw"'],
     ["PL", 'invalid locale "PL": use "pl"'],
     ["en_us", 'invalid locale "en_us": use "en-US"'],
     ["pt-br", 'invalid locale "pt-br": use "pt-BR"'],
@@ -41,10 +45,36 @@ describe("localeCodeProblem", () => {
     expect(localeCodeProblem(code)).toBe(problem);
   });
 
-  test.prop([fc.stringMatching(SPEC_LOCALE_CODE)])(
-    "accepts every code of the documented rule",
+  it.each([
+    ["iw", 'invalid locale "iw": use "he"'],
+    ["in", 'invalid locale "in": use "id"'],
+    ["ji", 'invalid locale "ji": use "yi"'],
+    ["mo", 'invalid locale "mo": use "ro"'],
+    ["tl", 'invalid locale "tl": use "fil"'],
+    ["en-UK", 'invalid locale "en-UK": use "en-GB"'],
+    ["IW", 'invalid locale "IW": use "he"'],
+    ["iw_il", 'invalid locale "iw_il": use "he-IL"'],
+    ["und", 'invalid locale "und": use a language code like "en" or "pt-BR"'],
+    ["sh", 'invalid locale "sh": use a language code like "en" or "pt-BR"'],
+  ])("rejects the non-canonical %j with %s", (code, problem) => {
+    expect(localeCodeProblem(code)).toBe(problem);
+  });
+
+  test.prop([fc.stringMatching(SPEC_LOCALE_CODE).filter(isCanonical)])(
+    "accepts every canonical code of the documented rule",
     (code) => {
       expect(localeCodeProblem(code)).toBeNull();
+    },
+  );
+
+  test.prop([
+    fc.stringMatching(SPEC_LOCALE_CODE).filter((code) => !isCanonical(code)),
+  ])(
+    "rejects every non-canonical code of the documented rule, naming it",
+    (code) => {
+      expect(
+        localeCodeProblem(code)?.startsWith(`invalid locale "${code}": use `),
+      ).toBe(true);
     },
   );
 

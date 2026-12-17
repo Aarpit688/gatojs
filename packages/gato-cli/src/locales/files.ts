@@ -2,7 +2,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareCodePoint } from "../compare.js";
 import type { GatoState, ModuleManifest } from "../manifest/schema.js";
-import { fillMessages } from "./messages.js";
+import { fillMessages, isTree, type MessageTree } from "./messages.js";
 
 export type SourceOverrides = ReadonlyMap<string, string>;
 
@@ -69,7 +69,10 @@ function registeredFeatures(state: FillState): string[] {
   const names = manifests.flatMap((manifest) =>
     manifest.files
       .map((glob) => FEATURE_GLOB.exec(glob)?.[1])
-      .filter((name): name is string => name !== undefined),
+      .filter(
+        (name): name is string =>
+          name !== undefined && name !== "." && name !== "..",
+      ),
   );
   return [...new Set(names)];
 }
@@ -120,6 +123,14 @@ function parseMessages(raw: string, path: string): unknown {
   }
 }
 
+function parseTargetMessages(raw: string, path: string): MessageTree {
+  const messages = parseMessages(raw, path);
+  if (!isTree(messages)) {
+    throw new Error(`${path} must be a JSON object`);
+  }
+  return messages;
+}
+
 export type PlannedWrite = {
   path: string;
   content: string;
@@ -152,7 +163,7 @@ async function planFill(
   }
   const { messages, filled } = fillMessages(
     sourceMessages,
-    parseMessages(current, file.path),
+    parseTargetMessages(current, file.path),
   );
   if (filled.length === 0) {
     return null;
