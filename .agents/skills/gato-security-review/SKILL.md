@@ -109,7 +109,10 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 
 - `src/shared/lib/security-headers.ts` keeps all five headers.
 - No `dangerouslySetInnerHTML` with unsanitized input.
-- A missing `Content-Security-Policy` is reported once as `low`, with the note that GatoJS does not set one today.
+- The proxy (`src/proxy.ts`, `src/shared/lib/proxy/`) enforces a CSP with a per-request nonce and `'strict-dynamic'` on every page (ADR-100). Report `security.csp.mode: "off"` in a production config as `medium`, and `"report-only"` as `low` unless the project documents why.
+- `security.csp.directives` in `src/gato.config.ts` only adds sources: check each origin is needed and none is a wildcard (`*`, `https:`) in `script-src`, `connect-src` or `frame-src`.
+- A project `next/script` rendered on the server passes `nonce={await getCspNonce()}`; without it the script is blocked in production.
+- A `before` hook in `src/gato.proxy.ts` that returns a page response keeps the security headers (the proxy adds them); a hook must not set `x-middleware-*` headers or bypass authorization checks that pages do themselves.
 
 ### 11. Logging and PII
 
