@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16
+    image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
     restart: always
     ports:
       - "${DB_PORT:-5432}:5432"
@@ -16,7 +16,7 @@ services:
       timeout: 3s
       retries: 5
   mail:
-    image: axllent/mailpit
+    image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
     restart: always
     ports:
       - "${MAILPIT_UI_PORT:-8025}:8025"
@@ -51,7 +51,7 @@ services:
     volumes:
       - ./volumes/minio:/data
   minio-init:
-    image: amazon/aws-cli:2.39.2
+    image: amazon/aws-cli:2.39.2@sha256:ed0f6b551cd77b6f34e240488739e4cb90b7534409d404a0c9a2be05c4690ca1
     profiles: ["s3"]
     depends_on:
       minio:
