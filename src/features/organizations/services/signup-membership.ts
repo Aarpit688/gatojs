@@ -1,4 +1,6 @@
 import { APIError } from "better-auth/api";
+import { IntlMessageFormat } from "intl-messageformat";
+import { defaultLocale } from "@/i18n/config";
 import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { ORG_ROLES, toOrgRole, type OrgRole } from "@/shared/lib/auth/roles";
@@ -27,6 +29,29 @@ export interface ResolveSignupMembershipInput {
   invitationId: string | null;
   userName: string;
   email?: string;
+}
+
+const DEFAULT_ORGANIZATION_NAME_KEY = "default-organization-name";
+
+async function defaultOrganizationName(userName: string): Promise<string> {
+  // WHY: the server registry loads auth hooks that import this file, so it is read lazily.
+  const { loadMessages } = await import("@/i18n/load-messages");
+  const messages = await loadMessages(defaultLocale);
+  const organizations: unknown = messages.organizations;
+  const message =
+    typeof organizations === "object" && organizations !== null
+      ? (organizations as Record<string, unknown>)[
+          DEFAULT_ORGANIZATION_NAME_KEY
+        ]
+      : undefined;
+  if (typeof message !== "string") {
+    throw new Error(
+      `Missing message organizations.${DEFAULT_ORGANIZATION_NAME_KEY} (${defaultLocale})`,
+    );
+  }
+  return String(
+    new IntlMessageFormat(message, defaultLocale).format({ name: userName }),
+  );
 }
 
 function invalidInvitation(): APIError {
@@ -73,7 +98,7 @@ export async function resolveSignupMembership(
   if (input.multiOrg) {
     return {
       action: "create",
-      organizationName: `${input.userName} — organizacja`,
+      organizationName: await defaultOrganizationName(input.userName),
       role: ORG_ROLES.OWNER,
     };
   }

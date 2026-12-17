@@ -151,6 +151,7 @@ function stateWith(ejected: GatoState["ejected"] = {}): GatoState {
     kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: {
       core: {
         version: "0.1.0",
@@ -432,6 +433,7 @@ async function createFixtureProject(
     kitDir,
     modules,
     locales: null,
+    defaultLocale: null,
     title: null,
     adminEmail: null,
     yes: true,

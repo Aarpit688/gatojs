@@ -94,6 +94,11 @@ export const KIT_MODULE_FILES: Record<string, unknown> = {
 
 export const SOURCE_VERSION = "0.60.0";
 
+export const KIT_MESSAGE_FILES: Record<string, string> = {
+  "en.json": '{ "common": { "save": "Save" } }\n',
+  "pl.json": '{ "common": { "save": "Zapisz" } }\n',
+};
+
 export async function writeKit(
   kitDir: string,
   packageJson: unknown = { name: "gatojs", engines: { node: KIT_NODE_RANGE } },
@@ -109,6 +114,10 @@ export async function writeKit(
       join(kitDir, "gato", "modules", file),
       JSON.stringify(manifest),
     );
+  }
+  await mkdir(join(kitDir, "src", "app", "messages"), { recursive: true });
+  for (const [file, content] of Object.entries(KIT_MESSAGE_FILES)) {
+    await writeFile(join(kitDir, "src", "app", "messages", file), content);
   }
 }
 

@@ -126,6 +126,7 @@ async function createFromKit(
     kitDir,
     modules,
     locales: null,
+    defaultLocale: null,
     title: null,
     adminEmail: null,
     yes: true,

@@ -148,6 +148,44 @@ describe("requestedRoleOf", () => {
   );
 });
 
+describe("/admin/update-user with a body read by requestedRoleOf", () => {
+  it.each(
+    (["admin", "superadmin"] as const).flatMap((actorRole) =>
+      [
+        { userId: "user-1", data: { name: "Renamed" } },
+        { userId: "user-1", data: { email: "hijacked@example.com" } },
+        {
+          userId: "user-1",
+          data: {
+            banned: true,
+            banReason: "direct",
+            banExpires: "2027-01-01T00:00:00.000Z",
+          },
+        },
+        { userId: "user-1", data: {} },
+      ].map((body) => [actorRole, body] as const),
+    ),
+  )("actor %s with %j is refused with ADMIN_PANEL_ONLY", (actorRole, body) => {
+    expect(() =>
+      assertAdminActionAllowed({
+        path: "/admin/update-user",
+        actorRole,
+        targetRole: "user",
+        requestedRole: requestedRoleOf(body),
+        carriesRoleField: false,
+        adminImpersonation: false,
+        impersonationStartOpen: false,
+        sessionImpersonatedBy: null,
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        statusCode: 403,
+        body: expect.objectContaining({ code: "ADMIN_PANEL_ONLY" }),
+      }),
+    );
+  });
+});
+
 describe("roleFromStored", () => {
   it.each([
     ["superadmin", "superadmin"],

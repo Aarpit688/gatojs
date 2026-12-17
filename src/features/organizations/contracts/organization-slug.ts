@@ -12,5 +12,5 @@ export function slugifyOrganizationName(name: string): string {
     .slice(0, SLUG_BASE_MAX_LENGTH)
     .replace(/-+$/, "");
   const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
-  return `${base || "organizacja"}-${suffix}`;
+  return `${base || "organization"}-${suffix}`;
 }

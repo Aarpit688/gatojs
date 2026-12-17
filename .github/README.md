@@ -47,12 +47,12 @@ The usual answers both hurt. A SaaS boilerplate gives you code once and leaves y
 
 **Copied into your repo, not installed from npm.** A small CLI copies the core and the modules you choose into a fresh repository. It's plain Next.js, Prisma and TypeScript, next to your own code, where your agents can read every line they build on. A fix that would help everyone goes back to the kit as a pull request.
 
-|                              | A framework package                 | GatoJS                                                                                                                                                         |
-| ---------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Changing how something works | Config options, overrides or a fork | Extension points in your own files (`src/gato.config.ts`, slots, events, command hooks, component handles); `gato eject <file> --reason` only as a last resort |
-| Reading the source           | Somewhere in `node_modules`         | In your editor, next to your code                                                                                                                              |
-| What breaks your app         | An upgrade you didn't write         | A change you made and can see in git                                                                                                                           |
-| Getting upstream fixes       | `npm update`                        | You pull them in deliberately                                                                                                                                  |
+|                              | A framework package                 | GatoJS                                                                                                                                                                 |
+| ---------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Changing how something works | Config options, overrides or a fork | Extension points in your own files (`src/gato.config.ts`, slots, events, command hooks, component handles); `gato eject <file> --reason "<why>"` only as a last resort |
+| Reading the source           | Somewhere in `node_modules`         | In your editor, next to your code                                                                                                                                      |
+| What breaks your app         | An upgrade you didn't write         | A change you made and can see in git                                                                                                                                   |
+| Getting upstream fixes       | `npm update`                        | You pull them in deliberately                                                                                                                                          |
 
 **Organization isolation is enforced, not hoped for.** Every record belongs to an organization. Queries go through the organization context, a runtime guard rejects a query on organization data without an organization filter, and an isolation test on a real database proves that one organization never sees another's data.
 

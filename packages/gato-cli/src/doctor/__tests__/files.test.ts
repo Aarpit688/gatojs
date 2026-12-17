@@ -41,6 +41,7 @@ function stateWith(options: {
     kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: Object.fromEntries(
       Object.entries(options.modules).map(([name, files]) => [
         name,

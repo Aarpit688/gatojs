@@ -3,10 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { locales } from "@/i18n/locales.generated";
 import { checkMessageOverrides } from "../../../scripts/lib/architecture/message-overrides";
+import { projectLocales } from "../../../scripts/lib/architecture/project-locales";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
+const { locales } = projectLocales(repoRoot);
 
 describe("checkMessageOverrides", () => {
   let root: string;

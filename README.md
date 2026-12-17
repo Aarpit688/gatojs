@@ -4,7 +4,7 @@ A Next.js app built on **GatoJS**: sign-in and invitations (better-auth), organi
 (`MULTI_ORG`), user management, account, dashboard and the modules listed in `.gato/state.json`.
 
 Stack: Next.js 16 · React 19 · TypeScript · Tailwind v4 · shadcn/ui (base-ui) · Prisma 7 + PostgreSQL ·
-better-auth · next-intl (pl/en) · Vitest · Playwright. Node 22 (`.nvmrc`).
+better-auth · next-intl (languages: `locales` in `.gato/state.json`) · Vitest · Playwright. Node 22 (`.nvmrc`).
 
 Documentation: https://docs.gatojs.com. It describes the latest GatoJS version; the project's version is in `.gato/state.json`.
 
@@ -21,6 +21,8 @@ npm run admin:create -- --email <email>
 npm run dev
 ```
 
+A new project's languages: `npm create gato-app` takes `--locales <codes>` and `--default-locale <code>` (only `en` by default); later `npm run gato -- locales <codes>`.
+
 One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app).
 
 1. `cp .env.example .env` — set `BETTER_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`).
@@ -36,7 +38,7 @@ One command instead of the steps above: `npm run dev:local` (its own Compose pro
    `--role admin|superadmin` (default `admin`; `superadmin` is the Web Amigos service account). The script never lowers a role.
 5. `npm run dev` — the app on `http://localhost:3000`. Open it at the address from `APP_URL`: `127.0.0.1` is a different origin and sign-in
    then fails with `403 INVALID_ORIGIN`. Emails (invitations, password reset) show up in mailpit.
-   The dev console (`Alt+Shift+G`) shows commands, events, permissions, SQL and requests; it runs only in `npm run dev` with `TARGET_ENV=local`.
+   The dev console (`Alt+Shift+G`) shows commands, events, permissions, SQL and requests; it runs only in `npm run dev`: on by default with `TARGET_ENV=local`, and `GATO_DEVTOOLS=true` turns it on for any other target except `production`.
 
 ## Environment variables
 

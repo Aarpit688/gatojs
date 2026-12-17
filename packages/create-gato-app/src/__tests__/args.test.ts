@@ -8,6 +8,7 @@ const DEFAULTS: CreateCliArgs = {
   source: null,
   modules: null,
   locales: null,
+  defaultLocale: null,
   title: null,
   adminEmail: null,
   yes: false,
@@ -103,6 +104,7 @@ describe("parseCliArgs: katalog projektu", () => {
     "--title",
     "--modules",
     "--locales",
+    "--default-locale",
     "--admin-email",
     "--cli-source",
     "--storage",
@@ -142,24 +144,88 @@ describe("parseCliArgs: --modules", () => {
   });
 });
 
-describe("parseCliArgs: --locales", () => {
+describe("parseCliArgs: --locales and --default-locale", () => {
   it.each([
+    ["en", ["en"]],
     ["pl", ["pl"]],
+    ["de", ["de"]],
     ["pl,en", ["pl", "en"]],
-  ])("%s daje %j", (value, expected) => {
+    ["de,en", ["de", "en"]],
+    ["pt-BR, es-419,fil", ["pt-BR", "es-419", "fil"]],
+  ])("%s gives %j", (value, expected) => {
     expect(parseCliArgs(["my-app", "--locales", value])).toMatchObject({
       locales: expected,
     });
   });
 
-  it.each(["en", "pl,de", "pl,pl", "de", "en,pl,de"])(
-    "%j jest odrzucone, bo polski jest wymagany",
-    (value) => {
-      expect(() => parseCliArgs(["my-app", "--locales", value])).toThrow(
-        "--locales: use pl or pl,en (pl is required)",
-      );
-    },
-  );
+  it.each([
+    ["en_us", 'invalid locale "en_us": use "en-US"'],
+    ["EN", 'invalid locale "EN": use "en"'],
+    ["pl,pt-br", 'invalid locale "pt-br": use "pt-BR"'],
+    [
+      "english",
+      'invalid locale "english": use a language code like "en" or "pt-BR"',
+    ],
+  ])("%s is rejected with %s", (value, message) => {
+    expect(() => parseCliArgs(["my-app", "--locales", value])).toThrow(message);
+  });
+
+  it("two invalid codes are both reported in one message", () => {
+    expect(() => parseCliArgs(["my-app", "--locales", "EN,en_us"])).toThrow(
+      new Error(
+        'invalid locale "EN": use "en"; invalid locale "en_us": use "en-US"',
+      ),
+    );
+  });
+
+  it("a default outside two locales names both of them", () => {
+    expect(() =>
+      parseCliArgs(["my-app", "--locales", "de,pl", "--default-locale", "en"]),
+    ).toThrow(new Error('default locale "en" is not in locales: de, pl'));
+  });
+
+  it.each(["en,en", "pl,en,pl"])("%s is rejected as a duplicate", (value) => {
+    expect(() => parseCliArgs(["my-app", "--locales", value])).toThrow(
+      "locales must not contain duplicates",
+    );
+  });
+
+  it('--locales "" is rejected as empty', () => {
+    expect(() => parseCliArgs(["my-app", "--locales", ""])).toThrow(
+      "locales must not be empty",
+    );
+  });
+
+  it("--default-locale is read next to --locales", () => {
+    expect(
+      parseCliArgs(["my-app", "--locales", "de,en", "--default-locale", "de"]),
+    ).toMatchObject({ locales: ["de", "en"], defaultLocale: "de" });
+  });
+
+  it("--default-locale alone is kept for the wizard", () => {
+    expect(parseCliArgs(["my-app", "--default-locale=pl"])).toMatchObject({
+      locales: null,
+      defaultLocale: "pl",
+    });
+  });
+
+  it("--default-locale with an invalid code is rejected with the canonical form", () => {
+    expect(() => parseCliArgs(["my-app", "--default-locale", "pt_br"])).toThrow(
+      'invalid locale "pt_br": use "pt-BR"',
+    );
+  });
+
+  it("the usage documents --locales <codes> and --default-locale <code> without the Polish requirement", () => {
+    expect(USAGE).toContain("--locales <codes>");
+    expect(USAGE).toContain("--default-locale <code>");
+    expect(USAGE).not.toContain("pl is required");
+  });
+
+  it("--default-locale outside --locales is rejected naming the locales", () => {
+    expect(() =>
+      parseCliArgs(["my-app", "--locales", "de", "--default-locale", "en"]),
+    ).toThrow('default locale "en" is not in locales: de');
+  });
 });
 
 describe("parseCliArgs: --title i --admin-email", () => {
@@ -816,6 +882,7 @@ describe("USAGE", () => {
       "--gato-version",
       "--modules",
       "--locales",
+      "--default-locale",
       "--title",
       "--admin-email",
       "--yes",
