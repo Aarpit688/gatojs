@@ -47,6 +47,7 @@ async function writeProjectState(
       slug: config.placeholders.projectSlug,
     },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: Object.fromEntries(
       manifests.map((manifest) => [
         manifest.name,

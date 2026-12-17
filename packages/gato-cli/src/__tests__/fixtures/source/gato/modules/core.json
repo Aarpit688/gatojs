@@ -3,6 +3,7 @@
   "version": "0.2.0",
   "description": "Rdzen fixture",
   "files": [
+    "src/app/messages/**",
     "src/features/auth/**",
     "src/shared/**",
     "src/i18n/config.ts",

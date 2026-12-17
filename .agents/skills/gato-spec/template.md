@@ -30,7 +30,7 @@ Alternatives: (a) ...; (b) ...; (c) ...
 Recommendation: (a), because ...
 Decided by: <who>, <YYYY-MM-DD> (leave empty until the user decides)
 
-Rule for every decision: user-visible messages are i18n keys with `pl` and `en` text, not literals.
+Rule for every decision: user-visible messages are i18n keys with text for every locale the project declares (`gato locales` lists them; GatoJS itself: `pl` and `en`), not literals.
 
 ## Open questions
 

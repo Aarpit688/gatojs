@@ -17,6 +17,7 @@ const GATO_STATE_KEYS = [
   "gatoFormat",
   "project",
   "locales",
+  "defaultLocale",
   "modules",
   "projectModules",
   "ejected",

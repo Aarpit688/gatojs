@@ -4,13 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { locales } from "@/i18n/locales.generated";
 import {
   checkI18nKeys,
   findMissingKeys,
 } from "../../../scripts/lib/architecture/i18n-keys";
+import { projectLocales } from "../../../scripts/lib/architecture/project-locales";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
+const { locales } = projectLocales(repoRoot);
 
 describe("findMissingKeys", () => {
   it("zgłasza klucz brakujący w drugim locale", () => {

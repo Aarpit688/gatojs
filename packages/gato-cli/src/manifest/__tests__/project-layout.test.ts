@@ -23,6 +23,7 @@ const GATO_STATE_KEYS = [
   "gatoFormat",
   "project",
   "locales",
+  "defaultLocale",
   "modules",
   "projectModules",
   "ejected",
@@ -56,6 +57,7 @@ const STATE_3_0_0: GatoState = {
   kitFormat: 13,
   project: { name: "Written", slug: "written" },
   locales: ["pl", "en"],
+  defaultLocale: "pl",
   modules: {},
   projectModules: {},
   ejected: {},
@@ -130,11 +132,16 @@ describe("readState reads only .gato/state.json", () => {
     expect((await readState(tmp)).kitFormat).toBe(17);
   });
 
-  it("rejects gatoFormat 19 at .gato/state.json", async () => {
+  it("reads gatoFormat 19 at .gato/state.json", async () => {
     await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 19 });
+    expect((await readState(tmp)).kitFormat).toBe(19);
+  });
+
+  it("rejects gatoFormat 20 at .gato/state.json", async () => {
+    await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 20 });
     await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses GatoJS format 19; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 20; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 
@@ -156,6 +163,7 @@ describe("readState in the gato layout", () => {
       kitFormat: 13,
       project: { name: "Acme", slug: "acme" },
       locales: ["pl"],
+      defaultLocale: "pl",
       modules: {},
       projectModules: {},
       ejected: {
@@ -173,11 +181,11 @@ describe("readState in the gato layout", () => {
     expect(state.project).toEqual({ name: "Acme", slug: "acme" });
   });
 
-  it("rejects gatoFormat 19 with the update gato-cli message", async () => {
-    await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 19 });
+  it("rejects gatoFormat 20 with the update gato-cli message", async () => {
+    await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 20 });
     await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses GatoJS format 19; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 20; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 
@@ -211,6 +219,7 @@ describe("writeState writes only .gato/state.json", () => {
       gatoFormat: 13,
       project: { name: "Written", slug: "written" },
       locales: ["pl", "en"],
+      defaultLocale: "pl",
       modules: {},
       projectModules: {},
       ejected: {},

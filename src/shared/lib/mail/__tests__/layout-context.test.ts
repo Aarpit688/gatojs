@@ -65,22 +65,50 @@ describe("resolveLayoutContext", () => {
     ).toBe("Stopka");
   });
 
-  it("falls back to the English footer before the project name", () => {
-    expect(
-      resolve({
-        locale: "pl",
-        branding: { email: { footer: { en: "Acme Ltd, 1 Main St" } } },
-      }).footer,
-    ).toBe("Acme Ltd, 1 Main St");
-  });
-
-  it("falls back to the project name when only another locale has a footer", () => {
+  it("falls back to the default locale footer when the requested locale has none", () => {
     expect(
       resolve({
         locale: "en",
+        projectName: "Acme",
         branding: { email: { footer: { pl: "Stopka" } } },
       }).footer,
-    ).toBe("Gato Project");
+    ).toBe("Stopka");
+  });
+
+  it("uses the requested locale footer when the default locale has one too", () => {
+    expect(
+      resolve({
+        locale: "en",
+        projectName: "Acme",
+        branding: { email: { footer: { pl: "Stopka", en: "Footer" } } },
+      }).footer,
+    ).toBe("Footer");
+  });
+
+  it("uses the requested locale footer when only that locale has one", () => {
+    expect(
+      resolve({
+        locale: "en",
+        projectName: "Acme",
+        branding: { email: { footer: { en: "Footer" } } },
+      }).footer,
+    ).toBe("Footer");
+  });
+
+  it("falls back to the project name without branding", () => {
+    expect(
+      resolve({ locale: "en", projectName: "Acme", branding: {} }).footer,
+    ).toBe("Acme");
+  });
+
+  it("does not fall back to the English footer when the default locale has none", () => {
+    expect(
+      resolve({
+        locale: "pl",
+        projectName: "Acme",
+        branding: { email: { footer: { en: "Acme Ltd, 1 Main St" } } },
+      }).footer,
+    ).toBe("Acme");
   });
 
   it("makes a root-relative logo absolute against the app URL", () => {

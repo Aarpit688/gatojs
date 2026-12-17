@@ -108,6 +108,7 @@ describe("generate: src/i18n/messages.generated.ts", () => {
         "    auth: typeof authEn;",
         "  };",
         "};",
+        "export type MessageLocale = keyof GatoMessages;",
         "",
       ].join("\n"),
     );
