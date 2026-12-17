@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 describe("changePasswordCommand", () => {
-  it("returns success when the password change succeeds", async () => {
+  it("returns success and asks better-auth to revoke the other sessions when the password change succeeds", async () => {
     const result = await changePasswordCommand("old-pass", "new-pass");
 
     expect(result).toEqual({ success: true });
@@ -51,7 +51,7 @@ describe("changePasswordCommand", () => {
         body: {
           currentPassword: "old-pass",
           newPassword: "new-pass",
-          revokeOtherSessions: false,
+          revokeOtherSessions: true,
         },
       }),
     );
