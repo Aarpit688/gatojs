@@ -32,7 +32,6 @@ import { assertWellFormedIdsInRequestLocale } from "./malformed-id-guard";
 import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
 import {
   isGuardedAdminPath,
-  carriesRoleField,
   requestedRoleOf,
   roleFromStored,
   targetRoleOf,
@@ -196,7 +195,6 @@ export const auth = betterAuth({
           actorRole: roleFromStored(session?.user.role),
           targetRole: await targetRoleOf(ctx.body),
           requestedRole: requestedRoleOf(ctx.body),
-          carriesRoleField: carriesRoleField(ctx.body),
           adminImpersonation: env.ADMIN_IMPERSONATION,
           impersonationStartOpen: readImpersonationStart() !== undefined,
           sessionImpersonatedBy: session?.session.impersonatedBy ?? null,
