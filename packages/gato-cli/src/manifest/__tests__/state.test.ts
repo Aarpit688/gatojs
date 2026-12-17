@@ -479,11 +479,21 @@ describe("kit state: kitFormat and ejected", () => {
     expect((await readState(tmp)).kitFormat).toBe(17);
   });
 
-  it("readState of kitFormat 19 rejects with the update gato-cli message", async () => {
+  it("readState keeps kitFormat 18", async () => {
+    await writeRawState({ kitFormat: 18, modules: {} });
+    expect((await readState(tmp)).kitFormat).toBe(18);
+  });
+
+  it("readState keeps kitFormat 19", async () => {
     await writeRawState({ kitFormat: 19, modules: {} });
+    expect((await readState(tmp)).kitFormat).toBe(19);
+  });
+
+  it("readState of kitFormat 20 rejects with the update gato-cli message", async () => {
+    await writeRawState({ kitFormat: 20, modules: {} });
     await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses GatoJS format 19; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 20; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 
