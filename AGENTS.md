@@ -195,6 +195,7 @@ src/app/[locale]/(auth|app)
   `getOrgContext()` returns `orgRole: "owner"` and `serviceMode: true` (service mode): the layout shows a service mode
   banner with the organization name, and every data change needs confirmation in a dialog (contract in "Data and organizations").
 - Sign-up goes through a server-side gate: with `AUTH_PUBLIC_SIGNUP=false` only with a valid `invitationId`.
+- A password reset signs the user out of every session (`revokeSessionsOnPasswordReset: true`); keep it on.
 - `MULTI_ORG=false`: one organization (the oldest); `MULTI_ORG=true`: every sign-up creates its own
   organization, and `OrgSwitcher` is visible.
 - First admin: `npm run admin:create -- --email <email>` (without `--password` the password is generated and printed once, only to a terminal; without one pass `--password` or `ADMIN_PASSWORD`).
