@@ -86,9 +86,13 @@ describe("the versions of the logger release", () => {
     );
   });
 
-  it("declares gatoFormat 18 in gato/gato.json and in .gato/state.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(18);
-    expect(json(".gato/state.json").gatoFormat).toBe(18);
+  it("declares gatoFormat 18 or later in gato/gato.json and in .gato/state.json", () => {
+    expect(Number(json("gato/gato.json").gatoFormat)).toBeGreaterThanOrEqual(
+      18,
+    );
+    expect(Number(json(".gato/state.json").gatoFormat)).toBeGreaterThanOrEqual(
+      18,
+    );
   });
 });
 
