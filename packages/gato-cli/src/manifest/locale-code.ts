@@ -8,7 +8,7 @@ function canonicalLocale(code: string): string | undefined {
   if (!LOOSE_LOCALE_CODE.test(code)) {
     return undefined;
   }
-  return Intl.getCanonicalLocales(code.replaceAll("_", "-"))[0];
+  return Intl.getCanonicalLocales(code.replaceAll("_", "-").toLowerCase())[0];
 }
 
 function isValidLocaleCode(code: string): boolean {

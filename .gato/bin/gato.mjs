@@ -223,7 +223,7 @@ function canonicalLocale(code) {
   if (!LOOSE_LOCALE_CODE.test(code)) {
     return void 0;
   }
-  return Intl.getCanonicalLocales(code.replaceAll("_", "-"))[0];
+  return Intl.getCanonicalLocales(code.replaceAll("_", "-").toLowerCase())[0];
 }
 function isValidLocaleCode(code) {
   return LOCALE_CODE.test(code) && code !== "und";
