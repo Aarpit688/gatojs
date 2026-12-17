@@ -26251,7 +26251,8 @@ var defaultTheme = {
     defaultAnswer: (text) => styleText("dim", `(${text})`),
     help: (text) => styleText("dim", text),
     highlight: (text) => styleText("cyan", text),
-    key: (text) => styleText("cyan", styleText("bold", `<${text}>`))
+    key: (text) => styleText("cyan", styleText("bold", `<${text}>`)),
+    keysHelpTip: (keys) => keys.map(([key, action]) => `${styleText("bold", key)} ${styleText("dim", action)}`).join(styleText("dim", " \u2022 "))
   }
 };
 function getDefaultTheme() {
@@ -26344,12 +26345,23 @@ function useRef(val) {
 function useKeypress(userHandler) {
   const signal = useRef(userHandler);
   signal.current = userHandler;
+  const [failure2, setFailure] = useState(void 0);
+  if (failure2)
+    throw failure2.error;
   useEffect((rl) => {
     let ignore = false;
+    const fail = (error62) => {
+      if (!ignore)
+        setFailure({ error: error62 });
+    };
     const handler = withUpdates((_input, event) => {
       if (ignore)
         return;
-      void signal.current(event, rl);
+      try {
+        Promise.resolve(signal.current(event, rl)).catch(fail);
+      } catch (error62) {
+        fail(error62);
+      }
     });
     rl.input.on("keypress", handler);
     return () => {
@@ -27306,8 +27318,7 @@ var checkboxTheme = {
   style: {
     disabled: (text) => styleText3("dim", text),
     renderSelectedChoices: (selectedChoices) => selectedChoices.map((choice) => choice.short).join(", "),
-    description: (text) => styleText3("cyan", text),
-    keysHelpTip: (keys) => keys.map(([key, action]) => `${styleText3("bold", key)} ${styleText3("dim", action)}`).join(styleText3("dim", " \u2022 "))
+    description: (text) => styleText3("cyan", text)
   },
   i18n: { disabledError: "This option is disabled and cannot be toggled." }
 };
@@ -27496,12 +27507,12 @@ var dist_default4 = createPrompt((config2, done) => {
 
 // ../../node_modules/@inquirer/select/dist/index.js
 import { styleText as styleText4 } from "node:util";
+var numberLineRegex = /^\d+$/;
 var selectTheme = {
   icon: { cursor: dist_default.pointer },
   style: {
     disabled: (text) => styleText4("dim", text),
-    description: (text) => styleText4("cyan", text),
-    keysHelpTip: (keys) => keys.map(([key, action]) => `${styleText4("bold", key)} ${styleText4("dim", action)}`).join(styleText4("dim", " \u2022 "))
+    description: (text) => styleText4("cyan", text)
   },
   i18n: { disabledError: "This option is disabled and cannot be selected." },
   indexMode: "hidden"
@@ -27588,7 +27599,7 @@ var dist_default5 = createPrompt((config2, done) => {
         } while (!isNavigable2(items[next]));
         setActive(next);
       }
-    } else if (isNumberKey(key) && !Number.isNaN(Number(rl.line))) {
+    } else if (isNumberKey(key) && numberLineRegex.test(rl.line)) {
       const selectedIndex = Number(rl.line) - 1;
       let selectableIndex = -1;
       const position = items.findIndex((item2) => {
@@ -27606,7 +27617,7 @@ var dist_default5 = createPrompt((config2, done) => {
       }, 700);
     } else if (isBackspaceKey(key)) {
       rl.clearLine(0);
-    } else if (searchEnabled) {
+    } else if (searchEnabled && rl.line !== "") {
       const searchTerm = rl.line.toLowerCase();
       const matchIndex = items.findIndex((item) => {
         if (Separator.isSeparator(item) || !isSelectable2(item))
@@ -27619,6 +27630,8 @@ var dist_default5 = createPrompt((config2, done) => {
       searchTimeoutRef.current = setTimeout(() => {
         rl.clearLine(0);
       }, 700);
+    } else {
+      rl.clearLine(0);
     }
   });
   useEffect(() => () => {
