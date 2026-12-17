@@ -22028,12 +22028,16 @@ async function declaredEnums(projectDir) {
   }
   return enums;
 }
+function isEnumRelationLine(field, enums) {
+  return [...enums].some(
+    (name) => new RegExp(`^\\s*\\w+[ \\t]+${name}(?:\\?|\\[\\])`).test(field)
+  );
+}
 async function assertRelationsAreNotEnums(projectDir, manifests) {
   const enums = await declaredEnums(projectDir);
   for (const manifest of manifests) {
     for (const relation of manifest.schemaRelations) {
-      const type = relationLineType(relation.field);
-      if (type !== null && enums.has(type)) {
+      if (isEnumRelationLine(relation.field, enums)) {
         throw new Error(notARelationMessage(manifest.name, relation));
       }
     }

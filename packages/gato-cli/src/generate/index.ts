@@ -4,7 +4,7 @@ import { applyModuleScripts } from "../assemble/package-json.js";
 import { compareCodePoint } from "../compare.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
-import { notARelationMessage, relationLineType } from "../manifest/schema.js";
+import { notARelationMessage } from "../manifest/schema.js";
 import { readState, registeredModules } from "../manifest/state.js";
 import {
   EXTENSION_POINTS_MD,
@@ -152,6 +152,12 @@ async function declaredEnums(projectDir: string): Promise<Set<string>> {
   return enums;
 }
 
+function isEnumRelationLine(field: string, enums: Set<string>): boolean {
+  return [...enums].some((name) =>
+    new RegExp(`^\\s*\\w+[ \\t]+${name}(?:\\?|\\[\\])`).test(field),
+  );
+}
+
 async function assertRelationsAreNotEnums(
   projectDir: string,
   manifests: {
@@ -162,8 +168,7 @@ async function assertRelationsAreNotEnums(
   const enums = await declaredEnums(projectDir);
   for (const manifest of manifests) {
     for (const relation of manifest.schemaRelations) {
-      const type = relationLineType(relation.field);
-      if (type !== null && enums.has(type)) {
+      if (isEnumRelationLine(relation.field, enums)) {
         throw new Error(notARelationMessage(manifest.name, relation));
       }
     }
