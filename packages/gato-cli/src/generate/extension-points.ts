@@ -367,7 +367,7 @@ const MESSAGES_SECTION: readonly [string, string] = [
 
 const LOCALES_SECTION: readonly [string, string] = [
   "Locales",
-  "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, any BCP 47 code. Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English.",
+  "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`). Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English.",
 ];
 
 const MARKDOWN_INTRO =
