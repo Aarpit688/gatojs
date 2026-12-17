@@ -1,9 +1,10 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { applyModuleScripts } from "../assemble/package-json.js";
 import { compareCodePoint } from "../compare.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
+import { notARelationMessage, relationLineType } from "../manifest/schema.js";
 import { readState, registeredModules } from "../manifest/state.js";
 import {
   EXTENSION_POINTS_MD,
@@ -131,11 +132,50 @@ async function featureEntries(
   return entries;
 }
 
+async function declaredEnums(projectDir: string): Promise<Set<string>> {
+  const schemaDir = join(projectDir, "prisma", "schema");
+  const files = await readdir(schemaDir).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return [];
+      }
+      throw error;
+    },
+  );
+  const enums = new Set<string>();
+  for (const file of files.filter((name) => name.endsWith(".prisma"))) {
+    const content = await readFile(join(schemaDir, file), "utf8");
+    for (const match of content.matchAll(/^[ \t]*enum[ \t]+(\w+)[ \t]*\{/gm)) {
+      enums.add(match[1]);
+    }
+  }
+  return enums;
+}
+
+async function assertRelationsAreNotEnums(
+  projectDir: string,
+  manifests: {
+    name: string;
+    schemaRelations: { model: string; field: string }[];
+  }[],
+): Promise<void> {
+  const enums = await declaredEnums(projectDir);
+  for (const manifest of manifests) {
+    for (const relation of manifest.schemaRelations) {
+      const type = relationLineType(relation.field);
+      if (type !== null && enums.has(type)) {
+        throw new Error(notARelationMessage(manifest.name, relation));
+      }
+    }
+  }
+}
+
 export async function generate(
   projectDir: string,
 ): Promise<{ changed: string[]; skillLinks: SkillLinkReport }> {
   const state = await readState(projectDir);
   const manifests = registeredModules(state);
+  await assertRelationsAreNotEnums(projectDir, manifests);
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry = renderRegistry(features, state.locales, {
     hasGatoConfig: await exists(join(projectDir, GATO_CONFIG_FILE)),

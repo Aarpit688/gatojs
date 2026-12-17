@@ -1111,7 +1111,7 @@ function assertCoreSatisfies(manifests, coreVersion) {
 }
 
 // src/generate/index.ts
-import { mkdir as mkdir4, readFile as readFile5, stat as stat4, writeFile as writeFile3 } from "node:fs/promises";
+import { mkdir as mkdir4, readdir as readdir3, readFile as readFile5, stat as stat4, writeFile as writeFile3 } from "node:fs/promises";
 import { dirname as dirname4, join as join6 } from "node:path";
 
 // src/skills/links.ts
@@ -1244,48 +1244,6 @@ function skillLinkMessages(report) {
       return `${path2} is not a link to ${skill}; left as is (move it to ${skill} to share it with every agent)`;
     })
   };
-}
-
-// src/manifest/state.ts
-import { existsSync } from "node:fs";
-import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from "node:fs/promises";
-import { dirname as dirname3, join as join4 } from "node:path";
-
-// src/source/format.ts
-var SUPPORTED_GATO_FORMATS = [
-  13,
-  14,
-  15,
-  16,
-  17,
-  18
-];
-var SUPPORTED_BASE_FORMATS = [
-  1,
-  2,
-  3,
-  4,
-  5,
-  6,
-  7,
-  8,
-  9,
-  10,
-  11,
-  12,
-  13,
-  14,
-  15,
-  16,
-  17,
-  18
-];
-function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
-  if (!supported.includes(format)) {
-    throw new Error(
-      `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
-    );
-  }
 }
 
 // ../../node_modules/zod/v4/classic/external.js
@@ -21006,6 +20964,29 @@ function date4(params) {
 }
 
 // src/manifest/schema.ts
+var SCALAR_TYPES = /* @__PURE__ */ new Set([
+  "String",
+  "Boolean",
+  "Int",
+  "BigInt",
+  "Float",
+  "Decimal",
+  "DateTime",
+  "Json",
+  "Bytes",
+  "Unsupported"
+]);
+var RELATION_LINE = /^\s*[A-Za-z_]\w*[ \t]+([A-Z]\w*)(?:\?|\[\])(?:[ \t]+@relation\((?:name:[ \t]*)?"[^"\r\n]*"\))?[ \t]*(?:\/\/[^\r\n]*)?$/;
+function relationLineType(field) {
+  const type = RELATION_LINE.exec(field)?.[1];
+  if (type === void 0 || SCALAR_TYPES.has(type)) {
+    return null;
+  }
+  return type;
+}
+function notARelationMessage(moduleName, relation) {
+  return `Module "${moduleName}": schemaRelations line "${relation.field}" on model ${relation.model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).`;
+}
 var moduleManifestSchema = external_exports.object({
   name: external_exports.string().min(1),
   version: external_exports.string().min(1),
@@ -21033,6 +21014,16 @@ var moduleManifestSchema = external_exports.object({
   workspaces: external_exports.array(external_exports.string()).default([]),
   scripts: external_exports.record(external_exports.string(), external_exports.string()).default({}),
   verify: external_exports.string().nullable().default(null)
+}).superRefine((manifest, ctx) => {
+  manifest.schemaRelations.forEach((relation, index) => {
+    if (relationLineType(relation.field) === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["schemaRelations", index, "field"],
+        message: notARelationMessage(manifest.name, relation)
+      });
+    }
+  });
 });
 var DEFAULT_KIT_REPO = "https://github.com/webamigos/wa-kit.git";
 var localesSchema = external_exports.array(external_exports.enum(["pl", "en"])).min(1).refine((locales) => locales.includes("pl"), {
@@ -21060,6 +21051,48 @@ var stateSchema = external_exports.object({
     external_exports.object({ reason: external_exports.string().trim().min(1), ejectedAt: external_exports.string() })
   ).default({})
 });
+
+// src/manifest/state.ts
+import { existsSync } from "node:fs";
+import { mkdir as mkdir3, readFile as readFile3, writeFile as writeFile2 } from "node:fs/promises";
+import { dirname as dirname3, join as join4 } from "node:path";
+
+// src/source/format.ts
+var SUPPORTED_GATO_FORMATS = [
+  13,
+  14,
+  15,
+  16,
+  17,
+  18
+];
+var SUPPORTED_BASE_FORMATS = [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18
+];
+function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
+  if (!supported.includes(format)) {
+    throw new Error(
+      `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
+    );
+  }
+}
 
 // src/manifest/state.ts
 var GATO_STATE_PATH = ".gato/state.json";
@@ -21976,9 +22009,40 @@ async function featureEntries(projectDir, manifests, configuredLocales) {
   }
   return entries;
 }
+async function declaredEnums(projectDir) {
+  const schemaDir = join6(projectDir, "prisma", "schema");
+  const files = await readdir3(schemaDir).catch(
+    (error62) => {
+      if (error62.code === "ENOENT") {
+        return [];
+      }
+      throw error62;
+    }
+  );
+  const enums = /* @__PURE__ */ new Set();
+  for (const file2 of files.filter((name) => name.endsWith(".prisma"))) {
+    const content = await readFile5(join6(schemaDir, file2), "utf8");
+    for (const match of content.matchAll(/^[ \t]*enum[ \t]+(\w+)[ \t]*\{/gm)) {
+      enums.add(match[1]);
+    }
+  }
+  return enums;
+}
+async function assertRelationsAreNotEnums(projectDir, manifests) {
+  const enums = await declaredEnums(projectDir);
+  for (const manifest of manifests) {
+    for (const relation of manifest.schemaRelations) {
+      const type = relationLineType(relation.field);
+      if (type !== null && enums.has(type)) {
+        throw new Error(notARelationMessage(manifest.name, relation));
+      }
+    }
+  }
+}
 async function generate(projectDir) {
   const state = await readState(projectDir);
   const manifests = registeredModules(state);
+  await assertRelationsAreNotEnums(projectDir, manifests);
   const features = await featureEntries(projectDir, manifests, state.locales);
   const registry2 = renderRegistry(features, state.locales, {
     hasGatoConfig: await exists(join6(projectDir, GATO_CONFIG_FILE)),
@@ -22033,7 +22097,7 @@ async function generate(projectDir) {
 }
 
 // src/source/config.ts
-import { readdir as readdir3, readFile as readFile6, stat as stat5 } from "node:fs/promises";
+import { readdir as readdir4, readFile as readFile6, stat as stat5 } from "node:fs/promises";
 import { basename, join as join7 } from "node:path";
 var placeholdersSchema = external_exports.object({
   projectName: external_exports.string(),
@@ -22131,7 +22195,7 @@ async function sourceLayout(dir) {
 async function readSourceManifests(dir) {
   const relativeModulesDir = await sourceLayout(dir) === "gato" ? GATO_MODULES_DIR : LEGACY_MODULES_DIR;
   const modulesDir = join7(dir, relativeModulesDir);
-  const entries = (await readdir3(modulesDir)).filter((fileName) => fileName.endsWith(".json")).map((fileName) => ({ fileName, name: basename(fileName, ".json") })).sort((a, b) => compareModuleNames(a.name, b.name));
+  const entries = (await readdir4(modulesDir)).filter((fileName) => fileName.endsWith(".json")).map((fileName) => ({ fileName, name: basename(fileName, ".json") })).sort((a, b) => compareModuleNames(a.name, b.name));
   const manifests = [];
   for (const { fileName, name } of entries) {
     const manifest = moduleManifestSchema.parse(
@@ -22449,7 +22513,7 @@ import { existsSync as existsSync3 } from "node:fs";
 import {
   chmod as chmod2,
   mkdir as mkdir5,
-  readdir as readdir4,
+  readdir as readdir5,
   readFile as readFile8,
   rm as rm2,
   writeFile as writeFile5
@@ -22585,7 +22649,7 @@ async function isNonEmptyDirectory(dir) {
   if (!existsSync3(dir)) {
     return false;
   }
-  return (await readdir4(dir)).length > 0;
+  return (await readdir5(dir)).length > 0;
 }
 var LOCALE_CHOICES = [
   { value: "pl", label: "pl", checked: true, locked: true },
@@ -22626,7 +22690,7 @@ async function collectAnswers(options, manifests, names) {
   return { modules, locales, title, adminEmail, setup };
 }
 async function removeDirectoryContents(dir) {
-  for (const entry2 of await readdir4(dir)) {
+  for (const entry2 of await readdir5(dir)) {
     await rm2(join10(dir, entry2), { recursive: true });
   }
 }
@@ -22858,7 +22922,7 @@ ${steps.join("\n")}`,
 }
 
 // src/commands/doctor.ts
-import { readdir as readdir6, readFile as readFile10, realpath as realpath2 } from "node:fs/promises";
+import { readdir as readdir7, readFile as readFile10, realpath as realpath2 } from "node:fs/promises";
 import { join as join13 } from "node:path";
 
 // src/doctor/agents.ts
@@ -23142,7 +23206,7 @@ var FILE_PROTECTION_MODE = "block";
 import {
   lstat as lstat3,
   readFile as readFile9,
-  readdir as readdir5,
+  readdir as readdir6,
   readlink as readlink2,
   realpath,
   rm as rm3,
@@ -23257,7 +23321,7 @@ async function removeEmptyParents(projectDir, start) {
       if (!stats.isDirectory()) {
         return;
       }
-      if ((await readdir5(current)).length > 0) {
+      if ((await readdir6(current)).length > 0) {
         return;
       }
       await rmdir3(current);
@@ -23471,7 +23535,7 @@ function dotenvValue(source, key) {
 }
 async function readDirNames(path2) {
   try {
-    return await readdir6(path2);
+    return await readdir7(path2);
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return [];
