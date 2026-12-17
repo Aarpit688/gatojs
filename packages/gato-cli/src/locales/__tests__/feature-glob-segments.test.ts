@@ -75,4 +75,27 @@ describe("feature names from manifest globs with a dot segment", () => {
       ]);
     },
   );
+
+  it("a glob outside src/features names no feature folder", async () => {
+    const dir = await makeLocaleProject({ locales: ["pl", "en", "de"] });
+    await addProjectModule(dir, "libonly", "src/lib/**");
+    await put(
+      dir,
+      "src/features/undefined/i18n/en.json",
+      '{ "title": "Undefined" }\n',
+    );
+
+    await fillLocale(dir, await readState(dir), "de");
+    const files = await localeMessageFiles(dir, await readState(dir), "de");
+
+    await expect(
+      read(dir, "src/features/undefined/i18n/de.json"),
+    ).rejects.toThrow(/ENOENT/);
+    expect(files.map((file) => file.path).sort()).toEqual([
+      "src/app/messages/de.json",
+      "src/features/auth/i18n/de.json",
+      "src/features/demo/i18n/de.json",
+      "src/features/notes/i18n/de.json",
+    ]);
+  });
 });
