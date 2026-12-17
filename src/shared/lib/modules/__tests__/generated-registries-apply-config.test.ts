@@ -2,11 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/shared/lib/modules/gato-config", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/shared/lib/modules/gato-config")
-  >()),
-  emptyGatoConfig: {
+vi.mock("@/gato.config", () => ({
+  default: {
     modules: {
       "api-keys": { enabled: false },
       "audit-logs": { enabled: false },

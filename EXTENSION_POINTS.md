@@ -47,6 +47,7 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 | `app.header.actions` | app | stable | Server actions in the app header, rendered with the organization id |
 | `app.root` | app | experimental | End of every page, once (public modules only). Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `app.sidebar.footer` | app | experimental | Server contributions under the user menu of the app sidebar, rendered with the organization id |
+| `app.user-menu` | app | experimental | Client items in the user menu of the app sidebar, between the email and Sign out |
 | `auth.footer` | auth | experimental | Footer of the sign-in, sign-up and password pages. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `dashboard.sections` | dashboard | stable | Server sections under the dashboard heading, rendered with the organization id |
 | `organizations.settings.sections` | organizations | experimental | Server sections on the organization settings page, rendered with the organization id |

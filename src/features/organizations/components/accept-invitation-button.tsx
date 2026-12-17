@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
+import { homePath } from "@/shared/lib/app/home-path";
 import { Button } from "@/components/ui/button";
 import { acceptInvitationCommand } from "../services/commands/accept-invitation-command";
 
@@ -27,7 +28,7 @@ export function AcceptInvitationButton({
           setError(result.error ?? t("accept-failed"));
           return;
         }
-        router.push("/dashboard");
+        router.push(homePath());
       } catch {
         setError(t("accept-failed"));
       }

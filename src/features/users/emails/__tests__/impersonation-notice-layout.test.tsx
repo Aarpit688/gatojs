@@ -35,6 +35,7 @@ vi.mock("@/server-registry.generated", async () => ({
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Northwind Mail Test", slug: "northwind-mail-test" },
 }));
+vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     organization: {

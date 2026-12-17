@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { redirect } from "@/i18n/routing";
+import { homePath } from "@/shared/lib/app/home-path";
 import { env } from "@/env";
 import {
   getOrgContext,
@@ -34,7 +35,7 @@ export default async function NoOrganizationPage({
   setRequestLocale(locale);
 
   if (await hasOrganization()) {
-    redirect({ href: "/dashboard", locale });
+    redirect({ href: homePath(), locale });
   }
 
   const t = await getTranslations("organizations");

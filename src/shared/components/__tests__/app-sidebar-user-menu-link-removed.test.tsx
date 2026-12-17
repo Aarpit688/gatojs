@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { within } from "@testing-library/react";
+import { menuEntries, openUserMenu } from "./user-menu-test-kit";
+
+const { mockSignOut } = vi.hoisted(() => ({ mockSignOut: vi.fn() }));
+
+vi.mock("@/i18n/routing", () => ({
+  Link: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+  usePathname: () => "/dashboard",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("@/shared/lib/auth/client", () => ({
+  authClient: { signOut: mockSignOut },
+}));
+vi.mock("lucide-react/dynamic", () => ({
+  DynamicIcon: ({ name }: { name: string }) => <span data-icon={name} />,
+}));
+vi.mock("@/gato.config", () => ({
+  default: {
+    modules: {
+      app: {
+        slots: { "app.user-menu": { "account.user-menu-link": null } },
+      },
+    },
+  },
+}));
+vi.mock("@/modules.data.generated", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/modules.data.generated")>();
+  const { coreModulesWithBilling } = await import("./user-menu-test-kit");
+  return { ...original, modules: coreModulesWithBilling(original.modules) };
+});
+vi.mock("@/modules.client.generated", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/modules.client.generated")>();
+  const { userMenuSlotsWithBilling } = await import("./user-menu-test-kit");
+  return {
+    ...original,
+    clientModuleSlots: userMenuSlotsWithBilling(original.clientModuleSlots),
+  };
+});
+
+describe("user menu of the app sidebar with the account contribution removed in the config", () => {
+  beforeEach(() => {
+    mockSignOut.mockResolvedValue({});
+  });
+
+  it("has no Account link and keeps Billing and Sign out", async () => {
+    const { menu } = await openUserMenu("en");
+
+    await within(menu).findByRole("link", { name: "Billing" });
+    expect(within(menu).queryByRole("link", { name: "Account" })).toBeNull();
+    expect(menu.querySelector('a[href="/account"]')).toBeNull();
+    expect(menuEntries(menu)).toEqual(["Billing", "Sign out"]);
+  });
+});

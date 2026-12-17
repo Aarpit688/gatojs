@@ -1,4 +1,4 @@
-export const DEFAULT_NEXT_PATH = "/dashboard";
+import { homePath } from "@/shared/lib/app/home-path";
 
 const MAX_NEXT_PATH_LENGTH = 512;
 const DELETE_CODE = 0x7f;
@@ -13,7 +13,7 @@ function hasControlCharacter(value: string): boolean {
 
 export function safeNextPath(
   value: unknown,
-  fallback: string = DEFAULT_NEXT_PATH,
+  fallback: string = homePath(),
 ): string {
   if (typeof value !== "string" || value.length > MAX_NEXT_PATH_LENGTH) {
     return fallback;

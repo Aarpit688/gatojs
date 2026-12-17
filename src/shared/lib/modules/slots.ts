@@ -21,9 +21,10 @@ export interface SlotContextMap {
   "app.sidebar.footer": { organizationId: string };
 }
 
-// WHY: empty in the core; a host module adds its client slots here by declaration merging.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface ClientSlotContextMap {}
+// WHY: a host module adds its client slots here by declaration merging; the core declares app.user-menu.
+export interface ClientSlotContextMap {
+  "app.user-menu": { closeMenu: () => void };
+}
 
 export type ServerSlotId = keyof SlotContextMap & string;
 
@@ -95,6 +96,7 @@ export const coreSlotDefinitions: readonly SlotDefinition[] = [
   { id: "app.header.actions", kind: "server" },
   { id: "app.root", kind: "server" },
   { id: "app.sidebar.footer", kind: "server" },
+  { id: "app.user-menu", kind: "client" },
 ];
 
 export function defineSlot<Id extends ServerSlotId>(

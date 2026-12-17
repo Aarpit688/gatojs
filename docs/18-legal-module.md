@@ -156,6 +156,38 @@ export function Analytics() {
 }
 ```
 
+Pages are served with a Content-Security-Policy, so allow the script's origins in `src/gato.config.ts`:
+
+```ts
+export default defineGatoConfig({
+  security: {
+    csp: {
+      directives: {
+        "connect-src": ["https://stats.example.com"],
+        "img-src": ["https://stats.example.com"],
+      },
+    },
+  },
+});
+```
+
+A script rendered by a Server Component needs the request nonce, because Next does not add it to project scripts and `'strict-dynamic'` ignores host allowlists in `script-src`:
+
+```tsx
+import Script from "next/script";
+import { getCspNonce } from "@/shared/lib/proxy/csp-nonce";
+
+export async function AnalyticsScript() {
+  return (
+    <Script
+      src="https://stats.example.com/script.js"
+      strategy="afterInteractive"
+      nonce={await getCspNonce()}
+    />
+  );
+}
+```
+
 | API | Use |
 | --- | --- |
 | `<ConsentGate category fallback?>` | Renders its children only after consent; never on the server. |

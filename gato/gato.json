@@ -1,7 +1,7 @@
 {
-  "version": "0.117.1",
+  "version": "0.118.0",
   "repo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 19,
+  "gatoFormat": 20,
   "gatoOnly": [
     "gato/**",
     "packages/gato-cli/**",
@@ -70,6 +70,7 @@
     "src/i18n/locales.generated.ts",
     "src/i18n/messages.generated.ts",
     "src/devtools.generated.ts",
+    "src/public-files.generated.ts",
     "src/extension-points.generated.ts",
     "EXTENSION_POINTS.md"
   ],
@@ -82,6 +83,10 @@
     "src/features/legal/content/terms.pl.tsx",
     "src/features/legal/content/terms.en.tsx",
     "src/features/legal/content/privacy.pl.tsx",
-    "src/features/legal/content/privacy.en.tsx"
+    "src/features/legal/content/privacy.en.tsx",
+    "src/gato.config.ts",
+    "src/gato.next.ts",
+    "src/gato.fonts.ts",
+    "src/gato.proxy.ts"
   ]
 }

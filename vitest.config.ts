@@ -52,6 +52,7 @@ export default defineConfig({
         test: {
           name: "app",
           environment: "node",
+          server: { deps: { inline: ["next-intl"] } },
           include: [
             "src/**/*.test.ts",
             "scripts/**/*.test.ts",

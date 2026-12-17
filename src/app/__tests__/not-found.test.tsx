@@ -13,6 +13,8 @@ vi.mock("@/i18n/routing", () => ({
   redirect: localeRedirect,
 }));
 
+vi.mock("@/gato.config", () => ({ default: {} }));
+
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error(NOT_FOUND_MARKER);
