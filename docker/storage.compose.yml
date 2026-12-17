@@ -13,7 +13,7 @@ minio:
   volumes:
     - ./volumes/minio:/data
 minio-init:
-  image: amazon/aws-cli:2.39.2
+  image: amazon/aws-cli:2.39.2@sha256:ed0f6b551cd77b6f34e240488739e4cb90b7534409d404a0c9a2be05c4690ca1
   profiles: ["s3"]
   depends_on:
     minio:
