@@ -1,16 +1,16 @@
 # Gato Project
 
-Aplikacja Next.js zbudowana na **GatoJS**: logowanie i zaproszenia (better-auth), organizacje
-(`MULTI_ORG`), zarządzanie użytkownikami, konto, dashboard i moduły z rejestru `.gato/state.json`.
+A Next.js app built on **GatoJS**: sign-in and invitations (better-auth), organizations
+(`MULTI_ORG`), user management, account, dashboard and the modules listed in `.gato/state.json`.
 
-Stos: Next.js 16 · React 19 · TypeScript · Tailwind v4 · shadcn/ui (base-ui) · Prisma 7 + PostgreSQL ·
+Stack: Next.js 16 · React 19 · TypeScript · Tailwind v4 · shadcn/ui (base-ui) · Prisma 7 + PostgreSQL ·
 better-auth · next-intl (pl/en) · Vitest · Playwright. Node 22 (`.nvmrc`).
 
-Dokumentacja: https://docs.gatojs.com. Opisuje najnowszą wersję GatoJS; wersję projektu podaje `.gato/state.json`.
+Documentation: https://docs.gatojs.com. It describes the latest GatoJS version; the project's version is in `.gato/state.json`.
 
-## Start
+## Getting started
 
-Wymagania: Node 22, npm, Docker.
+Requirements: Node 22, npm, Docker.
 
 ```bash
 npm install
@@ -21,71 +21,71 @@ npm run admin:create -- --email <email>
 npm run dev
 ```
 
-Jedna komenda zamiast powyższych kroków: `npm run dev:local` (własny projekt Compose, wolne porty, schemat bazy i aplikacja).
+One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app).
 
-1. `cp .env.example .env` — ustaw `BETTER_AUTH_SECRET` (min. 32 znaki, np. `openssl rand -base64 32`).
-   Zrób to przed `docker compose up -d`, bo Compose czyta z `.env` porty (`DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`).
-2. `docker compose up -d` — PostgreSQL 16 (`localhost:5432`) i mailpit (UI `http://localhost:8025`, SMTP `localhost:1025`).
-   Zajęty port zmienisz przez `DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT` (wtedy popraw też `DATABASE_URL` / `SMTP_URL` w `.env`).
-   Na macOS kontener startuje także przy lokalnym Postgresie na `127.0.0.1:5432`, a `localhost:5432` trafia wtedy do lokalnego serwera;
-   `npm create gato-app` sam przenosi zajęte porty i zapisuje je w `.env`.
-3. `npx prisma migrate dev --name init` — tworzy pierwszą migrację i schemat bazy. Projekt nie zawiera gotowych migracji: zacommituj katalog `prisma/migrations`,
-   bo `npx prisma migrate deploy` (Railway, usługa `migrate` w self-hostingu) tylko stosuje istniejące migracje i bez nich zgłasza "No pending migrations".
-4. `npm run admin:create -- --email <email>` — tworzy administratora i pierwszą organizację.
-   Bez `--password` hasło jest generowane i wypisywane raz. Opcje: `--password`, `--name`, `--org-name`, `--yes`,
-   `--role admin|superadmin` (domyślnie `admin`; `superadmin` to konto serwisowe Web Amigos). Skrypt nigdy nie obniża roli.
-5. `npm run dev` — aplikacja na `http://localhost:3000`. Otwieraj ją pod adresem z `APP_URL`: `127.0.0.1` to inny origin i logowanie
-   kończy się wtedy `403 INVALID_ORIGIN`. Maile (zaproszenia, reset hasła) zobaczysz w mailpit.
-   Konsola deweloperska (`Alt+Shift+G`) pokazuje komendy, zdarzenia, uprawnienia, SQL i żądania; działa tylko w `npm run dev` z `TARGET_ENV=local`.
+1. `cp .env.example .env` — set `BETTER_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`).
+   Do this before `docker compose up -d`, because Compose reads the ports from `.env` (`DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`).
+2. `docker compose up -d` — PostgreSQL 16 (`localhost:5432`) and mailpit (UI `http://localhost:8025`, SMTP `localhost:1025`).
+   Change a busy port with `DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT` (then fix `DATABASE_URL` / `SMTP_URL` in `.env` too).
+   On macOS the container also starts next to a local Postgres on `127.0.0.1:5432`, and `localhost:5432` then reaches the local server;
+   `npm create gato-app` moves busy ports on its own and writes them to `.env`.
+3. `npx prisma migrate dev --name init` — creates the first migration and the database schema. The project ships without migrations: commit the `prisma/migrations` directory,
+   because `npx prisma migrate deploy` (Railway, the `migrate` service in self-hosting) only applies existing migrations and reports "No pending migrations" without them.
+4. `npm run admin:create -- --email <email>` — creates the administrator and the first organization.
+   Without `--password` the password is generated and printed once. Options: `--password`, `--name`, `--org-name`, `--yes`,
+   `--role admin|superadmin` (default `admin`; `superadmin` is the Web Amigos service account). The script never lowers a role.
+5. `npm run dev` — the app on `http://localhost:3000`. Open it at the address from `APP_URL`: `127.0.0.1` is a different origin and sign-in
+   then fails with `403 INVALID_ORIGIN`. Emails (invitations, password reset) show up in mailpit.
+   The dev console (`Alt+Shift+G`) shows commands, events, permissions, SQL and requests; it runs only in `npm run dev` with `TARGET_ENV=local`.
 
-## Zmienne środowiskowe
+## Environment variables
 
-| Zmienna                         | Opis                                                                    |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| `DATABASE_URL`                  | Połączenie z PostgreSQL                                                 |
-| `BETTER_AUTH_SECRET`            | Sekret better-auth, min. 32 znaki                                       |
-| `APP_URL`                       | Publiczny adres aplikacji (better-auth, linki w mailach)                |
-| `MAIL_PROVIDER`                 | `smtp`, `resend` albo `console`; puste: wykrywanie z danych poniżej     |
-| `RESEND_API_KEY`                | Klucz Resend                                                            |
-| `SMTP_URL`                      | SMTP (dev/e2e: mailpit); ma pierwszeństwo przed Resend                  |
-| `SMTP_HOST`, `SMTP_PORT`, …     | Własny serwer SMTP (zamiast `SMTP_URL`); produkcja wymaga dostawcy      |
-| `EMAIL_FROM`                    | Nadawca maili                                                           |
-| `AUTH_PUBLIC_SIGNUP`            | `true` — publiczna rejestracja; domyślnie `false` (tylko z zaproszenia) |
-| `MULTI_ORG`                     | `true` — wiele organizacji i `OrgSwitcher`; domyślnie `false`           |
-| `ADMIN_IMPERSONATION`           | `true` — admin klienta może podszyć się pod zwykłego użytkownika        |
-| `IMPERSONATION_SESSION_SECONDS` | Długość sesji podszycia w sekundach (60 do 28800, domyślnie 1800)       |
-| `IMPERSONATION_NOTIFY`          | `true`: mail do użytkownika o podszyciu; domyślnie `false`              |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Domyślne wartości dla `admin:create` (opcjonalne)                       |
-| `LOG_LEVEL`                     | Poziom logowania: `debug`, `info` (domyślny), `warn`, `error`, `silent` |
-| `LOG_FORMAT`                    | `pretty`, `json`, `none`; domyślny zależy od `TARGET_ENV` i OTLP        |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`   | Eksport logów OpenTelemetry (opcjonalne)                                |
-| `TARGET_ENV`                    | Gdzie działa aplikacja (`local`, `production`, …); puste: z `NODE_ENV`  |
-| `GATO_DEVTOOLS`                 | Konsola deweloperska; puste: włączona przy `TARGET_ENV=local` w dev     |
-| `REDIS_URL`                     | Redis dla limitu logowań wspólnego dla replik (opcjonalne)              |
+| Variable                        | Description                                                                   |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | PostgreSQL connection                                                         |
+| `BETTER_AUTH_SECRET`            | better-auth secret, at least 32 characters                                    |
+| `APP_URL`                       | Public app URL (better-auth, links in emails)                                 |
+| `MAIL_PROVIDER`                 | `smtp`, `resend` or `console`; empty: detected from the settings below        |
+| `RESEND_API_KEY`                | Resend key                                                                    |
+| `SMTP_URL`                      | SMTP (dev/e2e: mailpit); takes precedence over Resend                         |
+| `SMTP_HOST`, `SMTP_PORT`, …     | Your own SMTP server (instead of `SMTP_URL`); production needs a provider     |
+| `EMAIL_FROM`                    | Email sender                                                                  |
+| `AUTH_PUBLIC_SIGNUP`            | `true`: public sign-up; default `false` (invitation only)                     |
+| `MULTI_ORG`                     | `true`: many organizations and `OrgSwitcher`; default `false`                 |
+| `ADMIN_IMPERSONATION`           | `true`: a client admin can impersonate a regular user                         |
+| `IMPERSONATION_SESSION_SECONDS` | Impersonation session length in seconds (60 to 28800, default 1800)           |
+| `IMPERSONATION_NOTIFY`          | `true`: email the user about impersonation; default `false`                   |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Default values for `admin:create` (optional)                                  |
+| `LOG_LEVEL`                     | Log level: `debug`, `info` (default), `warn`, `error`, `silent`               |
+| `LOG_FORMAT`                    | `pretty`, `json`, `none`; the default depends on `TARGET_ENV` and OTLP        |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`   | OpenTelemetry log export (optional)                                           |
+| `TARGET_ENV`                    | Where the app runs (`local`, `production`, …); empty: derived from `NODE_ENV` |
+| `GATO_DEVTOOLS`                 | Dev console; empty: on with `TARGET_ENV=local` in dev                         |
+| `REDIS_URL`                     | Redis for a sign-in rate limit shared across replicas (optional)              |
 
-Zmienne modułów są dopisywane przez `gato generate` w regionie `# gato:modules:start/end` pliku `.env.example`.
+Module variables are appended by `gato generate` in the `# gato:modules:start/end` region of `.env.example`.
 
-## Komendy
+## Commands
 
 ```bash
-npm run verify        # lint, typecheck, testy, build, turbo (zadania `test`, `typecheck` i `lint` w workspace; bez pakietów nic nie robi), testy hooków i `gato doctor --files`
+npm run verify        # lint, typecheck, tests, build, turbo (the `test`, `typecheck` and `lint` tasks in workspaces; does nothing without packages), hook tests and `gato doctor --files`
 npm test              # Vitest
-npm run test:e2e      # build + Playwright (wymaga docker compose up -d)
-npm run gato -- generate   # odśwież pliki generowane przez gato
+npm run test:e2e      # build + Playwright (needs docker compose up -d)
+npm run gato -- generate   # refresh the files generated by gato
 ```
 
 ### E2E
 
-`npm run test:e2e` buduje aplikację i uruchamia dwa serwery standalone (`node .next/standalone/server.js`) z różnym env:
+`npm run test:e2e` builds the app and starts two standalone servers (`node .next/standalone/server.js`) with different env:
 
-- projekt `core-auth` — port `E2E_CORE_PORT` (3000), `MULTI_ORG=false`, `AUTH_PUBLIC_SIGNUP=false`;
-- projekt `multi-org` — port `E2E_MULTI_ORG_PORT` (3001), `MULTI_ORG=true`, `AUTH_PUBLIC_SIGNUP=true`.
+- project `core-auth`: port `E2E_CORE_PORT` (3000), `MULTI_ORG=false`, `AUTH_PUBLIC_SIGNUP=false`;
+- project `multi-org`: port `E2E_MULTI_ORG_PORT` (3001), `MULTI_ORG=true`, `AUTH_PUBLIC_SIGNUP=true`.
 
-`globalSetup` **czyści bazę** wskazaną przez `DATABASE_URL` (domyślnie `postgresql://postgres:postgres@localhost:${DB_PORT:-5432}/gato_project_e2e`),
-uruchamia `admin:create --yes` i czyści skrzynkę mailpit (`MAILPIT_URL`, domyślnie `http://localhost:8025`).
-Reset odbywa się tylko wtedy, gdy nazwa bazy kończy się na `_e2e` — inaczej `globalSetup` przerywa test.
-`docker compose up -d` uruchamia tylko serwer Postgres (i mailpit) — nie zakłada bazy `gato_project_e2e`.
-Tworzy ją Prisma (`prisma db push` / `prisma migrate reset`) przy pierwszym uruchomieniu `globalSetup`:
+`globalSetup` **wipes the database** named by `DATABASE_URL` (default `postgresql://postgres:postgres@localhost:${DB_PORT:-5432}/gato_project_e2e`),
+runs `admin:create --yes` and clears the mailpit inbox (`MAILPIT_URL`, default `http://localhost:8025`).
+The reset happens only when the database name ends with `_e2e`; otherwise `globalSetup` aborts the run.
+`docker compose up -d` starts only the Postgres server (and mailpit); it does not create the `gato_project_e2e` database.
+Prisma creates it (`prisma db push` / `prisma migrate reset`) on the first `globalSetup` run:
 
 ```bash
 docker compose up -d
@@ -94,43 +94,43 @@ npm run test:e2e
 
 ## Railway
 
-1. Utwórz projekt z usługą PostgreSQL i usługą aplikacji z tego repozytorium. Build: `Dockerfile` (`railway.toml`).
-2. Ustaw zmienne: `DATABASE_URL` (referencja do Postgresa), `BETTER_AUTH_SECRET`, `APP_URL`
-   (publiczny adres), `RESEND_API_KEY`, `EMAIL_FROM`, `AUTH_PUBLIC_SIGNUP`, `MULTI_ORG`.
-3. Zacommituj katalog `prisma/migrations` — przed każdym wdrożeniem Railway uruchamia `node_modules/.bin/prisma migrate deploy`.
+1. Create a project with a PostgreSQL service and an app service from this repository. Build: `Dockerfile` (`railway.toml`).
+2. Set the variables: `DATABASE_URL` (a reference to Postgres), `BETTER_AUTH_SECRET`, `APP_URL`
+   (the public address), `RESEND_API_KEY`, `EMAIL_FROM`, `AUTH_PUBLIC_SIGNUP`, `MULTI_ORG`.
+3. Commit the `prisma/migrations` directory: before every deployment Railway runs `node_modules/.bin/prisma migrate deploy`.
    Healthcheck: `/api/healthcheck`.
-4. Po pierwszym wdrożeniu utwórz administratora:
+4. After the first deployment create the administrator:
 
    ```bash
    railway run npm run admin:create -- --email <email>
    ```
 
-   `railway run` uruchamia skrypt **na Twoim komputerze** ze zmiennymi z Railway, więc `DATABASE_URL` musi być
-   osiągalny z zewnątrz (publiczny URL Postgresa, np. `DATABASE_PUBLIC_URL`), a nie wewnętrzny adres `*.railway.internal`:
+   `railway run` runs the script **on your computer** with the variables from Railway, so `DATABASE_URL` must be
+   reachable from outside (the public Postgres URL, e.g. `DATABASE_PUBLIC_URL`), not the internal `*.railway.internal` address:
 
    ```bash
    railway run sh -c 'DATABASE_URL="$DATABASE_PUBLIC_URL" npm run admin:create -- --email <email>'
    ```
 
-5. Konta przy przekazaniu aplikacji: Web Amigos dostaje `--role superadmin`, zleceniodawca domyślne `admin`.
-   Konta superadmina może zmienić lub usunąć tylko superadmin, więc po okresie wsparcia usuwamy je sami.
+5. Accounts at handover: Web Amigos gets `--role superadmin`, the client gets the default `admin`.
+   Only a superadmin can change or remove a superadmin account, so we remove ours ourselves after the support period.
 
-## Moduły GatoJS
+## GatoJS modules
 
 ```bash
-npm run gato -- list                       # zainstalowane moduły i dostępne w GatoJS
-npm run gato -- add <moduł>                # dodaj moduł z GatoJS
-npm run gato -- remove <moduł> [--force]   # usuń moduł (--force: także pliki zmienione lokalnie)
+npm run gato -- list                       # installed modules and those available in GatoJS
+npm run gato -- add <module>                # add a module from GatoJS
+npm run gato -- remove <module> [--force]   # remove a module (--force: also locally changed files)
 ```
 
-- `add` i `list` pobierają GatoJS z repozytorium `webamigos/gatojs`, więc wymagają dostępu do niego (zalogowany `git`). Źródło można zmienić opcją `--source <url|ścieżka>` albo zmienną `GATO_SOURCE`: dozwolone są `https://`, `ssh://`, `file://`, `git@` i ścieżka lokalna.
-- `add` i `remove` domyślnie uruchamiają `npm install`; opcja `--no-install` to pomija.
-- Po `add` i `remove` zmienia się schemat bazy: utwórz i zacommituj migrację (`npx prisma migrate dev --name <nazwa>`).
-- Moduły z usługami wymagają osobnego profilu lub dodatkowego procesu:
-  - jeśli masz moduł `storage` z magazynem S3, uruchom `docker compose --profile s3 up -d`;
-  - jeśli masz moduł `jobs`, worker działa jako osobny proces: zbuduj go skryptem `worker:build` i uruchom skryptem `worker:start` w drugim terminalu (oba skrypty są w `package.json` modułu); strona administratora to `/admin/jobs` (globalny admin), a `npm run gato -- doctor --jobs` sprawdza Redisa i workera. Szczegóły: https://docs.gatojs.com/modules/jobs
-- Moduły projektu (funkcje napisane w projekcie) są w `projectModules` w `.gato/state.json`; `remove` ich nie usuwa.
+- `add` and `list` fetch GatoJS from the `webamigos/gatojs` repository, so they need access to it (a signed-in `git`). Change the source with `--source <url|path>` or the `GATO_SOURCE` variable: `https://`, `ssh://`, `file://`, `git@` and a local path are allowed.
+- `add` and `remove` run `npm install` by default; `--no-install` skips it.
+- `add` and `remove` change the database schema: create and commit a migration (`npx prisma migrate dev --name <name>`).
+- Modules with services need a separate profile or an extra process:
+  - if you have the `storage` module with S3 storage, run `docker compose --profile s3 up -d`;
+  - if you have the `jobs` module, the worker runs as a separate process: build it with the `worker:build` script and start it with the `worker:start` script in a second terminal (both scripts are in the module's `package.json`); the admin page is `/admin/jobs` (global admin), and `npm run gato -- doctor --jobs` checks Redis and the worker. Details: https://docs.gatojs.com/modules/jobs
+- Project modules (features written in the project) are in `projectModules` in `.gato/state.json`; `remove` does not delete them.
 
 ## GatoJS
 
-Kod rdzenia i modułów pochodzi z GatoJS (`.gato/state.json`); poprawki ogólne zgłaszaj do repo `webamigos/gatojs`.
+Core and module code comes from GatoJS (`.gato/state.json`); send general fixes to the `webamigos/gatojs` repo.
