@@ -78,7 +78,7 @@ export default defineMessageOverrides({
 });
 ```
 
-- Keys are the paths in `src/app/messages/{pl,en}.json` and `src/features/<module>/i18n/{pl,en}.json`; email copy is under `<module>.emails.<name>` (for example `auth.emails.password-reset.subject`, and `auth.emails.password-reset.intro` for the body). The list of keys is the "Messages" section of `EXTENSION_POINTS.md`; a typo fails `npm run typecheck`, and editors autocomplete the keys.
+- Keys are the paths in `src/app/messages/<locale>.json` and `src/features/<module>/i18n/<locale>.json` (locales: `.gato/state.json` `locales`; GatoJS itself: `pl` and `en`); email copy is under `<module>.emails.<name>` (for example `auth.emails.password-reset.subject`, and `auth.emails.password-reset.intro` for the body). The list of keys is the "Messages" section of `EXTENSION_POINTS.md`; a typo fails `npm run typecheck`, and editors autocomplete the keys.
 - Values are ICU messages. An override may use only the placeholders and rich-text tags the original has; quote a literal apostrophe or brace with ICU quoting (`'{'`, `''`). A wrong key, locale, placeholder or syntax fails when messages load; a subject must not contain a line break.
 - Overrides of a module you disabled are ignored, not an error.
 - Never eject a JSON message file to change copy: an eject turns every later `gato update` into a three-way merge. A key renamed or removed by a GatoJS release is listed under "Message keys" in its release note and shows up as a `tsc` error in this file.
