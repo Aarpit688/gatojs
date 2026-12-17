@@ -38,6 +38,7 @@ vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("@/env", () => ({ env: mockEnv }));
+vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("@/shared/lib/auth/org-context", () => {
   class NoOrganizationError extends Error {}
   return { NoOrganizationError, getOrgContext: mockGetOrgContext };

@@ -36,6 +36,7 @@ vi.mock("@/env", () => ({
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Gato Project", slug: "gato-project" },
 }));
+vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("@/server-registry.generated", async () => {
   const { messageRegistry } = await import("@/test/message-registry");
   return {

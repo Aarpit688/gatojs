@@ -14,7 +14,7 @@ const readJson = (relative: string) =>
 describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
   "seed files in the repository",
   () => {
-    it("gato/gato.json declares README.md, src/theme.css and the legal config and content as seed files", () => {
+    it("gato/gato.json declares README.md, src/theme.css, the legal config and content, src/gato.config.ts, src/gato.next.ts, src/gato.fonts.ts and src/gato.proxy.ts as seed files", () => {
       expect(readJson("gato/gato.json").seedFiles).toEqual([
         "README.md",
         "src/theme.css",
@@ -24,7 +24,17 @@ describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
         "src/features/legal/content/terms.en.tsx",
         "src/features/legal/content/privacy.pl.tsx",
         "src/features/legal/content/privacy.en.tsx",
+        "src/gato.config.ts",
+        "src/gato.next.ts",
+        "src/gato.fonts.ts",
+        "src/gato.proxy.ts",
       ]);
+    });
+
+    it("src/gato.proxy.ts exists in the repository", () => {
+      expect(fs.existsSync(path.join(repoRoot, "src/gato.proxy.ts"))).toBe(
+        true,
+      );
     });
 
     it("gato/modules/legal.json owns the legal seed files through its glob", () => {
@@ -44,6 +54,12 @@ describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
       ]) {
         expect(fs.existsSync(path.join(repoRoot, seed)), seed).toBe(true);
       }
+    });
+
+    it("gato/modules/core.json owns src/gato.proxy.ts", () => {
+      expect(readJson("gato/modules/core.json").files).toContain(
+        "src/gato.proxy.ts",
+      );
     });
 
     it("gato/modules/core.json owns src/theme.css", () => {

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { project } from "@/shared/config/project";
+import { appName } from "@/shared/lib/app/identity";
 import { auth } from "@/shared/lib/auth";
 import { ORG_ROLES, USER_ROLES } from "@/shared/lib/auth/roles";
 import { roleFromStored } from "@/shared/lib/auth/admin-guard";
@@ -217,7 +218,7 @@ export async function adminCreate(
   try {
     const organization = await ensureOrganizationOwner(
       user.userId,
-      options.orgName ?? project.name,
+      options.orgName ?? appName(),
     );
     await emitOrganizationCreated(user.userId, organization);
     await emitOwnerMemberAdded(user.userId, organization);

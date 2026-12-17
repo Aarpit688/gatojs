@@ -127,11 +127,12 @@ describe("defineContribution", () => {
 });
 
 describe("coreSlotDefinitions", () => {
-  it("declares app.header.actions, app.root and app.sidebar.footer as server slots, in this order", () => {
+  it("declares app.header.actions, app.root and app.sidebar.footer as server slots and app.user-menu as a client slot, in this order", () => {
     expect(coreSlotDefinitions).toEqual([
       { id: "app.header.actions", kind: "server" },
       { id: "app.root", kind: "server" },
       { id: "app.sidebar.footer", kind: "server" },
+      { id: "app.user-menu", kind: "client" },
     ]);
   });
 

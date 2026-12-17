@@ -1,13 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import { test } from "@fast-check/vitest";
-import { DEFAULT_NEXT_PATH, safeNextPath } from "../safe-next-path";
+
+vi.mock("@/gato.config", () => ({ default: {} }));
+
+import { safeNextPath } from "../safe-next-path";
 
 describe("safeNextPath", () => {
-  it("exposes /dashboard as the default path", () => {
-    expect(DEFAULT_NEXT_PATH).toBe("/dashboard");
-  });
-
   it.each([
     "/accept-invitation/abc",
     "/dashboard?tab=1",

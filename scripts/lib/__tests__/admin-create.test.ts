@@ -131,6 +131,8 @@ vi.mock("@/shared/lib/auth", () => ({ auth: mockAuth }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Test Projekt", slug: "test-projekt" },
 }));
+const gatoConfigFile = vi.hoisted(() => ({}) as Record<string, unknown>);
+vi.mock("@/gato.config", () => ({ default: gatoConfigFile }));
 
 const { emitted, memberAdded, transaction, steps, setupHooks } = vi.hoisted(
   () => ({
@@ -348,6 +350,48 @@ describe("adminCreate partial failure and slug fallback", () => {
     const r = await adminCreate({ email: "h@x.pl", ...yes });
     expect(r.createdUser).toBe(false);
     expect(db.users).toHaveLength(1);
+  });
+});
+
+describe("adminCreate default organization name from app.name", () => {
+  beforeEach(() => {
+    db.users.length = 0;
+    db.orgs.length = 0;
+    db.members.length = 0;
+    db.seq = 0;
+    delete gatoConfigFile.app;
+  });
+
+  async function adminCreateWithAppName(
+    options: Omit<AdminCreateOptions, "interactive">,
+  ) {
+    gatoConfigFile.app = { name: "Acme" };
+    vi.resetModules();
+    const fresh = await import("../admin-create");
+    return fresh.adminCreate({ interactive: true, ...options });
+  }
+
+  it("without --org-name the organization is named after app.name", async () => {
+    await adminCreateWithAppName({ email: "a@x.pl", ...yes });
+
+    expect(db.orgs).toHaveLength(1);
+    expect(db.orgs[0]).toMatchObject({ name: "Acme", slug: "acme" });
+  });
+
+  it("--org-name still wins over app.name", async () => {
+    await adminCreateWithAppName({
+      email: "a@x.pl",
+      orgName: "Globex",
+      ...yes,
+    });
+
+    expect(db.orgs[0]).toMatchObject({ name: "Globex", slug: "globex" });
+  });
+
+  it("an empty slug still falls back to project.slug, not to app.name", async () => {
+    await adminCreateWithAppName({ email: "a@x.pl", orgName: "!!!", ...yes });
+
+    expect(db.orgs[0].slug).toBe("test-projekt");
   });
 });
 

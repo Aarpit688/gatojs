@@ -35,6 +35,7 @@ vi.mock("@/env", () => ({ env: envMock }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Acme App", slug: "acme-app" },
 }));
+vi.mock("@/gato.config", () => ({ default: {} }));
 
 type Mail = typeof import("@/shared/lib/mail");
 type Emails = typeof import("@/shared/lib/mail/emails");

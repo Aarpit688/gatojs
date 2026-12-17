@@ -12,11 +12,14 @@ import { locales, type Locale } from "@/i18n/config";
 import type { OrgRole } from "@/shared/lib/auth/roles";
 import { normalizeKey } from "@/shared/lib/redaction/sensitive-keys";
 import { isIanaTimeZone } from "@/shared/lib/timezone";
+import { isHttpsUrlOrRootPath } from "./config-urls";
 import type {
   ModuleDef,
   ModuleNavItem,
   ModulePermission,
 } from "./define-module";
+import { appProblems, type GatoApp } from "./gato-config-app";
+import { securityProblems, type GatoSecurity } from "./gato-config-security";
 
 export interface GatoNavOverride {
   order?: number;
@@ -98,6 +101,8 @@ export interface GatoConfig {
   logging?: GatoLogging;
   modules?: Record<string, GatoModuleConfig>;
   branding?: GatoBranding;
+  app?: GatoApp;
+  security?: GatoSecurity;
 }
 
 type CatalogKeyedMap<K extends string, V> = [K] extends [never]
@@ -246,9 +251,7 @@ const EMAIL_FOOTER_MAX_LENGTH = 300;
 
 function emailLogoProblems(logo: GatoEmailLogo): string[] {
   const problems: string[] = [];
-  const isHttps = logo.src.startsWith("https://");
-  const isPath = logo.src.startsWith("/") && !logo.src.startsWith("//");
-  if (!isHttps && !isPath) {
+  if (!isHttpsUrlOrRootPath(logo.src)) {
     problems.push(
       `branding.email.logo.src: must be an https:// URL or start with a single "/": ${logo.src}`,
     );
@@ -406,6 +409,8 @@ export function gatoConfigProblems(
     ...timezoneProblems(config),
     ...brandingProblems(config),
     ...loggingProblems(config),
+    ...appProblems(modules, config),
+    ...securityProblems(config),
   ];
 }
 
