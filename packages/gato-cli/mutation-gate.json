@@ -26,20 +26,6 @@
     {
       "file": "src/manifest/schema.ts",
       "mutator": "ObjectLiteral",
-      "original": "{\n    message: 'locales must include \"pl\"',\n  }",
-      "replacement": "{}",
-      "reason": "message only: rejecting locales without pl is tested; the message text is not a contract"
-    },
-    {
-      "file": "src/manifest/schema.ts",
-      "mutator": "StringLiteral",
-      "original": "'locales must include \"pl\"'",
-      "replacement": "\"\"",
-      "reason": "message only: rejecting locales without pl is tested; the message text is not a contract"
-    },
-    {
-      "file": "src/manifest/schema.ts",
-      "mutator": "ObjectLiteral",
       "original": "{\n    message: \"locales must not contain duplicates\",\n  }",
       "replacement": "{}",
       "reason": "message only: rejecting duplicates is tested; the message text is not a contract"
@@ -386,6 +372,13 @@
       "original": "{\n    return false;\n  }",
       "replacement": "{}",
       "reason": "equivalent: every caller of exists() uses the result only as a truthy or falsy value, so undefined and false behave the same"
+    },
+    {
+      "file": "src/manifest/schema.ts",
+      "mutator": "StringLiteral",
+      "original": "\"pl\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: unreachable fallback; locales are non-empty after localesSchema.min(1) in every caller, so locales[0] ?? \"pl\" never uses \"pl\""
     }
   ]
 }

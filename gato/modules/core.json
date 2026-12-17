@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.71.0",
+  "version": "0.72.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -58,6 +58,8 @@
     "stryker.config.json",
     "stryker.integration.config.json",
     "tsconfig.json",
+    "tsconfig.app.json",
+    "tsconfig.test.json",
     "turbo.json",
     "vitest.config.ts",
     "vitest.integration.config.ts",

@@ -1,3 +1,5 @@
+import { localeIdentifier } from "../manifest/locale-code.js";
+
 export type RegistryModule = {
   name: string;
   hasModuleTs: boolean;
@@ -18,7 +20,7 @@ export type RegistryModule = {
   hasMailAttachments: boolean;
   version: string;
   hasComponents: boolean;
-  locales: string[];
+  locales: readonly string[];
 };
 
 export function generatedHeader(): string {
@@ -54,7 +56,8 @@ const COMPONENT_OVERRIDES_MODULE = "@/shared/lib/modules/component-overrides";
 const COMMANDS_MODULE = "@/shared/lib/commands/define-command";
 const DATA_MODULES_IMPORT =
   'import { modules } from "@/modules.data.generated";';
-const LOCALE_TYPE_IMPORT = 'import type { Locale } from "@/i18n/config";';
+const LOCALE_TYPE_IMPORT =
+  'import type { MessageLocale } from "@/i18n/messages.generated";';
 const MESSAGE_LOADER_TYPE =
   "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };";
 const PROJECT_MESSAGES_LOADER =
@@ -149,21 +152,25 @@ function isIdentifier(name: string): boolean {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
 }
 
+function localeKey(locale: string): string {
+  return isIdentifier(locale) ? locale : `"${locale}"`;
+}
+
 function messageBlock(
   modules: RegistryModule[],
-  locales: ("pl" | "en")[],
+  locales: readonly string[],
   hasGatoMessages: boolean,
 ): string[] {
   const withMessages = modules.filter((m) => hasConfiguredLocale(m, locales));
   return [
     MESSAGE_LOADER_TYPE,
-    "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {",
+    "export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {",
     ...locales.map(
       (locale) =>
-        `  ${locale}: () => import("@/app/messages/${locale}.json").then((m) => m.default),`,
+        `  ${localeKey(locale)}: () => import("@/app/messages/${locale}.json").then((m) => m.default),`,
     ),
     "};",
-    "export const moduleMessages: Record<Locale, MessageLoader[]> = {",
+    "export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {",
     ...locales.flatMap((locale) => {
       const loaders = modules
         .filter((m) => m.locales.includes(locale))
@@ -174,9 +181,9 @@ function messageBlock(
           ),
         );
       return loaders.length === 0
-        ? [`  ${locale}: [],`]
+        ? [`  ${localeKey(locale)}: [],`]
         : [
-            `  ${locale}: enabledEntries<MessageLoader>([`,
+            `  ${localeKey(locale)}: enabledEntries<MessageLoader>([`,
             ...loaders.map((l) => `    ${l},`),
             "  ], gatoConfig),",
           ];
@@ -191,8 +198,7 @@ export function renderMessagesType(
   features: RegistryModule[],
   locales: readonly string[],
 ): string {
-  const suffix = (locale: string) =>
-    `${locale.charAt(0).toUpperCase()}${locale.slice(1)}`;
+  const suffix = localeIdentifier;
   const property = (m: RegistryModule) =>
     isIdentifier(m.name) ? m.name : `"${m.name}"`;
   const perLocale = locales.map((locale) => ({
@@ -211,9 +217,9 @@ export function renderMessagesType(
     features: withMessages,
   }: (typeof perLocale)[number]) =>
     withMessages.length === 0
-      ? [`  ${locale}: typeof ${core};`]
+      ? [`  ${localeKey(locale)}: typeof ${core};`]
       : [
-          `  ${locale}: typeof ${core} & {`,
+          `  ${localeKey(locale)}: typeof ${core} & {`,
           ...withMessages.map(
             ({ module, typeName }) =>
               `    ${property(module)}: typeof ${typeName};`,
@@ -233,17 +239,21 @@ export function renderMessagesType(
     "export type GatoMessages = {",
     ...perLocale.flatMap(localeType),
     "};",
+    "export type MessageLocale = keyof GatoMessages;",
     "",
   ].join("\n");
 }
 
-export function renderLocales(locales: ("pl" | "en")[]): string {
-  return `${generatedHeader()}\nexport const locales = ${array(locales.map((l) => `"${l}"`))} as const;\n`;
+export function renderLocales(
+  locales: readonly string[],
+  defaultLocale: string,
+): string {
+  return `${generatedHeader()}\nexport const locales = ${array(locales.map((l) => `"${l}"`))} as const;\nexport const defaultLocale = "${defaultLocale}";\n`;
 }
 
 export function renderRegistry(
   modules: RegistryModule[],
-  locales: ("pl" | "en")[],
+  locales: readonly string[],
   options: RenderRegistryOptions = { hasGatoConfig: false },
 ): {
   data: string;

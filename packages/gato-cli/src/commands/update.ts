@@ -1,3 +1,9 @@
+import { applyLocaleFill, type PlannedWrite } from "../locales/files.js";
+import {
+  filledReport,
+  planProjectFill,
+  previewReport,
+} from "../locales/project-fill.js";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import {
@@ -424,6 +430,25 @@ function migrationUndo(
   return line === null ? [] : [line];
 }
 
+async function planFillUnlessConflict(
+  projectDir: string,
+  state: GatoState,
+  plan: UpdatePlan,
+): Promise<PlannedWrite[]> {
+  if (plan.files.some((file) => file.action === "conflict")) {
+    return new Array<PlannedWrite>();
+  }
+  return planProjectFill(
+    projectDir,
+    state,
+    new Map(
+      plan.files
+        .filter((file) => file.content !== null)
+        .map((file) => [file.path, (file.content as Buffer).toString("utf8")]),
+    ),
+  );
+}
+
 export async function update(
   options: UpdateOptions,
 ): Promise<{ exitCode: 0 | 1 }> {
@@ -501,8 +526,25 @@ export async function update(
     dryRun: options.dryRun,
   });
   const installing = installingLines(added, target.manifests);
+  const hasConflict = plan.files.some((file) => file.action === "conflict");
+  const undecided = new Set(
+    plan.files
+      .filter((file) => file.action === "needs decision")
+      .map((file) => file.path),
+  );
+  const afterState = nextState(state, target, undecided);
+  const plannedFill = await planFillUnlessConflict(
+    projectDir,
+    afterState,
+    plan,
+  );
   if (options.dryRun) {
-    [...migrationSteps, ...installing, ...report].forEach((line) => log(line));
+    [
+      ...migrationSteps,
+      ...installing,
+      ...report,
+      ...filledReport(previewReport(plannedFill)),
+    ].forEach((line) => log(line));
     return { exitCode: 0 };
   }
 
@@ -523,11 +565,6 @@ export async function update(
       });
     }
   }
-  const undecided = new Set(
-    plan.files
-      .filter((file) => file.action === "needs decision")
-      .map((file) => file.path),
-  );
   const created = await writeUpdate({
     projectDir,
     writes: [
@@ -542,7 +579,7 @@ export async function update(
     afterState: project.legacyPresent
       ? [await fileWrite(projectDir, LEGACY_STATE_PATH, "removed", null)]
       : [],
-    state: nextState(state, target, undecided),
+    state: afterState,
     migrating,
     log,
   });
@@ -556,7 +593,7 @@ export async function update(
       ]
     : [];
 
-  if (plan.files.some((file) => file.action === "conflict")) {
+  if (hasConflict) {
     if (migrating) {
       (await leftoverLines(projectDir)).forEach((line) => log(line));
     }
@@ -566,6 +603,7 @@ export async function update(
     [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
+  const filled = await applyLocaleFill(projectDir, plannedFill);
   try {
     await generate(projectDir);
   } catch (error) {
@@ -581,6 +619,7 @@ export async function update(
       { cause: error },
     );
   }
+  filledReport(filled).forEach((line) => log(line));
   successHints(base, target).forEach((line) => log(line));
   if (migrating) {
     [...(await leftoverLines(projectDir)), ...undoLines].forEach((line) =>

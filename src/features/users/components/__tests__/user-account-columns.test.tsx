@@ -9,7 +9,6 @@ import type {
   SlotComponentLoader,
   SlotComponentProps,
 } from "@/shared/lib/modules/slots";
-import { pl } from "date-fns/locale/pl";
 import { TestIntlProvider } from "@/test/intl";
 import { suspensionMessages } from "./suspension-messages";
 import usersPl from "../../i18n/pl.json";
@@ -75,7 +74,7 @@ const SUPERADMIN_VIEWER = {
 
 const columns = buildUserAccountColumns(
   t,
-  pl,
+  "pl",
   SUPERADMIN_VIEWER,
   null,
   vi.fn(),
@@ -86,7 +85,7 @@ const dataColumns = columns.filter((column) => column.id !== "actions");
 function renderRoleCell(role: string) {
   const roleColumn = buildUserAccountColumns(
     tPl,
-    pl,
+    "pl",
     SUPERADMIN_VIEWER,
     null,
     vi.fn(),
@@ -125,7 +124,7 @@ function renderActionsCell(
 ) {
   const actionsColumn = buildUserAccountColumns(
     tPl,
-    pl,
+    "pl",
     {
       userId: viewer.currentUserId,
       role: viewer.currentUserRole,
@@ -329,7 +328,7 @@ describe("buildUserAccountColumns: contributed columns", () => {
     ];
     const built = buildUserAccountColumns(
       t,
-      pl,
+      "pl",
       SUPERADMIN_VIEWER,
       null,
       vi.fn(),
@@ -355,7 +354,7 @@ describe("buildUserAccountColumns: contributed columns", () => {
     };
     const built = buildUserAccountColumns(
       t,
-      pl,
+      "pl",
       SUPERADMIN_VIEWER,
       null,
       vi.fn(),
@@ -575,4 +574,49 @@ describe("kolumna akcji: row actions of other modules", () => {
       ).toHaveLength(shown ? 1 : 0);
     },
   );
+});
+
+function createdCellText(locale: string): string {
+  const createdColumn = buildUserAccountColumns(
+    t,
+    locale,
+    SUPERADMIN_VIEWER,
+    null,
+    vi.fn(),
+    [],
+    "UTC",
+  ).find((column) => columnIdOf(column) === "createdAt");
+  if (!createdColumn || typeof createdColumn.cell !== "function") {
+    throw new Error("No createdAt column");
+  }
+  const renderCell = createdColumn.cell as (context: {
+    row: { original: UserAccountListItem };
+  }) => ReactNode;
+  const original: UserAccountListItem = {
+    id: "u1",
+    name: "Jan",
+    email: "jan@firma.pl",
+    role: "user",
+    emailVerified: true,
+    createdAt: new Date("2026-03-05T10:00:00Z"),
+    suspended: false,
+    banReason: null,
+    banExpires: null,
+  };
+  const { container } = render(<>{renderCell({ row: { original } })}</>);
+  return container.textContent ?? "";
+}
+
+describe("buildUserAccountColumns: created date in the request locale", () => {
+  it("formats 2026-03-05T10:00:00Z in UTC as 3/5/26 for en", () => {
+    expect(createdCellText("en")).toBe("3/5/26");
+  });
+
+  it("formats 2026-03-05T10:00:00Z in UTC as 5.03.2026 for pl", () => {
+    expect(createdCellText("pl")).toBe("5.03.2026");
+  });
+
+  it("formats 2026-03-05T10:00:00Z in UTC as 05.03.26 for de, a locale with no shipped messages", () => {
+    expect(createdCellText("de")).toBe("05.03.26");
+  });
 });

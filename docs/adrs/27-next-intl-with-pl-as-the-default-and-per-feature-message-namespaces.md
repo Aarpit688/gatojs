@@ -1,6 +1,6 @@
 # ADR-27: next-intl: `pl` is the default, prefix `as-needed`, a feature's message namespace is its directory name
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-99](99-project-locales-are-any-bcp47-codes-with-a-default-in-the-state.md)
 **Date:** 2026-10-26
 **Decided by:** the author of the design doc (§3 and §4.3); the plan 1 executor (ruling R4: the namespace key is the feature directory name)
 
@@ -35,3 +35,5 @@ None recorded.
 ## Sources
 
 - [Design doc](../specs/2026-10-26-wa-kit-design.md) §3 and §4.3; ruling R4 in the [plan 1 handoff](../notes/2026-10-26-plan-1-handoff.md); `AGENTS.md`, "i18n"; commits `b27c07b` and `baeca4e`.
+
+Superseded in part. The `pl, en` list and the fixed default `pl` are replaced by [ADR-99](99-project-locales-are-any-bcp47-codes-with-a-default-in-the-state.md): a project declares any locales and a default in `.gato/state.json`. `localePrefix: "as-needed"` and the per-feature message namespaces stay as written here.

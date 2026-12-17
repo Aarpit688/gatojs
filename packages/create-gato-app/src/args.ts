@@ -1,4 +1,10 @@
 import { parseArgs } from "node:util";
+import {
+  defaultLocaleProblem,
+  listOf,
+  localeCodeProblem,
+  localesProblem,
+} from "./locale-code.js";
 import { isHttpUrl, LOCAL_MINIO_ENDPOINT } from "./questions.js";
 import {
   adminEmailError,
@@ -8,7 +14,7 @@ import {
   titleError,
 } from "./validate.js";
 
-export type Locale = "pl" | "en";
+export { LOCALE_CODE, localeCodeProblem } from "./locale-code.js";
 
 export type StorageProvider = "local" | "s3";
 
@@ -20,7 +26,8 @@ export type CreateCliArgs = {
   gatoVersion: string | null;
   source: string | null;
   modules: string[] | null;
-  locales: Locale[] | null;
+  locales: string[] | null;
+  defaultLocale: string | null;
   title: string | null;
   adminEmail: string | null;
   yes: boolean;
@@ -51,7 +58,8 @@ export const USAGE = [
   "",
   "Answers (asked when missing, defaults with --yes):",
   '  --modules <a,b>              GatoJS modules besides the core ("" = core only)',
-  "  --locales <pl|pl,en>         app locales (pl is required)",
+  "  --locales <codes>            app locales, e.g. en,pl,de (default: en)",
+  "  --default-locale <code>      default locale (default: the first of --locales)",
   "  --title <text>               display name",
   "  --admin-email <email>        first admin's email",
   "  --storage <local|s3>         file storage when a module that stores files is chosen",
@@ -87,8 +95,6 @@ export const USAGE = [
 
 const GATO_VERSION_PATTERN =
   /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
-const LOCALES_ERROR = "--locales: use pl or pl,en (pl is required)";
-const ALLOWED_LOCALES = ["pl", "en"];
 const MISSING_VALUE_MESSAGES: Record<string, string> = {
   "--gato-version": "--gato-version needs a value, e.g. --gato-version 0.1.0",
   "--kit-version": "--gato-version needs a value, e.g. --gato-version 0.1.0",
@@ -121,6 +127,7 @@ const OPTIONS = {
   version: { type: "boolean", short: "v" },
   modules: { type: "string" },
   locales: { type: "string" },
+  "default-locale": { type: "string" },
   title: { type: "string" },
   "admin-email": { type: "string" },
   storage: { type: "string" },
@@ -187,23 +194,30 @@ function parseOptions(argv: string[]) {
   }
 }
 
-function listOf(value: string): string[] {
-  return value
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item !== "");
+function parseLocales(value: string): string[] {
+  const locales = listOf(value);
+  const problem = localesProblem(locales);
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+  return locales;
 }
 
-function parseLocales(value: string): Locale[] {
-  const locales = listOf(value);
-  const valid =
-    locales.includes("pl") &&
-    new Set(locales).size === locales.length &&
-    locales.every((locale) => ALLOWED_LOCALES.includes(locale));
-  if (!valid) {
-    throw new Error(LOCALES_ERROR);
+function parseDefaultLocale(
+  value: string | undefined,
+  locales: string[] | null,
+): string | null {
+  const code = nonEmpty(value, "--default-locale");
+  if (code === null) {
+    return null;
   }
-  return locales as Locale[];
+  const problem =
+    localeCodeProblem(code) ??
+    (locales === null ? null : defaultLocaleProblem(code, locales));
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+  return code;
 }
 
 function nonEmpty(value: string | undefined, flag: string): string | null {
@@ -419,13 +433,16 @@ export function parseCliArgs(argv: string[]): CliArgs {
       "--setup needs npm install and Docker; drop --skip-install/--skip-docker",
     );
   }
+  const locales =
+    values.locales === undefined ? null : parseLocales(values.locales);
   const args: CreateCliArgs = {
     kind: "create",
     target,
     gatoVersion,
     source,
     modules: values.modules === undefined ? null : listOf(values.modules),
-    locales: values.locales === undefined ? null : parseLocales(values.locales),
+    locales,
+    defaultLocale: parseDefaultLocale(values["default-locale"], locales),
     title: parseTitle(values.title),
     adminEmail: checked(
       values["admin-email"],

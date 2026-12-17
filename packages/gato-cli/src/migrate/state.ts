@@ -1,12 +1,12 @@
-import { DEFAULT_KIT_REPO, stateSchema } from "../manifest/schema.js";
-import type { GatoState } from "../manifest/schema.js";
+import { DEFAULT_KIT_REPO, stateObjectSchema } from "../manifest/schema.js";
+import type { z } from "zod";
 
 export const GATO_REPO = "https://github.com/webamigos/gatojs.git";
 const FIRST_GATO_FORMAT = 13;
 const LAST_LEGACY_FORMAT = FIRST_GATO_FORMAT - 1;
 
 export type MigratedState = Omit<
-  GatoState,
+  z.infer<typeof stateObjectSchema>,
   "kitVersion" | "kitRepo" | "kitFormat"
 > & {
   gatoVersion: string;
@@ -23,7 +23,7 @@ function parseJson(raw: string, path: string): unknown {
 }
 
 export function migrateLegacyState(raw: string, path: string): MigratedState {
-  const parsed = stateSchema.safeParse(parseJson(raw, path));
+  const parsed = stateObjectSchema.safeParse(parseJson(raw, path));
   if (!parsed.success) {
     throw new Error(`${path}: ${parsed.error.message}`, {
       cause: parsed.error,
