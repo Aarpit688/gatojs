@@ -142,6 +142,14 @@ describe("label", () => {
     );
   });
 
+  it("throws when a namespace on the key path is null", async () => {
+    const { label } = await loadLabels();
+
+    expect(() => label({ auth: null }, "auth.x")).toThrow(
+      new Error('e2e label: missing message "auth.x"'),
+    );
+  });
+
   it("does not treat inherited object properties as messages", async () => {
     const { label } = await loadLabels();
 
