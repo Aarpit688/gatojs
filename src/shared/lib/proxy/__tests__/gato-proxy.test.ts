@@ -547,6 +547,110 @@ describe("createGatoProxy: a response from before still forwards the nonce to th
   });
 });
 
+describe("createGatoProxy: request headers forwarded with a hook response", () => {
+  it("forwards the original request headers with a plain NextResponse.next(), because Next drops headers missing from the override list", async () => {
+    const { proxy } = harness({ hooks: { before: () => NextResponse.next() } });
+
+    const response = await proxy(
+      new NextRequest("http://localhost:3000/dashboard", {
+        headers: { cookie: "a=1" },
+      }),
+    );
+
+    expect(response.headers.get("x-middleware-request-cookie")).toBe("a=1");
+    expect(overriddenRequestHeaders(response)).toEqual(
+      expect.arrayContaining(["cookie", "x-nonce", "content-security-policy"]),
+    );
+  });
+
+  it("does not list a client report-only policy header that before copied into NextResponse.next()", async () => {
+    const { proxy } = harness({
+      hooks: {
+        before: (request) =>
+          NextResponse.next({
+            request: { headers: new Headers(request.headers) },
+          }),
+      },
+    });
+
+    const response = await proxy(
+      new NextRequest("http://localhost:3000/dashboard", {
+        headers: { "content-security-policy-report-only": "x" },
+      }),
+    );
+
+    expect(overriddenRequestHeaders(response)).not.toContain(
+      "content-security-policy-report-only",
+    );
+    expect(overriddenRequestHeaders(response)).toEqual(
+      expect.arrayContaining(["x-nonce", "content-security-policy"]),
+    );
+  });
+
+  it("does not list a policy header written with a space after the comma", async () => {
+    const { proxy } = harness({
+      hooks: {
+        before: () => {
+          const response = NextResponse.next();
+          response.headers.set(
+            "x-middleware-override-headers",
+            "x-a, content-security-policy-report-only",
+          );
+          response.headers.set("x-middleware-request-x-a", "1");
+          return response;
+        },
+      },
+    });
+
+    const response = await proxy(get("/dashboard"));
+
+    expect(overriddenRequestHeaders(response)).toEqual([
+      "x-a",
+      "x-nonce",
+      "content-security-policy",
+    ]);
+  });
+
+  it("passes the client's headers to intl unchanged, minus the policy headers, when the policy is off", async () => {
+    const { proxy, intlRequests } = harness({
+      config: { security: { csp: { mode: "off" } } },
+    });
+
+    await proxy(
+      new NextRequest("http://localhost:3000/dashboard", {
+        headers: {
+          "accept-language": "en",
+          cookie: "a=1",
+          "x-nonce": "evil",
+          "content-security-policy": "x",
+          "content-security-policy-report-only": "x",
+        },
+      }),
+    );
+
+    expect([...(intlRequests[0]?.headers ?? new Headers())]).toEqual([
+      ["accept-language", "en"],
+      ["cookie", "a=1"],
+    ]);
+  });
+
+  it("leaves a NextResponse.next() from before without an override list when the policy is off", async () => {
+    const { proxy } = harness({
+      config: { security: { csp: { mode: "off" } } },
+      hooks: { before: () => NextResponse.next() },
+    });
+
+    const response = await proxy(
+      new NextRequest("http://localhost:3000/dashboard", {
+        headers: { cookie: "a=1" },
+      }),
+    );
+
+    expect(response.headers.get("x-middleware-override-headers")).toBeNull();
+    expect(response.headers.get("x-middleware-request-cookie")).toBeNull();
+  });
+});
+
 describe("createGatoProxy: client-sent nonce and policy headers never reach the page", () => {
   const spoofed = () =>
     new NextRequest("http://localhost:3000/dashboard", {
