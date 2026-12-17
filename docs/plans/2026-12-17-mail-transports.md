@@ -507,7 +507,7 @@ Seams:
 
 - `docs/adrs/102-mail-transports-are-module-files-selected-by-mail-provider.md` (new): "Mail transports are module files selected by `MAIL_PROVIDER`; vendor adapters ship as modules", including Resend as `mail-resend`, links to ADR-18, ADR-64, ADR-93, ADR-96; row in `docs/adrs/README.md`.
 - `AGENTS.md` Task Router "Mail" row: adds `mail-transport.ts` (`defineMailTransport`, `MAIL_PROVIDER=<id>`) and the modules `mail-resend`, `mail-ses`.
-- `.agents/skills/gato-extend/SKILL.md`: row "send mail through another provider" -> mail transport, `mailTransport = defineMailTransport({ id, send, detectFrom? })` in `src/features/<x>/mail-transport.ts`; worker-safe; variables in the module `env.ts`; throw `MailTransportError({ permanent: true })` for failures a retry cannot fix; test with `mailTransportMessage()` and `useMailTransport()`.
+- `.agents/skills/gato-extend/SKILL.md`: row "send mail through another provider" -> mail transport, `mailTransport = defineMailTransport({ id, send, detectFrom? })` in `src/features/<x>/mail-transport.ts`; worker-safe; variables in the module `env.ts`; throw `new MailTransportError("rejected", { permanent: true })` for failures a retry cannot fix; test with `mailTransportMessage()` and `useMailTransport()`.
 - `.agents/skills/gato-new-module/SKILL.md`: the file list gains `mail-transport.ts`; the "Send an email" section keeps "never import nodemailer" and points transport authors to `buildRawMailMessage`.
 
 ### Behaviors
