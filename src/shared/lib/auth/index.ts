@@ -149,6 +149,7 @@ export const auth = betterAuth({
     enabled: true,
     autoSignIn: false,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
+    revokeSessionsOnPasswordReset: true,
     async sendResetPassword({ user, url }, request) {
       await sendCoreMail(request, (mail, emails, locale) =>
         mail.sendEmail({
