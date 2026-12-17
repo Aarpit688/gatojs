@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.117.0",
+  "gatoVersion": "0.117.1",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 19,
   "project": {
@@ -94,10 +94,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.72.0",
+      "version": "0.72.1",
       "manifest": {
         "name": "core",
-        "version": "0.72.0",
+        "version": "0.72.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -230,7 +230,7 @@
           "@prisma/adapter-pg": "^7.4.2",
           "@prisma/client": "^7.4.2",
           "@react-email/components": "^1.0.11",
-          "@react-email/render": "^2.3.1",
+          "@react-email/render": "^2.3.2",
           "@react-email/tailwind": "^2.0.7",
           "@tanstack/react-table": "^8.21.3",
           "better-auth": "^1.7.29",
@@ -242,16 +242,16 @@
           "intl-messageformat": "^12.2.1",
           "ioredis": "6.1.1",
           "lucide-react": "^0.577.0",
-          "next": "16.5.0",
-          "next-intl": "^4.16.3",
+          "next": "16.5.1",
+          "next-intl": "^4.17.2",
           "next-themes": "^0.4.6",
-          "nodemailer": "^10.6.3",
+          "nodemailer": "^10.6.7",
           "pg": "^8.20.0",
           "prisma": "^7.4.2",
           "react": "19.3.1",
           "react-dom": "19.3.1",
-          "react-hook-form": "^7.92.0",
-          "resend": "^6.41.0",
+          "react-hook-form": "^7.93.0",
+          "resend": "^6.44.0",
           "server-only": "^0.0.1",
           "shadcn": "^4.24.1",
           "sonner": "^2.0.7",
@@ -348,10 +348,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.13.0",
+      "version": "0.13.1",
       "manifest": {
         "name": "jobs",
-        "version": "0.13.0",
+        "version": "0.13.1",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "requiresCore": ">=0.71.0",
@@ -367,7 +367,7 @@
         "dependencies": {
           "@bull-board/api": "9.14.0",
           "@bull-board/express": "9.14.0",
-          "bullmq": "6.7.12",
+          "bullmq": "6.7.14",
           "cron-parser": "5.10.7",
           "express": "5.3.0",
           "ioredis": "6.1.1"
@@ -486,10 +486,10 @@
       "files": {}
     },
     "storage": {
-      "version": "0.3.0",
+      "version": "0.3.1",
       "manifest": {
         "name": "storage",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "description": "Object storage for other modules: local disk or S3, no UI",
         "requires": [],
         "requiresCore": ">=0.66.0",
@@ -500,7 +500,7 @@
           "ci/storage.integration-steps.yml"
         ],
         "dependencies": {
-          "@aws-sdk/client-s3": "^3.1184.0"
+          "@aws-sdk/client-s3": "^3.1189.0"
         },
         "devDependencies": {},
         "env": [
