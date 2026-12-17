@@ -10,12 +10,23 @@ const { mockPrisma } = vi.hoisted(() => ({
   },
 }));
 
+const projectLocales = vi.hoisted(() => ({
+  defaultLocale: "pl" as "pl" | "en",
+}));
+
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
-vi.mock("@/server-registry.generated", () => ({
+vi.mock("@/server-registry.generated", async () => ({
+  ...(await import("@/test/message-registry")).messageRegistry(),
   gatoConfig: {},
   auditSinks: [],
   moduleEvents: [],
   moduleSubscribers: [],
+}));
+vi.mock("@/i18n/locales.generated", () => ({
+  locales: ["pl", "en"],
+  get defaultLocale() {
+    return projectLocales.defaultLocale;
+  },
 }));
 
 import {
@@ -31,6 +42,7 @@ async function seedOrg(name: string) {
 
 describe("resolveSignupMembership", () => {
   beforeEach(() => {
+    projectLocales.defaultLocale = "pl";
     mockPrisma.organization.findFirst.mockResolvedValue(null);
     mockPrisma.invitation.findFirst.mockResolvedValue(null);
   });
@@ -79,6 +91,44 @@ describe("resolveSignupMembership", () => {
       role: "owner",
     });
     expect(mockPrisma.organization.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("MULTI_ORG=true names the new organization from the English message when the default locale is en", async () => {
+    projectLocales.defaultLocale = "en";
+
+    expect(
+      await resolveSignupMembership({
+        multiOrg: true,
+        invitationId: null,
+        userName: "Ann",
+      }),
+    ).toEqual({
+      action: "create",
+      organizationName: "Ann's organization",
+      role: "owner",
+    });
+  });
+
+  it("MULTI_ORG=true names the new organization from the Polish message when the default locale is pl", async () => {
+    expect(
+      await resolveSignupMembership({
+        multiOrg: true,
+        invitationId: null,
+        userName: "Ann",
+      }),
+    ).toMatchObject({ organizationName: "Ann — organizacja" });
+  });
+
+  it("MULTI_ORG=true keeps message syntax in the user name as plain text", async () => {
+    projectLocales.defaultLocale = "en";
+
+    expect(
+      await resolveSignupMembership({
+        multiOrg: true,
+        invitationId: null,
+        userName: "Ann {name} '#",
+      }),
+    ).toMatchObject({ organizationName: "Ann {name} '#'s organization" });
   });
 
   it.each([true, false])(
