@@ -99,6 +99,42 @@ describe("buildContentSecurityPolicy", () => {
     });
   });
 
+  it("drops 'none' from object-src when a project adds a source to it", () => {
+    expect(
+      buildContentSecurityPolicy({
+        nonce: "abc",
+        development: false,
+        csp: { directives: { "object-src": ["https://x.example"] } },
+      })?.value,
+    ).toBe(
+      "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src https://x.example; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    );
+  });
+
+  it("drops 'none' from frame-ancestors when a project allows a parent origin", () => {
+    expect(
+      buildContentSecurityPolicy({
+        nonce: "abc",
+        development: false,
+        csp: { directives: { "frame-ancestors": ["https://partner.example"] } },
+      })?.value,
+    ).toBe(
+      "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors https://partner.example",
+    );
+  });
+
+  it("keeps 'none' in object-src when the project adds an empty list", () => {
+    expect(
+      buildContentSecurityPolicy({
+        nonce: "abc",
+        development: false,
+        csp: { directives: { "object-src": [] } },
+      })?.value,
+    ).toBe(
+      "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    );
+  });
+
   it("seeds media-src with the default-src fallback 'self' before the project source", () => {
     expect(
       buildContentSecurityPolicy({

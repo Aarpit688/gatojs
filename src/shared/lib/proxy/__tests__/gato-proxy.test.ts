@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
 import {
   GatoConfigError,
@@ -437,6 +437,166 @@ describe("createGatoProxy: project hooks", () => {
     });
 
     await expect(proxy(get("/dashboard"))).rejects.toThrow("after boom");
+  });
+});
+
+function overriddenRequestHeaders(response: Response): string[] {
+  return (response.headers.get("x-middleware-override-headers") ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+}
+
+function forwardedRequestHeaderNames(response: Response): string[] {
+  return [...response.headers.keys()].filter((name) =>
+    name.startsWith("x-middleware-request-"),
+  );
+}
+
+describe("createGatoProxy: a response from before still forwards the nonce to the page", () => {
+  it("adds the nonce and the policy to the request headers of NextResponse.next()", async () => {
+    const { proxy } = harness({ hooks: { before: () => NextResponse.next() } });
+
+    const response = await proxy(get("/dashboard"));
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("x-middleware-request-x-nonce")).toBe("abc");
+    expect(
+      response.headers.get("x-middleware-request-content-security-policy"),
+    ).toBe(DEFAULT_POLICY);
+    expect(overriddenRequestHeaders(response)).toEqual(
+      expect.arrayContaining(["x-nonce", "content-security-policy"]),
+    );
+    expect(response.headers.get("content-security-policy")).toBe(
+      DEFAULT_POLICY,
+    );
+  });
+
+  it("adds the nonce and the policy to the request headers of NextResponse.rewrite()", async () => {
+    const { proxy } = harness({
+      hooks: {
+        before: () =>
+          NextResponse.rewrite(
+            new URL("/maintenance", "http://localhost:3000"),
+          ),
+      },
+    });
+
+    const response = await proxy(get("/dashboard"));
+
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "http://localhost:3000/maintenance",
+    );
+    expect(response.headers.get("x-middleware-request-x-nonce")).toBe("abc");
+    expect(
+      response.headers.get("x-middleware-request-content-security-policy"),
+    ).toBe(DEFAULT_POLICY);
+    expect(overriddenRequestHeaders(response)).toEqual(
+      expect.arrayContaining(["x-nonce", "content-security-policy"]),
+    );
+  });
+
+  it("keeps the request headers before already set on NextResponse.next()", async () => {
+    const { proxy } = harness({
+      hooks: {
+        before: (request) => {
+          const headers = new Headers(request.headers);
+          headers.set("x-tenant", "acme");
+          return NextResponse.next({ request: { headers } });
+        },
+      },
+    });
+
+    const response = await proxy(get("/dashboard"));
+
+    expect(response.headers.get("x-middleware-request-x-tenant")).toBe("acme");
+    expect(response.headers.get("x-middleware-request-x-nonce")).toBe("abc");
+    expect(overriddenRequestHeaders(response)).toEqual(
+      expect.arrayContaining([
+        "x-tenant",
+        "x-nonce",
+        "content-security-policy",
+      ]),
+    );
+  });
+
+  it("adds no request headers to a plain response that ends the request", async () => {
+    const { proxy } = harness({
+      hooks: { before: () => new Response("x", { status: 503 }) },
+    });
+
+    const response = await proxy(get("/dashboard"));
+
+    expect(response.status).toBe(503);
+    expect(forwardedRequestHeaderNames(response)).toEqual([]);
+    expect(response.headers.get("x-middleware-override-headers")).toBeNull();
+  });
+
+  it("forwards no nonce from NextResponse.next() when the policy is off", async () => {
+    const { proxy } = harness({
+      config: { security: { csp: { mode: "off" } } },
+      hooks: { before: () => NextResponse.next() },
+    });
+
+    const response = await proxy(get("/dashboard"));
+
+    expect(response.headers.get("x-middleware-request-x-nonce")).toBeNull();
+    expect(
+      response.headers.get("x-middleware-request-content-security-policy"),
+    ).toBeNull();
+  });
+});
+
+describe("createGatoProxy: client-sent nonce and policy headers never reach the page", () => {
+  const spoofed = () =>
+    new NextRequest("http://localhost:3000/dashboard", {
+      headers: {
+        "x-nonce": "evil",
+        "content-security-policy": "x",
+        "content-security-policy-report-only": "x",
+      },
+    });
+
+  it("replaces them with the real nonce and policy in enforce mode", async () => {
+    const { proxy, intlRequests } = harness();
+
+    await proxy(spoofed());
+
+    expect(intlRequests[0]?.headers.get("x-nonce")).toBe("abc");
+    expect(intlRequests[0]?.headers.get("content-security-policy")).toBe(
+      DEFAULT_POLICY,
+    );
+    expect(
+      intlRequests[0]?.headers.get("content-security-policy-report-only"),
+    ).toBeNull();
+  });
+
+  it("removes them all when the policy is off", async () => {
+    const { proxy, intlRequests } = harness({
+      config: { security: { csp: { mode: "off" } } },
+    });
+
+    await proxy(spoofed());
+
+    expect(intlRequests[0]?.headers.get("x-nonce")).toBeNull();
+    expect(intlRequests[0]?.headers.get("content-security-policy")).toBeNull();
+    expect(
+      intlRequests[0]?.headers.get("content-security-policy-report-only"),
+    ).toBeNull();
+  });
+
+  it("forwards only the report-only policy in report-only mode", async () => {
+    const { proxy, intlRequests } = harness({
+      config: { security: { csp: { mode: "report-only" } } },
+    });
+
+    await proxy(spoofed());
+
+    expect(intlRequests[0]?.headers.get("x-nonce")).toBe("abc");
+    expect(intlRequests[0]?.headers.get("content-security-policy")).toBeNull();
+    expect(
+      intlRequests[0]?.headers.get("content-security-policy-report-only"),
+    ).toBe(DEFAULT_POLICY);
   });
 });
 
