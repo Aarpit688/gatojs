@@ -85,6 +85,20 @@ describe("buildContentSecurityPolicy", () => {
     );
   });
 
+  it("adds nothing for a directive whose sources are undefined", () => {
+    expect(
+      buildContentSecurityPolicy({
+        nonce: "abc",
+        development: false,
+        csp: { directives: { "frame-src": undefined } },
+      }),
+    ).toEqual({
+      header: "Content-Security-Policy",
+      value:
+        "default-src 'self'; script-src 'self' 'nonce-abc' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    });
+  });
+
   it("seeds media-src with the default-src fallback 'self' before the project source", () => {
     expect(
       buildContentSecurityPolicy({
