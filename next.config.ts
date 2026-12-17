@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false },
   serverExternalPackages: ["bullmq", "ioredis"],
   transpilePackages: ["@gatojs/env", "@gatojs/observability"],
+  typescript: { tsconfigPath: "tsconfig.app.json" },
   async headers() {
     return [{ source: "/(.*)", headers: [...securityHeaders] }];
   },

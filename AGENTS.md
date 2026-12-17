@@ -202,13 +202,15 @@ src/app/[locale]/(auth|app)
 
 ### i18n
 
-- next-intl, `localePrefix: "as-needed"`. A project's languages are `locales` and `defaultLocale` in `.gato/state.json`: any BCP 47 code
-  (`pt-BR`, `es-419`); a new project has `en` only. Change them with `gato locales <codes> [--default <code>]`
+- next-intl, `localePrefix: "as-needed"`. A project's languages are `locales` and `defaultLocale` in `.gato/state.json`: a BCP 47 language code
+  with an optional region (such as `de`, `pt-BR`, `es-419`); a new project has `en` only. Change them with `gato locales <codes> [--default <code>]`
   (`gato locales` lists, `gato locales fill <code>` fills a locale); never edit `src/i18n/locales.generated.ts`.
 - A module's strings live in `src/features/<x>/i18n/<locale>.json` for every locale in `locales`; shared ones in `src/app/messages/<locale>.json`.
   GatoJS ships `pl` and `en`; files of other locales start as English copies, and `gato add`/`update` fill missing keys from English.
 - Never assume `pl` or `en` exists in a project: use the request locale or the default locale. Shipped tests run on the fixed `pl`/`en`
   locales in `src/test/test-locales.ts`.
+- Three TypeScript configs: `tsconfig.json` lists every file (editors read it), `tsconfig.app.json` drops tests for `next build`
+  and the app typecheck, `tsconfig.test.json` maps the locales to `src/test/test-locales.ts` for the test typecheck.
 
 ### Mail
 

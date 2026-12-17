@@ -1,4 +1,4 @@
-# ADR-99: Project locales are any BCP 47 codes with a default in the state
+# ADR-99: Project locales are BCP 47 language codes with a default in the state
 
 **Status:** Accepted
 **Date:** 2026-12-17
@@ -10,12 +10,13 @@ A project could not choose its languages freely. The CLI schema allowed only `pl
 
 ## Decision
 
-- A project declares `locales` (any BCP 47 codes such as `pt-BR` or `es-419`, no repeats) and `defaultLocale` (one of them) in `.gato/state.json`. `gato generate` writes them to `src/i18n/locales.generated.ts`, and message loaders for every locale with files on disk to `src/i18n/messages.generated.ts` (`MessageLocale`).
+- A project declares `locales` (no repeats), each a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`), and `defaultLocale` (one of them) in `.gato/state.json`. `gato generate` writes them to `src/i18n/locales.generated.ts`, and message loaders for every locale with files on disk to `src/i18n/messages.generated.ts` (`MessageLocale`).
 - `gato locales <codes> [--default <code>]` changes them, `gato locales` lists them, and `gato locales fill <code>` fills a locale. For a locale GatoJS does not ship, the files are created as English copies and missing keys are filled from English.
 - `gato add` and `gato update` fill missing keys of the project's own locales from English and print a `Filled from English:` report (a dry run prints `would fill` and `would create`).
 - `gato create` and `create-gato-app` take `--locales` and `--default-locale`; a new project gets `en` only unless told otherwise.
 - Legal pages fall back to the request locale, then the default locale, then English.
 - Shipped tests run on the fixed test locales `pl` and `en` (`src/test/test-locales.ts`, mapped in the unit and integration configs), whatever the project declares.
+- Three TypeScript configs: `tsconfig.json` lists every file and is the one editors read; `tsconfig.app.json` extends it without tests and test helpers, and `next build` (`typescript.tsconfigPath` in `next.config.ts`) and `npm run typecheck` check the app with it; `tsconfig.test.json` extends `tsconfig.json`, maps `@/i18n/locales.generated` to `src/test/test-locales.ts`, and `npm run typecheck` checks tests with it.
 
 ## Rejected alternatives
 
@@ -24,9 +25,8 @@ A project could not choose its languages freely. The CLI schema allowed only `pl
 
 ## Consequences
 
-- Code must not assume `pl` or `en` exists in a project; use the default locale or the request locale. GatoJS itself keeps `pl` and `en`.
+- Code must not assume `pl` or `en` exists in a project; use the default locale or the request locale. GatoJS itself keeps `pl` and `en`. Server text with no request (the name of a sign-up's organization) uses the default locale.
 - A new module ships `i18n/<locale>.json` for the locales GatoJS ships; projects with other locales get English copies from `gato add` and `gato update`.
-- Not part of this decision yet: shipped e2e tests by message keys and the CI matrix over locale sets.
 
 ## Enforcement
 
