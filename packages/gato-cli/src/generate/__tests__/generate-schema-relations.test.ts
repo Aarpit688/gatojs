@@ -222,3 +222,106 @@ describe("generate: schemaRelations may only declare relations", () => {
     );
   });
 });
+
+describe("generate: enum detection reads only prisma files and real declarations", () => {
+  it("treats a project without prisma/schema as having no enums and generates", async () => {
+    const dir = await makeProject({
+      project: { billing: [{ model: "User", field: "plan Plan?" }] },
+    });
+    await rm(join(dir, "prisma"), { recursive: true, force: true });
+    await expect(generate(dir)).resolves.toMatchObject({
+      changed: expect.arrayContaining(["src/modules.generated.ts"]),
+    });
+    expect(existsSync(join(dir, "src/modules.generated.ts"))).toBe(true);
+  });
+
+  it.each([["notes.md"], ["README.txt"], ["plan.prisma.bak"]])(
+    "ignores an enum declared in the non-prisma file %s",
+    async (file) => {
+      const dir = await makeProject({
+        project: { billing: [{ model: "User", field: "plan Plan?" }] },
+        schemas: { [file]: "enum Plan {\n  FREE\n}\n" },
+      });
+      await generate(dir);
+      expect(await read(dir, "prisma/schema/auth.prisma")).toBe(
+        "// gato:relations:start\n  plan Plan?\n// gato:relations:end\n",
+      );
+    },
+  );
+
+  it.each([
+    ["a commented-out declaration", "// enum Plan {\n//   FREE\n// }\n"],
+    ["a doc comment", "/// enum Plan {\nmodel Plan {\n  id String @id\n}\n"],
+    ["a word ending in enum", "xenum Plan {\n  FREE\n}\n"],
+    [
+      "a field named like enum inside a model",
+      "model Other {\n  id String @id\n  myenum Plan {\n}\n",
+    ],
+  ])("does not register an enum from %s", async (_label, content) => {
+    const dir = await makeProject({
+      project: { billing: [{ model: "User", field: "plan Plan?" }] },
+      schemas: { "billing.prisma": content },
+    });
+    await generate(dir);
+    expect(await read(dir, "prisma/schema/auth.prisma")).toBe(
+      "// gato:relations:start\n  plan Plan?\n// gato:relations:end\n",
+    );
+  });
+
+  it("registers an indented enum declaration", async () => {
+    const dir = await makeProject({
+      project: { billing: [{ model: "User", field: "plan Plan?" }] },
+      schemas: { "billing.prisma": "  enum Plan {\n    FREE\n  }\n" },
+    });
+    await expect(generate(dir)).rejects.toThrow(
+      'Module "billing": schemaRelations line "plan Plan?" on model User is not a relation',
+    );
+  });
+
+  it("registers a tab-indented enum declaration", async () => {
+    const dir = await makeProject({
+      project: { billing: [{ model: "User", field: "plan Plan?" }] },
+      schemas: { "billing.prisma": "\tenum\tPlan\t{\n\tFREE\n}\n" },
+    });
+    await expect(generate(dir)).rejects.toThrow(
+      'Module "billing": schemaRelations line "plan Plan?" on model User is not a relation',
+    );
+  });
+
+  it("registers an enum declared after other blocks in the file", async () => {
+    const dir = await makeProject({
+      project: { billing: [{ model: "User", field: "plan Plan?" }] },
+      schemas: {
+        "billing.prisma":
+          "model Subscription {\n  id String @id\n}\n\nenum Plan {\n  FREE\n}\n",
+      },
+    });
+    await expect(generate(dir)).rejects.toThrow(
+      'Module "billing": schemaRelations line "plan Plan?" on model User is not a relation',
+    );
+  });
+
+  it("registers an enum whose brace sits right after the name", async () => {
+    const dir = await makeProject({
+      project: { billing: [{ model: "User", field: "plan Plan?" }] },
+      schemas: { "billing.prisma": "enum Plan{\n  FREE\n}\n" },
+    });
+    await expect(generate(dir)).rejects.toThrow(
+      'Module "billing": schemaRelations line "plan Plan?" on model User is not a relation',
+    );
+  });
+
+  it("matches the enum name exactly, not a longer enum that starts with it", async () => {
+    const dir = await makeProject({
+      project: { billing: [{ model: "User", field: "plan Plan?" }] },
+      schemas: {
+        "billing.prisma":
+          "enum PlanKind {\n  A\n}\n\nmodel Plan {\n  id String @id\n}\n",
+      },
+    });
+    await generate(dir);
+    expect(await read(dir, "prisma/schema/auth.prisma")).toBe(
+      "// gato:relations:start\n  plan Plan?\n// gato:relations:end\n",
+    );
+  });
+});
