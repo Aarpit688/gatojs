@@ -905,6 +905,10 @@ describe("renderExtensionPointsMarkdown", () => {
       "",
       "Override any message of core and modules per locale in `src/gato.messages.ts` with `defineMessageOverrides`; keys live in `src/app/messages/` and `src/features/<module>/i18n/`. Email copy is under `<module>.emails.<name>`.",
       "",
+      "## Locales",
+      "",
+      "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, any BCP 47 code. Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English.",
+      "",
       "## Dev console tabs",
       "",
       expect.stringMatching(/\S/),
@@ -1453,18 +1457,19 @@ describe("the Mail catalog kind", () => {
     ]);
   });
 
-  it("orders the headings Schedules, Mail, Email templates, Messages, Dev console tabs and keeps Dev console tabs last", () => {
+  it("orders the headings Schedules, Mail, Email templates, Messages, Locales, Dev console tabs and keeps Dev console tabs last", () => {
     const headings = renderExtensionPointsMarkdown({
       ...EMPTY,
       mail: [MAIL_SEND],
     })
       .split("\n")
       .filter((line) => line.startsWith("## "));
-    expect(headings.slice(-5)).toEqual([
+    expect(headings.slice(-6)).toEqual([
       "## Schedules",
       "## Mail",
       "## Email templates",
       "## Messages",
+      "## Locales",
       "## Dev console tabs",
     ]);
   });

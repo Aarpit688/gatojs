@@ -22141,6 +22141,10 @@ var MESSAGES_SECTION = [
   "Messages",
   "Override any message of core and modules per locale in `src/gato.messages.ts` with `defineMessageOverrides`; keys live in `src/app/messages/` and `src/features/<module>/i18n/`. Email copy is under `<module>.emails.<name>`."
 ];
+var LOCALES_SECTION = [
+  "Locales",
+  "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, any BCP 47 code. Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English."
+];
 var MARKDOWN_INTRO = "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.agents/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `gatoFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
 function renderTextSection([heading, sentence]) {
   return [`## ${heading}`, "", sentence, ""];
@@ -22171,7 +22175,10 @@ function renderExtensionPointsMarkdown(catalog) {
       "",
       ...renderMarkdownTable(catalog[kind]),
       "",
-      ...kind === "emails" ? renderTextSection(MESSAGES_SECTION) : []
+      ...kind === "emails" ? [
+        ...renderTextSection(MESSAGES_SECTION),
+        ...renderTextSection(LOCALES_SECTION)
+      ] : []
     ])
   ].join("\n");
 }

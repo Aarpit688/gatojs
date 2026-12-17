@@ -4,7 +4,7 @@ Aplikacja Next.js zbudowana na **GatoJS**: logowanie i zaproszenia (better-auth)
 (`MULTI_ORG`), zarządzanie użytkownikami, konto, dashboard i moduły z rejestru `.gato/state.json`.
 
 Stos: Next.js 16 · React 19 · TypeScript · Tailwind v4 · shadcn/ui (base-ui) · Prisma 7 + PostgreSQL ·
-better-auth · next-intl (pl/en) · Vitest · Playwright. Node 22 (`.nvmrc`).
+better-auth · next-intl (języki: `locales` w `.gato/state.json`) · Vitest · Playwright. Node 22 (`.nvmrc`).
 
 Dokumentacja: https://docs.gatojs.com. Opisuje najnowszą wersję GatoJS; wersję projektu podaje `.gato/state.json`.
 
@@ -20,6 +20,8 @@ npx prisma migrate dev --name init
 npm run admin:create -- --email <email>
 npm run dev
 ```
+
+Języki nowego projektu: `npm create gato-app` przyjmuje `--locales <kody>` i `--default-locale <kod>` (domyślnie tylko `en`); później `npm run gato -- locales <kody>`.
 
 Jedna komenda zamiast powyższych kroków: `npm run dev:local` (własny projekt Compose, wolne porty, schemat bazy i aplikacja).
 
