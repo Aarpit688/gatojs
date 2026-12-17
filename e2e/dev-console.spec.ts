@@ -58,8 +58,8 @@ async function inviteUser(
 ): Promise<void> {
   await page.getByRole("button", { name: LABELS.inviteUser }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Imię i nazwisko").fill(user.name);
-  await dialog.getByLabel("Email").fill(user.email);
+  await dialog.getByLabel(LABELS.inviteName).fill(user.name);
+  await dialog.getByLabel(LABELS.inviteEmail).fill(user.email);
   await dialog.getByRole("button", { name: LABELS.inviteSubmit }).click();
 }
 

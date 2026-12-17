@@ -35,8 +35,8 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     await page.goto("/users");
     await page.getByRole("button", { name: LABELS.inviteUser }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel(LABELS.name).fill(JAN.name);
-    await dialog.getByLabel(LABELS.email).fill(JAN.email);
+    await dialog.getByLabel(LABELS.inviteName).fill(JAN.name);
+    await dialog.getByLabel(LABELS.inviteEmail).fill(JAN.email);
     await dialog.getByRole("button", { name: LABELS.inviteSubmit }).click();
     await expect(page.getByText(LABELS.invited)).toBeVisible();
     await expect(page.getByRole("cell", { name: JAN.email })).toBeVisible();

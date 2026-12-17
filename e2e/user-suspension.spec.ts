@@ -116,8 +116,8 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     await adminOpens(page, baseURL!, "/users");
     await page.getByRole("button", { name: LABELS.inviteUser }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel(LABELS.name).fill(ANN.name);
-    await dialog.getByLabel(LABELS.email).fill(ANN.email);
+    await dialog.getByLabel(LABELS.inviteName).fill(ANN.name);
+    await dialog.getByLabel(LABELS.inviteEmail).fill(ANN.email);
     await dialog.getByRole("button", { name: LABELS.inviteSubmit }).click();
     await expect(page.getByText(LABELS.invited)).toBeVisible();
 

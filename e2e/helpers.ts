@@ -81,6 +81,8 @@ export const LABELS = {
   sendLink: t("auth.send-link"),
   savePassword: t("auth.save-password"),
   inviteUser: t("users.invite-user"),
+  inviteName: t("users.name-label"),
+  inviteEmail: t("users.email-label"),
   inviteSubmit: t("users.submit"),
   invited: t("users.toast-invited"),
   createOrganization: t("organizations.create-organization"),
