@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockAuthApi, mockLogger, intlState } = vi.hoisted(() => ({
+const { mockAuthApi, mockLogger, intlState, cookieJar } = vi.hoisted(() => ({
+  cookieJar: new Map<string, string>(),
   intlState: {
     locale: "pl" as "pl" | "en",
     failTranslations: false,
@@ -27,22 +28,35 @@ vi.mock("next-intl/server", async () => {
 });
 vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
+  cookies: vi.fn(async () => ({
+    set: (name: string, value: string) => {
+      cookieJar.set(name, value);
+    },
+  })),
 }));
 
 import { changePasswordCommand } from "../change-password-command";
 
 const SESSION = { session: { id: "session-1" }, user: { id: "user-1" } };
+const ROTATED_SESSION_RESPONSE = {
+  headers: new Headers({
+    "set-cookie":
+      "better-auth.session_token=rotated-token.signature; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax",
+  }),
+  response: { token: "rotated-token", user: { id: "user-1" } },
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
+  cookieJar.clear();
   intlState.locale = "pl";
   intlState.failTranslations = false;
   mockAuthApi.getSession.mockResolvedValue(SESSION);
-  mockAuthApi.changePassword.mockResolvedValue({});
+  mockAuthApi.changePassword.mockResolvedValue(ROTATED_SESSION_RESPONSE);
 });
 
 describe("changePasswordCommand", () => {
-  it("returns success when the password change succeeds", async () => {
+  it("returns success and asks better-auth to revoke the other sessions when the password change succeeds", async () => {
     const result = await changePasswordCommand("old-pass", "new-pass");
 
     expect(result).toEqual({ success: true });
@@ -51,10 +65,27 @@ describe("changePasswordCommand", () => {
         body: {
           currentPassword: "old-pass",
           newPassword: "new-pass",
-          revokeOtherSessions: false,
+          revokeOtherSessions: true,
         },
       }),
     );
+  });
+
+  it("hands the rotated session cookie to the browser so the caller stays signed in", async () => {
+    const result = await changePasswordCommand("old-pass", "new-pass");
+
+    expect(result).toEqual({ success: true });
+    expect(cookieJar.get("better-auth.session_token")).toBe(
+      "rotated-token.signature",
+    );
+  });
+
+  it("sets no cookie when the password change fails", async () => {
+    mockAuthApi.changePassword.mockRejectedValue(new Error("Invalid password"));
+
+    await changePasswordCommand("wrong-pass", "new-pass");
+
+    expect(cookieJar.size).toBe(0);
   });
 
   it("returns an error without calling changePassword when the session expired", async () => {

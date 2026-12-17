@@ -70,7 +70,10 @@ describe("getOrganizationMembersQuery (two organizations)", () => {
     const json = JSON.stringify(result);
     expect(json).not.toContain('spam"');
     expect(json).not.toContain("elsewhere");
-    expect(json).not.toContain("2999");
+    expect(json).not.toContain("2999-01-01");
+    expect(json).not.toContain("2999-01-01T00:00:00.000Z");
+    expect(json).not.toContain("32472144000000");
+    expect(json).not.toContain("32472144000");
     expect(json).not.toContain("banReason");
     expect(json).not.toContain("banExpires");
   });

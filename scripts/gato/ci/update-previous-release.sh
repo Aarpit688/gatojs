@@ -41,7 +41,8 @@ prepare() {
   git clone -q "$GITHUB_WORKSPACE" "$SOURCE"
   (cd "$SOURCE" && node gato/release/set-gato-version.mjs "$next")
   git -C "$SOURCE" commit -q --no-verify -am "chore(release): $next"
-  git -C "$SOURCE" tag "v$next"
+  # main may have released v$next while this branch was behind: replace it in the clone only
+  git -C "$SOURCE" tag -f "v$next"
   echo "Project from $tag in $OLD_PROJECT, source in $SOURCE tagged v$next"
 }
 

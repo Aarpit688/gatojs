@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { auth } from "@/shared/lib/auth";
+import { forwardAuthCookies } from "@/shared/lib/auth/forward-auth-cookies";
 import {
   failure,
   translateActionResult,
@@ -25,22 +26,23 @@ async function changePassword(
   newPassword: string,
 ): Promise<ChangePasswordResult> {
   try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
+    const requestHeaders = await headers();
+    const session = await auth.api.getSession({ headers: requestHeaders });
 
     if (!session) {
       return failure("core.session-expired");
     }
 
-    await auth.api.changePassword({
+    const response = await auth.api.changePassword({
       body: {
         currentPassword,
         newPassword,
-        revokeOtherSessions: false,
+        revokeOtherSessions: true,
       },
-      headers: await headers(),
+      headers: requestHeaders,
+      returnHeaders: true,
     });
+    await forwardAuthCookies(response.headers);
 
     return { success: true };
   } catch (error) {
