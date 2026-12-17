@@ -20094,6 +20094,29 @@ function assertCoreSatisfies(manifests, coreVersion) {
 }
 
 // src/manifest/schema.ts
+var SCALAR_TYPES = /* @__PURE__ */ new Set([
+  "String",
+  "Boolean",
+  "Int",
+  "BigInt",
+  "Float",
+  "Decimal",
+  "DateTime",
+  "Json",
+  "Bytes",
+  "Unsupported"
+]);
+var RELATION_LINE = /^\s*[A-Za-z_]\w*[ \t]+([A-Z]\w*)(?:\?|\[\])(?:[ \t]+@relation\((?:name:[ \t]*)?"[^"\r\n]*"\))?[ \t]*(?:\/\/[^\r\n]*)?$/;
+function relationLineType(field) {
+  const type = RELATION_LINE.exec(field)?.[1];
+  if (type === void 0 || SCALAR_TYPES.has(type)) {
+    return null;
+  }
+  return type;
+}
+function notARelationMessage(moduleName, relation) {
+  return `Module "${moduleName}": schemaRelations line "${relation.field}" on model ${relation.model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).`;
+}
 var moduleManifestSchema = external_exports.object({
   name: external_exports.string().min(1),
   version: external_exports.string().min(1),
@@ -20121,6 +20144,16 @@ var moduleManifestSchema = external_exports.object({
   workspaces: external_exports.array(external_exports.string()).default([]),
   scripts: external_exports.record(external_exports.string(), external_exports.string()).default({}),
   verify: external_exports.string().nullable().default(null)
+}).superRefine((manifest, ctx) => {
+  manifest.schemaRelations.forEach((relation, index) => {
+    if (relationLineType(relation.field) === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["schemaRelations", index, "field"],
+        message: notARelationMessage(manifest.name, relation)
+      });
+    }
+  });
 });
 var DEFAULT_KIT_REPO = "https://github.com/webamigos/wa-kit.git";
 var localesSchema = external_exports.array(
@@ -22305,6 +22338,40 @@ async function featureEntries(projectDir, manifests, configuredLocales) {
   }
   return entries;
 }
+async function declaredEnums(projectDir) {
+  const schemaDir = join8(projectDir, "prisma", "schema");
+  const files = await readdir3(schemaDir).catch(
+    (error62) => {
+      if (error62.code === "ENOENT") {
+        return [];
+      }
+      throw error62;
+    }
+  );
+  const enums = /* @__PURE__ */ new Set();
+  for (const file2 of files.filter((name) => name.endsWith(".prisma"))) {
+    const content = await readFile6(join8(schemaDir, file2), "utf8");
+    for (const match of content.matchAll(/^[ \t]*enum[ \t]+(\w+)[ \t]*\{/gm)) {
+      enums.add(match[1]);
+    }
+  }
+  return enums;
+}
+function isEnumRelationLine(field, enums) {
+  return [...enums].some(
+    (name) => new RegExp(`^\\s*\\w+[ \\t]+${name}(?:\\?|\\[\\])`).test(field)
+  );
+}
+async function assertRelationsAreNotEnums(projectDir, manifests) {
+  const enums = await declaredEnums(projectDir);
+  for (const manifest of manifests) {
+    for (const relation of manifest.schemaRelations) {
+      if (isEnumRelationLine(relation.field, enums)) {
+        throw new Error(notARelationMessage(manifest.name, relation));
+      }
+    }
+  }
+}
 async function assertCoreMessageFiles(projectDir, locales2) {
   const messagesDir = join8(projectDir, "src", "app", "messages");
   if (!await exists2(join8(messagesDir, "en.json"))) {
@@ -22322,6 +22389,7 @@ async function generate(projectDir) {
   const state = await readState(projectDir);
   await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
+  await assertRelationsAreNotEnums(projectDir, manifests);
   const loaderLocales = await messageLocales(projectDir, state.locales);
   const features = await featureEntries(projectDir, manifests, loaderLocales);
   const registry2 = renderRegistry(features, loaderLocales, {
