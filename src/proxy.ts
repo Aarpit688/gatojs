@@ -10,15 +10,15 @@ import { routing } from "./i18n/routing";
 const development = process.env.NODE_ENV === "development";
 const publicDirectory = path.join(process.cwd(), "public");
 
-function isFileInPublicDirectory(pathname: string): boolean {
-  const file = path.join(publicDirectory, pathname);
-  if (!file.startsWith(`${publicDirectory}${path.sep}`)) {
+function isFileInDirectory(directory: string, pathname: string): boolean {
+  const file = path.join(directory, pathname);
+  if (!file.startsWith(`${directory}${path.sep}`)) {
     return false;
   }
   try {
-    return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+    return statSync(file).isFile();
   } catch (error) {
-    if (error instanceof Error && "code" in error) {
+    if ((error as NodeJS.ErrnoException).code !== undefined) {
       return false;
     }
     throw error;
@@ -31,7 +31,12 @@ export default createGatoProxy({
   config: gatoConfig,
   development,
   publicFiles,
-  ...(development ? { onDisk: isFileInPublicDirectory } : {}),
+  ...(development
+    ? {
+        onDisk: (pathname: string) =>
+          isFileInDirectory(publicDirectory, pathname),
+      }
+    : {}),
 });
 
 export const config = {

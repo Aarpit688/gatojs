@@ -40,8 +40,11 @@ function addProjectSources(
   additions: Partial<Record<CspDirective, readonly string[]>>,
 ): void {
   for (const [directive, sources] of Object.entries(additions)) {
+    if (sources === undefined) {
+      continue;
+    }
     const current = directives.get(directive) ?? [...DEFAULT_SRC_FALLBACK];
-    for (const source of sources ?? []) {
+    for (const source of sources) {
       if (!current.includes(source)) {
         current.push(source);
       }
