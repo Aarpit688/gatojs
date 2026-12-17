@@ -1,9 +1,11 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { applyModuleScripts } from "../assemble/package-json.js";
 import { compareCodePoint } from "../compare.js";
+import { LOCALE_CODE } from "../manifest/locale-code.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
+import { notARelationMessage } from "../manifest/schema.js";
 import { readState, registeredModules } from "../manifest/state.js";
 import {
   EXTENSION_POINTS_MD,
@@ -62,11 +64,31 @@ async function readIfExists(path: string): Promise<string | null> {
   });
 }
 
+async function messageLocales(
+  projectDir: string,
+  projectLocales: readonly string[],
+): Promise<string[]> {
+  const files = await readdir(join(projectDir, "src", "app", "messages")).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return [];
+      }
+      throw error;
+    },
+  );
+  const onDisk = files
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => file.slice(0, -".json".length))
+    .filter((code) => LOCALE_CODE.test(code) && !projectLocales.includes(code))
+    .sort(compareCodePoint);
+  return [...projectLocales, ...onDisk];
+}
+
 async function detectFeature(
   projectDir: string,
   name: string,
   version: string,
-  configuredLocales: string[],
+  configuredLocales: readonly string[],
 ): Promise<RegistryModule> {
   const base = join(projectDir, "src", "features", name);
   const locales: string[] = [];
@@ -102,7 +124,7 @@ async function detectFeature(
 async function featureEntries(
   projectDir: string,
   manifests: { files: string[]; version: string }[],
-  configuredLocales: string[],
+  configuredLocales: readonly string[],
 ): Promise<RegistryModule[]> {
   const seen = new Set<string>();
   const entries: RegistryModule[] = [];
@@ -131,13 +153,76 @@ async function featureEntries(
   return entries;
 }
 
+async function declaredEnums(projectDir: string): Promise<Set<string>> {
+  const schemaDir = join(projectDir, "prisma", "schema");
+  const files = await readdir(schemaDir).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return [];
+      }
+      throw error;
+    },
+  );
+  const enums = new Set<string>();
+  for (const file of files.filter((name) => name.endsWith(".prisma"))) {
+    const content = await readFile(join(schemaDir, file), "utf8");
+    for (const match of content.matchAll(/^[ \t]*enum[ \t]+(\w+)[ \t]*\{/gm)) {
+      enums.add(match[1]);
+    }
+  }
+  return enums;
+}
+
+function isEnumRelationLine(field: string, enums: Set<string>): boolean {
+  return [...enums].some((name) =>
+    new RegExp(`^\\s*\\w+[ \\t]+${name}(?:\\?|\\[\\])`).test(field),
+  );
+}
+
+async function assertRelationsAreNotEnums(
+  projectDir: string,
+  manifests: {
+    name: string;
+    schemaRelations: { model: string; field: string }[];
+  }[],
+): Promise<void> {
+  const enums = await declaredEnums(projectDir);
+  for (const manifest of manifests) {
+    for (const relation of manifest.schemaRelations) {
+      if (isEnumRelationLine(relation.field, enums)) {
+        throw new Error(notARelationMessage(manifest.name, relation));
+      }
+    }
+  }
+}
+
+async function assertCoreMessageFiles(
+  projectDir: string,
+  locales: readonly string[],
+): Promise<void> {
+  const messagesDir = join(projectDir, "src", "app", "messages");
+  if (!(await exists(join(messagesDir, "en.json")))) {
+    return;
+  }
+  for (const locale of locales) {
+    if (!(await exists(join(messagesDir, `${locale}.json`)))) {
+      throw new Error(
+        `Missing src/app/messages/${locale}.json: run npm run gato -- locales fill ${locale}`,
+      );
+    }
+  }
+}
+
 export async function generate(
   projectDir: string,
 ): Promise<{ changed: string[]; skillLinks: SkillLinkReport }> {
   const state = await readState(projectDir);
+  await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
-  const features = await featureEntries(projectDir, manifests, state.locales);
-  const registry = renderRegistry(features, state.locales, {
+  await assertRelationsAreNotEnums(projectDir, manifests);
+  const loaderLocales = await messageLocales(projectDir, state.locales);
+  const features = await featureEntries(projectDir, manifests, loaderLocales);
+  const registry = renderRegistry(features, loaderLocales, {
     hasGatoConfig: await exists(join(projectDir, GATO_CONFIG_FILE)),
     hasGatoComponents: await exists(join(projectDir, GATO_COMPONENTS_FILE)),
     hasGatoMessages: await exists(join(projectDir, GATO_MESSAGES_FILE)),
@@ -151,8 +236,8 @@ export async function generate(
     [SERVER_REGISTRY, registry.server],
     [CLIENT_REGISTRY, registry.client],
     [DEVTOOLS_FILE, registry.devtools],
-    [LOCALES_FILE, renderLocales(state.locales)],
-    [MESSAGES_TYPE_FILE, renderMessagesType(features, state.locales)],
+    [LOCALES_FILE, renderLocales(state.locales, state.defaultLocale)],
+    [MESSAGES_TYPE_FILE, renderMessagesType(features, loaderLocales)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)],
   ] as const) {

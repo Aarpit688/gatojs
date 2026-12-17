@@ -1,0 +1,24 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.test.tsbuildinfo",
+    "paths": {
+      "@/i18n/locales.generated": ["./src/test/test-locales.ts"],
+      "@/*": ["./src/*"]
+    }
+  },
+  "exclude": [
+    "node_modules",
+    "apps",
+    "packages/gato-cli/**",
+    "packages/create-gato-app/**",
+    "packages/*/dist/**",
+    "gato/**",
+    "docs/**",
+    ".gato/**",
+    ".superpowers/**",
+    ".claude/**",
+    ".stryker-tmp/**",
+    "reports/**"
+  ]
+}

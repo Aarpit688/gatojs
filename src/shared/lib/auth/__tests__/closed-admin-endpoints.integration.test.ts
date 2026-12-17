@@ -208,6 +208,51 @@ describe("closed admin endpoints on the real auth", () => {
     },
   );
 
+  it.each(["adminHeaders", "superadminHeaders"] as const)(
+    "the %s POST to /api/auth/admin/update-user changing only the name is rejected with the users panel code and renames nobody",
+    async (who) => {
+      const response = await post("/admin/update-user", world[who], {
+        userId: world.target.id,
+        data: { name: "Hijacked" },
+      });
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "ADMIN_PANEL_ONLY" });
+      const row = await prisma.user.findUniqueOrThrow({
+        where: { id: world.target.id },
+        select: { name: true, email: true },
+      });
+      expect(row).toEqual({ name: "target", email: "target@a.example" });
+      await expectTargetUntouched();
+    },
+  );
+
+  it.each(["adminHeaders", "superadminHeaders"] as const)(
+    "auth.api.adminUpdateUser with the %s changing the email is forbidden with the users panel message",
+    async (who) => {
+      const error = await rejection(
+        auth.api.adminUpdateUser({
+          headers: world[who],
+          body: {
+            userId: world.target.id,
+            data: { email: "hijacked@a.example" },
+          },
+        }),
+      );
+
+      expect(error).toMatchObject({
+        status: "FORBIDDEN",
+        statusCode: 403,
+        body: CLOSED_BODY,
+      });
+      const row = await prisma.user.findUniqueOrThrow({
+        where: { id: world.target.id },
+        select: { email: true },
+      });
+      expect(row).toEqual({ email: "target@a.example" });
+    },
+  );
+
   it("an endpoint outside the closed list still works for an admin", async () => {
     const response = await auth.api.listUserSessions({
       headers: world.adminHeaders,

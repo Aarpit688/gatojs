@@ -187,6 +187,10 @@ Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEm
 
 Override any message of core and modules per locale in `src/gato.messages.ts` with `defineMessageOverrides`; keys live in `src/app/messages/` and `src/features/<module>/i18n/`. Email copy is under `<module>.emails.<name>`.
 
+## Locales
+
+A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`). Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English.
+
 ## Dev console tabs
 
 Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.

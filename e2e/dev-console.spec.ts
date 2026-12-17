@@ -1,23 +1,39 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import IntlMessageFormat from "intl-messageformat";
+import { messagesForLocale } from "@/features/devtools/client/messages";
+import { defaultLocale } from "@/i18n/config";
 import { E2E_ADMIN } from "./env";
-import { LABELS, signInThroughApi } from "./helpers";
+import { escapeRegExp, LABELS, signInThroughApi, t } from "./helpers";
+import { label } from "./labels";
 
-const CONSOLE_LABEL = "Konsola deweloperska GatoJS";
+function consoleText(key: string, values?: Record<string, string>): string {
+  const message = label(messagesForLocale(defaultLocale), key);
+  if (values === undefined) {
+    return message;
+  }
+  return String(new IntlMessageFormat(message, defaultLocale).format(values));
+}
+
+function tabName(key: string): RegExp {
+  return new RegExp(`^${escapeRegExp(consoleText(key))}`);
+}
+
+const CONSOLE_LABEL = consoleText("panel.label");
 const OPEN_BUTTON = "[data-gato-devtools-button]";
-const COMMANDS_TAB = /^Komendy/;
-const EVENTS_TAB = /^Zdarzenia/;
-const REQUESTS_TAB = /^Żądania/;
-const SETTINGS_TAB = "Ustawienia";
-const THIS_PAGE_ONLY_LABEL = "Tylko ta strona";
-const DETAILS_LABEL = "Szczegóły";
-const RESIZE_LABEL = "Zmień wysokość konsoli";
-const POPOUT_LABEL = "Wyświetl konsolę w osobnym oknie";
+const COMMANDS_TAB = tabName("tabs.commands");
+const EVENTS_TAB = tabName("tabs.events");
+const REQUESTS_TAB = tabName("tabs.requests");
+const SETTINGS_TAB = consoleText("tabs.settings");
+const THIS_PAGE_ONLY_LABEL = consoleText("settings.thisPageOnly.label");
+const DETAILS_LABEL = consoleText("entries.details");
+const RESIZE_LABEL = consoleText("panel.resize");
+const POPOUT_LABEL = consoleText("panel.popout");
 const SUSPEND = {
-  menu: "Akcje konta",
-  item: "Zawieś konto",
-  reason: "Powód",
-  sevenDays: "7 dni",
-  submit: "Zawieś konto",
+  menu: t("users.action-menu"),
+  item: t("users.action-suspend"),
+  reason: t("users.suspend-reason-label"),
+  sevenDays: t("users.duration-7d"),
+  submit: t("users.suspend-submit"),
 };
 
 const RUN_ID = Date.now().toString(36);
@@ -58,8 +74,8 @@ async function inviteUser(
 ): Promise<void> {
   await page.getByRole("button", { name: LABELS.inviteUser }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Imię i nazwisko").fill(user.name);
-  await dialog.getByLabel("Email").fill(user.email);
+  await dialog.getByLabel(LABELS.inviteName).fill(user.name);
+  await dialog.getByLabel(LABELS.inviteEmail).fill(user.email);
   await dialog.getByRole("button", { name: LABELS.inviteSubmit }).click();
 }
 
@@ -229,7 +245,9 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
 
     const eventDetails = await selectEntry(panel, EVENTS_TAB, "users.invited");
     await expect(eventDetails).toContainText("users.invited");
-    await expect(eventDetails.getByText("Subskrybenci")).toBeVisible();
+    await expect(
+      eventDetails.getByText(consoleText("events.subscribersHeading")),
+    ).toBeVisible();
   });
 
   test("a refused invite shows the failed badge and the red dot on the button", async ({
@@ -243,17 +261,19 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     const button = page.locator(OPEN_BUTTON);
     await expect(button.locator('[data-status="error"]')).toBeVisible();
 
-    await page.getByRole("button", { name: "Anuluj" }).click();
+    await page.getByRole("button", { name: t("common.cancel") }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
     const panel = await openConsole(page);
     await panel.getByRole("tab", { name: COMMANDS_TAB }).click();
     const row = panel.getByRole("button", { name: /users\.invite/ }).first();
-    await expect(row).toContainText("błąd");
+    await expect(row).toContainText(consoleText("badges.failed"));
     await row.click();
     await expect(
       panel.getByRole("group", { name: DETAILS_LABEL }),
-    ).toContainText("kod: users.invite-email-exists");
+    ).toContainText(
+      consoleText("commands.code", { code: "users.invite-email-exists" }),
+    );
   });
 
   test("a refused suspension shows its literal error code in the Commands tab", async ({
@@ -269,7 +289,7 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     await page.reload();
 
     const staleContext = await browser.newContext({
-      locale: "pl",
+      locale: defaultLocale,
       baseURL: baseURL!,
       storageState: await page.context().storageState(),
     });
@@ -280,17 +300,21 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     ).toBeVisible();
 
     await suspend(page, victim.email);
-    await expect(page.getByText("Konto zostało zawieszone")).toBeVisible();
+    await expect(page.getByText(t("users.toast-suspended"))).toBeVisible();
 
     await suspend(stale, victim.email);
-    await expect(stale.getByText("Konto jest już zawieszone")).toBeVisible();
+    await expect(
+      stale.getByText(t("users.errors.already-suspended")),
+    ).toBeVisible();
 
     await stale.keyboard.press("Escape");
     await expect(stale.getByRole("dialog")).toHaveCount(0);
 
     const panel = await openConsole(stale);
     const details = await selectEntry(panel, COMMANDS_TAB, "users.ban");
-    await expect(details).toContainText("kod: users.already-suspended");
+    await expect(details).toContainText(
+      consoleText("commands.code", { code: "users.already-suspended" }),
+    );
     await staleContext.close();
   });
 

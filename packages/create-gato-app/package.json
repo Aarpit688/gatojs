@@ -1,6 +1,6 @@
 {
   "name": "create-gato-app",
-  "version": "0.4.16",
+  "version": "0.5.0",
   "description": "Create a GatoJS project (Next.js starter) with one command",
   "license": "Apache-2.0",
   "type": "module",
@@ -44,12 +44,13 @@
     "lint": "eslint .",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "test:mutation": "stryker run",
-    "test:mutation:task": "stryker run --force --mutate",
+    "test:mutation:task": "tsx ../../scripts/mutation-task.ts --config stryker.config.json",
+    "test:mutation:gate": "tsx ../../scripts/mutation-gate.ts",
     "test:smoke": "bash scripts/smoke-pack.sh"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
-    "gato-cli": "0.32.0"
+    "gato-cli": "0.33.0"
   },
   "devDependencies": {
     "@fast-check/vitest": "^0.6.1",
@@ -60,6 +61,7 @@
     "@types/node": "^22",
     "eslint": "^9.39.5",
     "fast-check": "^4.11.0",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^4.1.2"
   }

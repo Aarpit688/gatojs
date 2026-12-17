@@ -124,12 +124,23 @@ describe("branding in the email layout", () => {
     expect(html).not.toContain("#1a1a2e");
   });
 
-  it("falls back to the English footer in another locale", async () => {
+  it("falls back to the default locale footer in another locale", async () => {
+    registry.config = {
+      branding: { email: { footer: { pl: "Acme Sp. z o.o., ul. Główna 1" } } },
+    };
+
+    const html = await sendReset("en");
+
+    expect(html).toContain("Acme Sp. z o.o., ul. Główna 1");
+  });
+
+  it("does not fall back to the English footer in the default locale", async () => {
     registry.config = BRANDED;
 
     const html = await sendReset("pl");
 
-    expect(html).toContain("Acme Ltd, 1 Main St");
+    expect(html).not.toContain("Acme Ltd, 1 Main St");
+    expect(html).toContain("Northwind Mail Test");
     expect(html).toContain("Zresetuj hasło");
   });
 

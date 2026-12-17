@@ -531,6 +531,110 @@ jobs:
       - name: Storage integration test
         run: npx vitest run --config vitest.integration.config.ts src/features/storage/services/__tests__/storage.integration.test.ts
 
+  assemble-locales:
+    name: Assemble locales (${{ matrix.combo.name }})
+    runs-on: ubuntu-latest
+    needs: [cli, changes]
+    if: ${{ !cancelled() && needs.cli.result == 'success' && needs.changes.outputs.docs_only != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        combo:
+          - name: pl
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs"
+            flags: "--locales pl"
+          - name: en
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs"
+            flags: ""
+          - name: de-en
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs"
+            flags: "--locales de,en --default-locale de"
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: matrix_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Create project from the checked-out kit
+        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}" ${{ matrix.combo.flags }}
+
+      - name: Restore the Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/matrix-app/.next/cache
+          key: next-assemble-locales-${{ matrix.combo.name }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-assemble-locales-${{ matrix.combo.name }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Validate schema
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: npx prisma validate
+
+      - name: Migrate
+        working-directory: ${{ runner.temp }}/matrix-app
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_e2e
+        run: npx prisma migrate dev --name init
+
+      - name: Generated files are up to date
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: npm run gato -- generate && git diff --exit-code
+
+      - name: Verify project
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: npm run verify
+
+      - name: Start Mailpit for e2e
+        if: matrix.combo.name == 'de-en'
+        run: docker run -d --name mailpit -p 8025:8025 -p 1025:1025 axllent/mailpit
+
+      - name: Install Playwright browsers
+        if: matrix.combo.name == 'de-en'
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: npx playwright install chromium --with-deps
+
+      - name: E2E tests in the default locale de
+        if: matrix.combo.name == 'de-en'
+        working-directory: ${{ runner.temp }}/matrix-app
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_e2e
+          MAILPIT_URL: http://localhost:8025
+          SMTP_URL: smtp://localhost:1025
+        run: npm run test:e2e
+
   # A project created from the previous release's tree is moved to this tree by this tree's CLI; no network beyond npm.
   update-from-previous-release:
     name: Update from the previous release

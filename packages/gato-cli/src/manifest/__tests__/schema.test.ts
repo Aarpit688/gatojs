@@ -224,25 +224,40 @@ describe("stateSchema", () => {
       project: { name: "WA App", slug: "wa-app" },
       kitFormat: 1,
       locales: ["pl", "en"],
+      defaultLocale: "pl",
       modules: {},
       projectModules: {},
       ejected: {},
     });
   });
 
-  it.each([[["pl"]], [["pl", "en"]], [["en", "pl"]]])(
-    "locales %j sa poprawne",
-    (locales) => {
-      expect(stateSchema.safeParse({ ...base, locales }).success).toBe(true);
-    },
-  );
+  it.each([
+    [["pl"]],
+    [["pl", "en"]],
+    [["en", "pl"]],
+    [["en"]],
+    [["de"]],
+    [["pl", "de"]],
+    [["pt-BR", "en"]],
+    [["es-419", "fil", "zh-TW"]],
+  ])("locales %j sa poprawne", (locales) => {
+    expect(stateSchema.safeParse({ ...base, locales }).success).toBe(true);
+  });
 
-  it.each([[["en"]], [[]], [["pl", "de"]], [["pl", "pl"]], [["de"]]])(
-    "locales %j konczy sie bledem walidacji",
-    (locales) => {
-      expect(stateSchema.safeParse({ ...base, locales }).success).toBe(false);
-    },
-  );
+  it.each([
+    [[]],
+    [["pl", "pl"]],
+    [["EN"]],
+    [["en_us"]],
+    [["pt-br"]],
+    [["english"]],
+    [["pl", ""]],
+    [["en", "iw"]],
+    [["in"]],
+    [["und"]],
+  ])("locales %j konczy sie bledem walidacji", (locales) => {
+    expect(stateSchema.safeParse({ ...base, locales }).success).toBe(false);
+  });
 
   it("project wymaga name i slug", () => {
     expect(
@@ -327,6 +342,132 @@ describe("stateSchema", () => {
         ...base,
         ejected: { x: { ejectedAt: "2026-11-23" } },
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe("stateSchema: locale codes and defaultLocale", () => {
+  const base = { kitVersion: "0.0.0", modules: {} };
+
+  function issueMessages(input: Record<string, unknown>): string[] {
+    const result = stateSchema.safeParse({ ...base, ...input });
+    return result.success
+      ? []
+      : result.error.issues.map((issue) => issue.message);
+  }
+
+  it("keeps the given locales and defaultLocale: de, en with default de", () => {
+    const state = stateSchema.parse({
+      ...base,
+      locales: ["de", "en"],
+      defaultLocale: "de",
+    });
+
+    expect(state.locales).toEqual(["de", "en"]);
+    expect(state.defaultLocale).toBe("de");
+  });
+
+  it("keeps a given default that is not pl even when pl is in locales", () => {
+    expect(
+      stateSchema.parse({ ...base, locales: ["pl", "en"], defaultLocale: "en" })
+        .defaultLocale,
+    ).toBe("en");
+  });
+
+  it("reads defaultLocale as pl for locales pl, en without the field", () => {
+    expect(
+      stateSchema.parse({ ...base, locales: ["pl", "en"] }).defaultLocale,
+    ).toBe("pl");
+  });
+
+  it("reads defaultLocale as pl for locales en, pl without the field, not the first locale", () => {
+    expect(
+      stateSchema.parse({ ...base, locales: ["en", "pl"] }).defaultLocale,
+    ).toBe("pl");
+  });
+
+  it("reads defaultLocale as the first locale when pl is absent: en, de -> en", () => {
+    expect(
+      stateSchema.parse({ ...base, locales: ["en", "de"] }).defaultLocale,
+    ).toBe("en");
+  });
+
+  it("reads defaultLocale as the first locale when pl is absent: pt-BR, en -> pt-BR", () => {
+    expect(
+      stateSchema.parse({ ...base, locales: ["pt-BR", "en"] }).defaultLocale,
+    ).toBe("pt-BR");
+  });
+
+  it("without locales reads pl, en with default pl", () => {
+    const state = stateSchema.parse(base);
+
+    expect(state.locales).toEqual(["pl", "en"]);
+    expect(state.defaultLocale).toBe("pl");
+  });
+
+  it("without locales keeps a given default of en", () => {
+    expect(
+      stateSchema.parse({ ...base, defaultLocale: "en" }).defaultLocale,
+    ).toBe("en");
+  });
+
+  it("rejects a defaultLocale outside locales: fr with locales de", () => {
+    expect(issueMessages({ locales: ["de"], defaultLocale: "fr" })).toEqual([
+      'defaultLocale "fr" is not in locales: de',
+    ]);
+  });
+
+  it("reports a defaultLocale outside locales on the defaultLocale path", () => {
+    const result = stateSchema.safeParse({
+      ...base,
+      locales: ["de"],
+      defaultLocale: "fr",
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["defaultLocale"]);
+  });
+
+  it("lists every locale separated by a comma when defaultLocale is outside them", () => {
+    expect(
+      issueMessages({ locales: ["de", "en"], defaultLocale: "fr" }),
+    ).toEqual(['defaultLocale "fr" is not in locales: de, en']);
+  });
+
+  it("rejects a defaultLocale outside the default locales: de without locales", () => {
+    expect(
+      stateSchema.safeParse({ ...base, defaultLocale: "de" }).success,
+    ).toBe(false);
+  });
+
+  it("rejects empty locales with one message", () => {
+    expect(issueMessages({ locales: [] })).toEqual([
+      "locales must not be empty",
+    ]);
+  });
+
+  it("rejects duplicate locales with one message", () => {
+    expect(issueMessages({ locales: ["en", "en"] })).toEqual([
+      "locales must not contain duplicates",
+    ]);
+  });
+
+  it("rejects a locale in the wrong case with the canonical form", () => {
+    expect(issueMessages({ locales: ["EN"] })).toContain(
+      'invalid locale "EN": use "en"',
+    );
+  });
+
+  it("rejects a lowercase region with the canonical form", () => {
+    expect(issueMessages({ locales: ["pl", "pt-br"] })).toContain(
+      'invalid locale "pt-br": use "pt-BR"',
+    );
+  });
+
+  it("rejects a defaultLocale that is not a string", () => {
+    expect(
+      stateSchema.safeParse({ ...base, locales: ["pl"], defaultLocale: 1 })
+        .success,
     ).toBe(false);
   });
 });

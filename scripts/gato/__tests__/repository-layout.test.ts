@@ -43,6 +43,19 @@ describe("the repository layout after the rename", () => {
     expect(exists(relativePath)).toBe(false);
   });
 
+  it("core ships the app tsconfig next to the editor and test configs", () => {
+    const { files } = JSON.parse(read("gato/modules/core.json")) as {
+      files: string[];
+    };
+    expect(files).toEqual(
+      expect.arrayContaining([
+        "tsconfig.json",
+        "tsconfig.app.json",
+        "tsconfig.test.json",
+      ]),
+    );
+  });
+
   it("tsconfig.json keeps gato/** out of the typecheck", () => {
     const { exclude } = JSON.parse(read("tsconfig.json")) as {
       exclude: string[];

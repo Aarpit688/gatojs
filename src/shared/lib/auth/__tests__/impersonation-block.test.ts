@@ -167,81 +167,219 @@ describe("isImpersonationBlockedPath", () => {
   );
 });
 
+const PROFILE_KEYS = ["name", "image"];
+
+const extraKey = fc
+  .string()
+  .filter((key) => !PROFILE_KEYS.includes(key) && key !== "data");
+
+const profileFields = fc.record(
+  { name: fc.anything(), image: fc.anything() },
+  { requiredKeys: [] },
+);
+
 describe("isImpersonationBlockedPath for /update-user", () => {
-  it("allows a name change", () => {
-    expect(
-      isImpersonationBlockedPath("/update-user", { data: { name: "New" } }),
-    ).toBe(false);
-  });
-
-  it("allows a flat name change", () => {
-    expect(isImpersonationBlockedPath("/update-user", { name: "x" })).toBe(
-      false,
-    );
-  });
-
-  it("blocks a change that carries an email", () => {
-    expect(
-      isImpersonationBlockedPath("/update-user", {
-        data: { email: "x@example.com" },
-      }),
-    ).toBe(true);
-  });
-
-  it("blocks a flat change that carries an email", () => {
-    expect(
-      isImpersonationBlockedPath("/update-user", { email: "x@example.com" }),
-    ).toBe(true);
-  });
-
-  it("blocks a flat email next to a nested name", () => {
-    expect(
-      isImpersonationBlockedPath("/update-user", {
-        email: "x@example.com",
-        data: { name: "New" },
-      }),
-    ).toBe(true);
-  });
-
-  it("blocks a nested email next to a flat name", () => {
-    expect(
-      isImpersonationBlockedPath("/update-user", {
-        name: "New",
-        data: { email: "x@example.com" },
-      }),
-    ).toBe(true);
-  });
-
-  it("blocks a change that carries an email next to a name", () => {
-    expect(
-      isImpersonationBlockedPath("/update-user", {
-        data: { name: "New", email: "x@example.com" },
-      }),
-    ).toBe(true);
-  });
-
   it.each([
-    undefined,
-    null,
-    {},
-    { data: null },
-    { data: {} },
-    { data: "x" },
-    { name: "x", image: "y" },
-  ])("allows the body %j", (body) => {
+    [{ name: "New" }],
+    [{ image: "https://cdn.example/a.png" }],
+    [{ image: null }],
+    [{ name: "New", image: "https://cdn.example/a.png" }],
+    [{ data: { name: "New" } }],
+    [{ data: { image: "https://cdn.example/a.png" } }],
+    [{ data: { name: "New", image: "https://cdn.example/a.png" } }],
+    [{ name: "New", data: { image: "https://cdn.example/a.png" } }],
+  ])("allows the profile body %j", (body) => {
     expect(isImpersonationBlockedPath("/update-user", body)).toBe(false);
   });
 
-  it("does not apply the email rule to other paths", () => {
+  it.each([[undefined], [null], [{}], [{ data: {} }]])(
+    "allows the empty body %j",
+    (body) => {
+      expect(isImpersonationBlockedPath("/update-user", body)).toBe(false);
+    },
+  );
+
+  it.each([
+    [{ email: "x@example.com" }],
+    [{ data: { email: "x@example.com" } }],
+    [{ name: "New", email: "x@example.com" }],
+    [{ data: { name: "New", email: "x@example.com" } }],
+    [{ email: "x@example.com", data: { name: "New" } }],
+    [{ name: "New", data: { email: "x@example.com" } }],
+    [{ locale: "pl" }],
+    [{ name: "New", locale: "pl" }],
+    [{ phone: "+48500100200" }],
+    [{ data: { phone: "+48500100200" } }],
+    [{ data: { name: "New", phone: "+48500100200" } }],
+    [{ image: "https://cdn.example/a.png", data: { phone: "+48500100200" } }],
+    [{ twoFactorEnabled: false }],
+    [{ emailVerified: true }],
+    [{ role: "admin" }],
+    [{ banned: false }],
+    [{ favouriteColour: "teal" }],
+    [{ constructor: "x" }],
+    [{ toString: "x" }],
+    [{ data: { toString: "x" } }],
+    [{ Name: "New" }],
+    [{ images: "https://cdn.example/a.png" }],
+    [{ "": "x" }],
+    [{ data: null }],
+    [{ data: "x" }],
+    [{ data: ["name"] }],
+  ])(
+    "blocks the body %j that carries a field other than name and image",
+    (body) => {
+      expect(isImpersonationBlockedPath("/update-user", body)).toBe(true);
+    },
+  );
+
+  test.prop([profileFields, extraKey, fc.anything()])(
+    "blocks any body with a top-level key outside name and image",
+    (profile, key, value) => {
+      const body = { ...profile, ...Object.fromEntries([[key, value]]) };
+
+      expect(isImpersonationBlockedPath("/update-user", body)).toBe(true);
+    },
+  );
+
+  test.prop([profileFields, profileFields, extraKey, fc.anything()])(
+    "blocks any body whose data carries a key outside name and image",
+    (top, nested, key, value) => {
+      const body = {
+        ...top,
+        data: { ...nested, ...Object.fromEntries([[key, value]]) },
+      };
+
+      expect(isImpersonationBlockedPath("/update-user", body)).toBe(true);
+    },
+  );
+
+  test.prop([profileFields, fc.option(profileFields, { nil: undefined })])(
+    "allows any body made only of name and image, flat or in data",
+    (top, nested) => {
+      const body = nested === undefined ? top : { ...top, data: nested };
+
+      expect(isImpersonationBlockedPath("/update-user", body)).toBe(false);
+    },
+  );
+
+  it("does not apply the profile rule to other paths", () => {
     expect(
       isImpersonationBlockedPath("/get-session", {
         data: { email: "x@example.com" },
       }),
     ).toBe(false);
+    expect(isImpersonationBlockedPath("/get-session", { locale: "pl" })).toBe(
+      false,
+    );
     expect(
-      isImpersonationBlockedPath("/get-session", { email: "x@example.com" }),
+      isImpersonationBlockedPath("/organization/update", {
+        data: { phone: "+48500100200" },
+      }),
     ).toBe(false);
   });
+});
+
+describe("/update-user in an impersonated session", () => {
+  it.each([
+    [{ name: "New" }],
+    [{ image: "https://cdn.example/a.png" }],
+    [{ name: "New", image: "https://cdn.example/a.png" }],
+    [{ data: { name: "New", image: "https://cdn.example/a.png" } }],
+    [{}],
+  ])("lets %j through", async (body) => {
+    expect(
+      await rejection(
+        assertNotImpersonating(
+          "/update-user",
+          body,
+          sessionLoader(IMPERSONATED),
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  it.each([
+    [{ name: "New", email: "x@example.com" }],
+    [{ locale: "pl" }],
+    [{ data: { phone: "+48500100200" } }],
+    [{ favouriteColour: "teal" }],
+    [{ twoFactorEnabled: false }],
+  ])("refuses %j with 403 IMPERSONATION_BLOCKED", async (body) => {
+    const error = await rejection(
+      assertNotImpersonating("/update-user", body, sessionLoader(IMPERSONATED)),
+    );
+
+    expect(error).toMatchObject({
+      status: "FORBIDDEN",
+      statusCode: 403,
+      body: { code: "IMPERSONATION_BLOCKED", message: BLOCKED_MESSAGE },
+    });
+  });
+
+  test.prop([profileFields, extraKey, fc.anything()])(
+    "refuses any body with a key outside name and image",
+    async (profile, key, value) => {
+      const body = { ...profile, ...Object.fromEntries([[key, value]]) };
+
+      const error = await rejection(
+        assertNotImpersonating(
+          "/update-user",
+          body,
+          sessionLoader(IMPERSONATED),
+        ),
+      );
+
+      expect(error).toMatchObject({
+        status: "FORBIDDEN",
+        body: { code: "IMPERSONATION_BLOCKED" },
+      });
+    },
+  );
+});
+
+describe("/update-user in a session that is not impersonated", () => {
+  it.each([
+    [{ name: "New" }],
+    [{ image: "https://cdn.example/a.png" }],
+    [{ name: "New", image: "https://cdn.example/a.png" }],
+    [{ name: "New", email: "x@example.com" }],
+    [{ locale: "pl" }],
+    [{ data: { phone: "+48500100200" } }],
+    [{ favouriteColour: "teal" }],
+  ])("lets %j through", async (body) => {
+    expect(
+      await rejection(
+        assertNotImpersonating(
+          "/update-user",
+          body,
+          sessionLoader(OWN_SESSION),
+        ),
+      ),
+    ).toBeNull();
+    expect(
+      await rejection(
+        assertNotImpersonating("/update-user", body, sessionLoader(null)),
+      ),
+    ).toBeNull();
+  });
+
+  test.prop([profileFields, extraKey, fc.anything()])(
+    "lets any body through",
+    async (profile, key, value) => {
+      const body = { ...profile, ...Object.fromEntries([[key, value]]) };
+
+      expect(
+        await rejection(
+          assertNotImpersonating(
+            "/update-user",
+            body,
+            sessionLoader(OWN_SESSION),
+          ),
+        ),
+      ).toBeNull();
+    },
+  );
 });
 
 describe("assertNotImpersonating", () => {
@@ -362,10 +500,15 @@ describe("assertNotImpersonating", () => {
     },
   );
 
-  it("never loads the session for /update-user with a name only", async () => {
+  it.each([
+    [{ name: "x" }],
+    [{ image: "y" }],
+    [{ name: "x", image: "y" }],
+    [{ data: { name: "x" } }],
+  ])("never loads the session for /update-user with %j", async (body) => {
     const loadSession = vi.fn(async () => IMPERSONATED);
 
-    await assertNotImpersonating("/update-user", { name: "x" }, loadSession);
+    await assertNotImpersonating("/update-user", body, loadSession);
 
     expect(loadSession).not.toHaveBeenCalled();
   });
@@ -377,6 +520,8 @@ describe("assertNotImpersonating", () => {
     ["/verify-password", {}],
     ["/update-user", { email: "x@example.com" }],
     ["/update-user", { data: { email: "x@example.com" } }],
+    ["/update-user", { locale: "pl" }],
+    ["/update-user", { data: { phone: "+48500100200" } }],
   ])(
     "loads the session exactly once for the blocked %s %j",
     async (path, body) => {
