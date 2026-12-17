@@ -363,9 +363,11 @@ describe("update: kit zmienił plik, projekt nie", () => {
   });
 
   it("creates src/public-files.generated.ts as an empty set when the project lacks it", async () => {
-    const setup = await prepare({ kit: changeAuthModule });
-    await rm(join(setup.dir, "src/public-files.generated.ts"), {
-      force: true,
+    const setup = await prepare({
+      kit: changeAuthModule,
+      project: async (dir) => {
+        await rm(join(dir, "src/public-files.generated.ts"), { force: true });
+      },
     });
 
     expect(await run(setup)).toEqual({ exitCode: 0 });
