@@ -49,6 +49,16 @@ A module sends mail through `sendEmail` from `@/shared/lib/mail` and never touch
 
 Works the same from a command, a subscriber and a job handler (it is worker-safe).
 
+## Extending the user
+
+`User` belongs to authentication (better-auth, the `users` feature, the `auth` code, the admin scripts). Don't add columns to it and don't write it from a feature. Own a model instead:
+
+- **User-global facts** (phone, bio, locale preference): `UserProfile { userId @unique }` in `prisma/schema/<x>.prisma`, `onDelete: Cascade` to `User`, read with the session `userId`.
+- **Facts about a member in one organization** (department, rate): a model with `organizationId` and `userId`, `@@unique([organizationId, userId])`; the tenant-scope guard applies; clean up on `organizations.member-removed`.
+- Add only the back-relation to `User` through `schemaRelations` in the manifest (`{ "model": "User", "field": "profile UserProfile?" }`), then `npm run gato -- generate`. A scalar column on `User` is not a relation: put it in your own model.
+- React to identity changes through events (`auth.signed-up`, `organizations.member-added`, `users.banned`) and better-auth `after` hooks; change behaviour with command `before` hooks (`users.*`); show your data through slots (`account.sections`, `users.table.columns`). See `gato-extend`.
+- Never call `prisma.user.create|update|upsert|delete*` (also through `tx`) outside `src/features/users/`, `src/features/auth/`, `src/shared/lib/auth/` and the `scripts/admin-*` scripts: `src/__tests__/architecture/only-owners-write-the-user-model.test.ts` fails with the file and line. Reads are fine.
+
 ## 4. Pitfalls
 
 - Prisma reports a missing back-relation and suggests `prisma format` or a manual edit. Do neither: add `schemaRelations` and run `npm run gato -- generate`.
