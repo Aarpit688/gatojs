@@ -1,5 +1,6 @@
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { moduleMessages } from "@/server-registry.generated";
 
 type Labels = typeof import("../labels");
 
@@ -20,6 +21,10 @@ afterEach(() => {
   vi.doUnmock("@/server-registry.generated");
   vi.resetModules();
 });
+
+const registersApiKeys = Object.values(moduleMessages).some((loaders) =>
+  loaders.some(({ key }) => key === "api-keys"),
+);
 
 const LOG_IN_OVERRIDES = { en: { auth: { "sign-in-submit": "Log in" } } };
 
@@ -48,14 +53,17 @@ describe("messagesFor", () => {
     expect(label(pl, "common.notFound.backHome")).toBe("Wróć na stronę główną");
   });
 
-  it("includes the messages of registered optional modules", async () => {
-    const { label, messagesFor } = await loadLabels();
+  it.skipIf(!registersApiKeys)(
+    "includes the messages of registered optional modules",
+    async () => {
+      const { label, messagesFor } = await loadLabels();
 
-    expect(label(await messagesFor("pl"), "api-keys.create")).toBe(
-      "Nowy klucz",
-    );
-    expect(label(await messagesFor("en"), "api-keys.create")).toBe("New key");
-  });
+      expect(label(await messagesFor("pl"), "api-keys.create")).toBe(
+        "Nowy klucz",
+      );
+      expect(label(await messagesFor("en"), "api-keys.create")).toBe("New key");
+    },
+  );
 
   it("applies the project's message overrides for the locale", async () => {
     const { label, messagesFor } = await loadLabels(LOG_IN_OVERRIDES);
@@ -70,8 +78,17 @@ describe("messagesFor", () => {
     const en = await messagesFor("en");
 
     expect(label(en, "auth.sign-up-submit")).toBe("Sign up");
-    expect(label(en, "api-keys.create")).toBe("New key");
+    expect(label(en, "common.notFound.title")).toBe("Page not found");
   });
+
+  it.skipIf(!registersApiKeys)(
+    "keeps optional module messages the overrides do not name",
+    async () => {
+      const { label, messagesFor } = await loadLabels(LOG_IN_OVERRIDES);
+
+      expect(label(await messagesFor("en"), "api-keys.create")).toBe("New key");
+    },
+  );
 
   it("does not apply another locale's overrides", async () => {
     const { label, messagesFor } = await loadLabels(LOG_IN_OVERRIDES);
