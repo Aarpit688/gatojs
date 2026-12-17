@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProject, removeTempDirs } from "../../__tests__/helpers.js";
+import { readState, writeState } from "../../manifest/state.js";
 import type { Runner } from "../../process/runner.js";
 import { remove } from "../remove.js";
 
@@ -171,5 +172,68 @@ describe("remove: generated locale files", () => {
     );
 
     expect(existsSync(join(dir, "src/features/demo/i18n/de.json"))).toBe(true);
+  });
+});
+
+async function setDemoManifestGlobs(
+  dir: string,
+  globs: string[],
+): Promise<void> {
+  const state = await readState(dir);
+  const demo = state.modules.demo as NonNullable<
+    (typeof state.modules)["demo"]
+  >;
+  await writeState(dir, {
+    ...state,
+    modules: {
+      ...state.modules,
+      demo: {
+        ...demo,
+        manifest: { ...demo.manifest, files: globs },
+        files: {},
+      },
+    },
+  });
+}
+
+describe("remove: generated locale file edge cases", () => {
+  it("rejects when a feature's i18n path is a regular file", async () => {
+    const dir = await createProject("app", ["demo"]);
+    await setDemoManifestGlobs(dir, ["src/features/zeta/**"]);
+    await put(dir, "src/features/zeta/i18n", "not a directory\n");
+
+    await expect(remove(options(dir, "demo"))).rejects.toThrow("ENOTDIR");
+
+    expect(existsSync(join(dir, "src/features/zeta/i18n"))).toBe(true);
+  });
+
+  it("ignores globs without a feature segment and keeps src/features/undefined", async () => {
+    const dir = await createProject("app", ["demo"]);
+    await setDemoManifestGlobs(dir, ["src/shared/x/**"]);
+    await put(dir, "src/features/undefined/i18n/de.json", "{}\n");
+
+    await remove(options(dir, "demo"));
+
+    expect(existsSync(join(dir, "src/features/undefined/i18n/de.json"))).toBe(
+      true,
+    );
+    expect(logged()).not.toContain("undefined");
+    expect(logged()).not.toContain("Removed generated locale files");
+  });
+
+  it("lists generated locale files sorted by path, not by glob order", async () => {
+    const dir = await createProject("app", ["demo"]);
+    await setDemoManifestGlobs(dir, [
+      "src/features/zeta/**",
+      "src/features/alpha/**",
+    ]);
+    await put(dir, "src/features/zeta/i18n/de.json", "{}\n");
+    await put(dir, "src/features/alpha/i18n/de.json", "{}\n");
+
+    await remove(options(dir, "demo"));
+
+    expect(logged()).toContain(
+      "Removed generated locale files of demo:\n  src/features/alpha/i18n/de.json\n  src/features/zeta/i18n/de.json",
+    );
   });
 });
