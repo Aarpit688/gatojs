@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { existsSync } from "node:fs";
+import { defaultLocale } from "@/i18n/config";
 import {
   appEnv,
   baseUrlFor,
@@ -48,7 +49,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     trace: "retain-on-failure",
-    locale: "pl",
+    locale: defaultLocale,
   },
   projects: devConsoleRun
     ? [

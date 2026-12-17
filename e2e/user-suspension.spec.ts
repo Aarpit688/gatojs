@@ -3,16 +3,22 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
+import { defaultLocale } from "@/i18n/config";
 import { E2E_ADMIN, E2E_DATABASE_URL } from "./env";
 import {
   clearMailbox,
+  en,
+  ENGLISH_CONFIGURED,
   extractLink,
   getLastMail,
   LABELS,
+  localePrefix,
   setNewPassword,
   signIn,
   signInThroughApi,
   signUp,
+  t,
+  text,
 } from "./helpers";
 
 const auditLogsInstalled = existsSync(
@@ -34,6 +40,10 @@ const CARL = {
   email: "carl-member@test.pl",
   password: "CarlPassword123!",
 };
+
+function firstSentence(message: string): string {
+  return message.split(".")[0];
+}
 
 const SIGN_IN_WINDOW_MS = 10_500;
 
@@ -79,20 +89,17 @@ async function suspendAnn(
     .click();
 }
 
-const PL_SUSPEND = {
-  menu: "Akcje konta",
-  item: "Zawieś konto",
-  reason: "Powód",
-  sevenDays: "7 dni",
-  submit: "Zawieś konto",
-};
-const EN_SUSPEND = {
-  menu: "Account actions",
-  item: "Suspend account",
-  reason: "Reason",
-  sevenDays: "7 days",
-  submit: "Suspend account",
-};
+function suspendLabels(locale: string) {
+  return {
+    menu: text(locale, "users.action-menu"),
+    item: text(locale, "users.action-suspend"),
+    reason: text(locale, "users.suspend-reason-label"),
+    sevenDays: text(locale, "users.duration-7d"),
+    submit: text(locale, "users.suspend-submit"),
+  };
+}
+
+const DEFAULT_SUSPEND = suspendLabels(defaultLocale);
 
 test.describe.configure({ mode: "serial" });
 
@@ -109,8 +116,8 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     await adminOpens(page, baseURL!, "/users");
     await page.getByRole("button", { name: LABELS.inviteUser }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Imię i nazwisko").fill(ANN.name);
-    await dialog.getByLabel("Email").fill(ANN.email);
+    await dialog.getByLabel(LABELS.name).fill(ANN.name);
+    await dialog.getByLabel(LABELS.email).fill(ANN.email);
     await dialog.getByRole("button", { name: LABELS.inviteSubmit }).click();
     await expect(page.getByText(LABELS.invited)).toBeVisible();
 
@@ -127,12 +134,16 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     baseURL,
   }) => {
     await adminOpens(page, baseURL!, "/users");
-    await suspendAnn(page, PL_SUSPEND);
+    await suspendAnn(page, DEFAULT_SUSPEND);
 
-    await expect(page.getByText("Konto zostało zawieszone")).toBeVisible();
-    await expect(annRow(page).getByText("Zawieszone")).toBeVisible();
+    await expect(page.getByText(t("users.toast-suspended"))).toBeVisible();
     await expect(
-      annRow(page).getByRole("button", { name: "Zaloguj jako" }),
+      annRow(page).getByText(t("users.status-suspended")),
+    ).toBeVisible();
+    await expect(
+      annRow(page).getByRole("button", {
+        name: t("users.action-impersonate"),
+      }),
     ).toHaveCount(0);
   });
 
@@ -144,19 +155,17 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     await page.getByLabel(LABELS.email).fill(ANN.email);
     await page.locator("input#password").fill(ANN.password);
     await page.getByRole("button", { name: LABELS.signInSubmit }).click();
-    await expect(
-      page.getByText(
-        "Twoje konto jest zawieszone. Skontaktuj się z administratorem.",
-      ),
-    ).toBeVisible();
+    await expect(page.getByText(t("auth.error-suspended"))).toBeVisible();
 
     await pauseForSignInWindow(page);
     await page.reload();
     await page.getByLabel(LABELS.email).fill(ANN.email);
     await page.locator("input#password").fill("WrongPassword999!");
     await page.getByRole("button", { name: LABELS.signInSubmit }).click();
-    await expect(page.getByText("Nie udało się zalogować")).toBeVisible();
-    await expect(page.getByText("Twoje konto jest zawieszone")).toHaveCount(0);
+    await expect(page.getByText(t("auth.error-sign-in"))).toBeVisible();
+    await expect(
+      page.getByText(firstSentence(t("auth.error-suspended"))),
+    ).toHaveCount(0);
   });
 
   test("4: the admin restores Ann, the badge shows Aktywne and Ann lands on the dashboard", async ({
@@ -164,13 +173,19 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     baseURL,
   }) => {
     await adminOpens(page, baseURL!, "/users");
-    await openMenuItem(page, "Akcje konta", "Przywróć dostęp");
+    await openMenuItem(
+      page,
+      t("users.action-menu"),
+      t("users.action-unsuspend"),
+    );
     await page
       .getByRole("alertdialog")
-      .getByRole("button", { name: "Potwierdź" })
+      .getByRole("button", { name: t("users.confirm-action") })
       .click();
-    await expect(page.getByText("Dostęp został przywrócony")).toBeVisible();
-    await expect(annRow(page).getByText("Aktywne")).toBeVisible();
+    await expect(page.getByText(t("users.toast-unsuspended"))).toBeVisible();
+    await expect(
+      annRow(page).getByText(t("users.status-active")),
+    ).toBeVisible();
 
     await page.context().clearCookies();
     await pauseForSignInWindow(page);
@@ -184,14 +199,16 @@ test.describe("user suspension: MULTI_ORG=false", () => {
   }) => {
     await clearMailbox();
     await adminOpens(page, baseURL!, "/users");
-    await openMenuItem(page, "Akcje konta", "Wyślij link do resetu hasła");
+    await openMenuItem(
+      page,
+      t("users.action-menu"),
+      t("users.action-send-reset"),
+    );
     await page
       .getByRole("alertdialog")
-      .getByRole("button", { name: "Potwierdź" })
+      .getByRole("button", { name: t("users.confirm-action") })
       .click();
-    await expect(
-      page.getByText("Link do resetu hasła został wysłany"),
-    ).toBeVisible();
+    await expect(page.getByText(t("users.toast-reset-sent"))).toBeVisible();
 
     const mail = await getLastMail(ANN.email);
     expect(extractLink(mail, "/reset-password/")).toContain("/reset-password/");
@@ -204,8 +221,12 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     test.skip(!auditLogsInstalled, "the audit-logs module is not installed");
     await adminOpens(page, baseURL!, "/audit-log");
     const rows = page.getByRole("table").getByRole("row");
-    await expect(rows.filter({ hasText: "Konto zawieszone" })).toHaveCount(1);
-    await expect(rows.filter({ hasText: "Konto odwieszone" })).toHaveCount(1);
+    await expect(
+      rows.filter({ hasText: t("audit-logs.action-user-suspended") }),
+    ).toHaveCount(1);
+    await expect(
+      rows.filter({ hasText: t("audit-logs.action-user-unsuspended") }),
+    ).toHaveCount(1);
   });
 
   test("8: a stale row gets the translated already-suspended message in pl and en, and the sign-in message follows the locale", async ({
@@ -213,42 +234,48 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     browser,
     baseURL,
   }) => {
+    test.skip(!ENGLISH_CONFIGURED, "en is not configured");
+    const enPrefix = localePrefix("en");
     await adminOpens(page, baseURL!, "/users");
-    await expect(annRow(page).getByText("Aktywne")).toBeVisible();
+    await expect(
+      annRow(page).getByText(t("users.status-active")),
+    ).toBeVisible();
 
     const cookies = await page.context().cookies();
-    const staleEnContext = await browser.newContext({ locale: "pl" });
+    const staleEnContext = await browser.newContext({ locale: defaultLocale });
     await staleEnContext.addCookies(cookies);
     const staleEn = await staleEnContext.newPage();
-    await staleEn.goto(`${baseURL}/en/users`);
-    await expect(annRow(staleEn).getByText("Active")).toBeVisible();
+    await staleEn.goto(`${baseURL}${enPrefix}/users`);
+    await expect(
+      annRow(staleEn).getByText(en("users.status-active")),
+    ).toBeVisible();
 
-    const freshContext = await browser.newContext({ locale: "pl" });
+    const freshContext = await browser.newContext({ locale: defaultLocale });
     await freshContext.addCookies(cookies);
     const fresh = await freshContext.newPage();
     await fresh.goto(`${baseURL}/users`);
-    await suspendAnn(fresh, PL_SUSPEND);
-    await expect(fresh.getByText("Konto zostało zawieszone")).toBeVisible();
+    await suspendAnn(fresh, DEFAULT_SUSPEND);
+    await expect(fresh.getByText(t("users.toast-suspended"))).toBeVisible();
     await freshContext.close();
 
-    await suspendAnn(page, PL_SUSPEND);
-    await expect(page.getByText("Konto jest już zawieszone")).toBeVisible();
-
-    await suspendAnn(staleEn, EN_SUSPEND);
+    await suspendAnn(page, DEFAULT_SUSPEND);
     await expect(
-      staleEn.getByText("The account is already suspended"),
+      page.getByText(t("users.errors.already-suspended")),
+    ).toBeVisible();
+
+    await suspendAnn(staleEn, suspendLabels("en"));
+    await expect(
+      staleEn.getByText(en("users.errors.already-suspended")),
     ).toBeVisible();
     await staleEnContext.close();
 
     await page.context().clearCookies();
     await pauseForSignInWindow(page);
-    await page.goto("/en/sign-in");
-    await page.getByLabel("Email").fill(ANN.email);
+    await page.goto(`${enPrefix}/sign-in`);
+    await page.getByLabel(en("auth.email")).fill(ANN.email);
     await page.locator("input#password").fill(ANN.password);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(
-      page.getByText("Your account is suspended. Contact an administrator."),
-    ).toBeVisible();
+    await page.getByRole("button", { name: en("auth.sign-in-submit") }).click();
+    await expect(page.getByText(en("auth.error-suspended"))).toBeVisible();
   });
 });
 
@@ -295,7 +322,9 @@ test.describe("user suspension: MULTI_ORG=true", () => {
 
     await page.goto("/users");
     const carlRow = page.getByRole("listitem").filter({ hasText: CARL.email });
-    await expect(carlRow.getByText("Zawieszony")).toBeVisible();
+    await expect(
+      carlRow.getByText(t("organizations.member-suspended")),
+    ).toBeVisible();
     await expect(page.getByText("secret-reason")).toHaveCount(0);
   });
 });

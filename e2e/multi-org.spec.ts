@@ -31,6 +31,8 @@ test.describe("MULTI_ORG=true, AUTH_PUBLIC_SIGNUP=true", () => {
     ).toBeVisible();
 
     await page.goto("/users");
+    // WHY: the server names a sign-up's organization in Polish whatever the locale
+    // (signup-membership.ts); the name is data, not a message.
     await expect(
       page.getByRole("heading", { name: "Amy — organizacja" }),
     ).toBeVisible();

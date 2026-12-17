@@ -618,6 +618,24 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: npm run verify
 
+      - name: Start Mailpit for e2e
+        if: matrix.combo.name == 'de-en'
+        run: docker run -d --name mailpit -p 8025:8025 -p 1025:1025 axllent/mailpit
+
+      - name: Install Playwright browsers
+        if: matrix.combo.name == 'de-en'
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: npx playwright install chromium --with-deps
+
+      - name: E2E tests in the default locale de
+        if: matrix.combo.name == 'de-en'
+        working-directory: ${{ runner.temp }}/matrix-app
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_e2e
+          MAILPIT_URL: http://localhost:8025
+          SMTP_URL: smtp://localhost:1025
+        run: npm run test:e2e
+
   update-from-previous-release:
     name: Update from the previous release
     runs-on: ubuntu-latest

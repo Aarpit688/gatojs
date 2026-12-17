@@ -1,18 +1,90 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { MAILPIT_URL } from "./env";
+import IntlMessageFormat from "intl-messageformat";
+import { defaultLocale, locales } from "@/i18n/config";
+import { appEnv, E2E_PORTS, MAILPIT_URL } from "./env";
+import { label, type Messages } from "./labels";
+
+type MessageValues = Record<string, string | number>;
+
+// WHY: the message registry imports the Prisma client, which Playwright's CommonJS
+// loader cannot load; tsx reads the messages in a child process instead.
+function loadMessagesByLocale(): Record<string, Messages> {
+  const directory = mkdtempSync(join(tmpdir(), "gato-e2e-messages-"));
+  const file = join(directory, "messages.json");
+  try {
+    execFileSync("npx", ["tsx", "e2e/write-messages.ts", file], {
+      stdio: ["ignore", "ignore", "inherit"],
+      env: {
+        ...process.env,
+        ...appEnv({
+          port: E2E_PORTS.core,
+          multiOrg: false,
+          publicSignup: false,
+        }),
+      },
+    });
+    return JSON.parse(readFileSync(file, "utf8")) as Record<string, Messages>;
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+const MESSAGES_BY_LOCALE = loadMessagesByLocale();
+
+export const ENGLISH_CONFIGURED = (locales as readonly string[]).includes("en");
+
+export function messagesIn(locale: string): Messages {
+  const messages = MESSAGES_BY_LOCALE[locale];
+  if (messages === undefined) {
+    throw new Error(`e2e label: locale "${locale}" is not configured`);
+  }
+  return messages;
+}
+
+export function text(
+  locale: string,
+  key: string,
+  values?: MessageValues,
+): string {
+  const message = label(messagesIn(locale), key);
+  if (values === undefined) {
+    return message;
+  }
+  return String(new IntlMessageFormat(message, locale).format(values));
+}
+
+export function t(key: string, values?: MessageValues): string {
+  return text(defaultLocale, key, values);
+}
+
+export function en(key: string, values?: MessageValues): string {
+  return text("en", key, values);
+}
+
+export function localePrefix(locale: string): string {
+  return locale === defaultLocale ? "" : `/${locale}`;
+}
+
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 export const LABELS = {
-  email: "Email",
-  name: "Imię i nazwisko",
-  signInSubmit: "Zaloguj się",
-  signUpSubmit: "Zarejestruj się",
-  sendLink: "Wyślij link",
-  savePassword: "Zapisz nowe hasło",
-  inviteUser: "Zaproś użytkownika",
-  inviteSubmit: "Wyślij zaproszenie",
-  invited: "Zaproszenie wysłane",
-  createOrganization: "Utwórz organizację",
-  orgSwitcher: "Organizacja",
+  email: t("auth.email"),
+  name: t("auth.name"),
+  signInSubmit: t("auth.sign-in-submit"),
+  signUpSubmit: t("auth.sign-up-submit"),
+  sendLink: t("auth.send-link"),
+  savePassword: t("auth.save-password"),
+  inviteUser: t("users.invite-user"),
+  inviteSubmit: t("users.submit"),
+  invited: t("users.toast-invited"),
+  createOrganization: t("organizations.create-organization"),
+  orgSwitcher: t("organizations.switcher-label"),
 } as const;
 
 type MailpitAddress = { Address: string };
