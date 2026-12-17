@@ -252,6 +252,9 @@ describe("stateSchema", () => {
     [["pt-br"]],
     [["english"]],
     [["pl", ""]],
+    [["en", "iw"]],
+    [["in"]],
+    [["und"]],
   ])("locales %j konczy sie bledem walidacji", (locales) => {
     expect(stateSchema.safeParse({ ...base, locales }).success).toBe(false);
   });

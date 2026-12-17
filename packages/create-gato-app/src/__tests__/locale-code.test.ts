@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { LOCALE_CODE, localeCodeProblem } from "../args.js";
 
 const SPEC_LOCALE_CODE = /^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$/;
+const isCanonical = (code: string) =>
+  code !== "und" && Intl.getCanonicalLocales(code)[0] === code;
 
 describe("LOCALE_CODE copied from gato-cli", () => {
   it("is the rule from the locales spec", () => {
@@ -40,14 +42,40 @@ describe("localeCodeProblem", () => {
     expect(localeCodeProblem(code)).toBe(problem);
   });
 
-  test.prop([fc.stringMatching(SPEC_LOCALE_CODE)])(
-    "every code matching the spec rule is valid",
+  it.each([
+    ["iw", 'invalid locale "iw": use "he"'],
+    ["in", 'invalid locale "in": use "id"'],
+    ["ji", 'invalid locale "ji": use "yi"'],
+    ["mo", 'invalid locale "mo": use "ro"'],
+    ["tl", 'invalid locale "tl": use "fil"'],
+    ["en-UK", 'invalid locale "en-UK": use "en-GB"'],
+    ["IW", 'invalid locale "IW": use "he"'],
+    ["iw_il", 'invalid locale "iw_il": use "he-IL"'],
+    ["und", 'invalid locale "und": use a language code like "en" or "pt-BR"'],
+    ["sh", 'invalid locale "sh": use a language code like "en" or "pt-BR"'],
+  ])("the non-canonical %j gives %s", (code, problem) => {
+    expect(localeCodeProblem(code)).toBe(problem);
+  });
+
+  test.prop([
+    fc.stringMatching(SPEC_LOCALE_CODE).filter((code) => !isCanonical(code)),
+  ])(
+    "every non-canonical code matching the spec pattern is rejected, naming it",
+    (code) => {
+      expect(
+        localeCodeProblem(code)?.startsWith(`invalid locale "${code}": use `),
+      ).toBe(true);
+    },
+  );
+
+  test.prop([fc.stringMatching(SPEC_LOCALE_CODE).filter(isCanonical)])(
+    "every canonical code matching the spec rule is valid",
     (code) => {
       expect(localeCodeProblem(code)).toBeNull();
     },
   );
 
-  test.prop([fc.stringMatching(SPEC_LOCALE_CODE)])(
+  test.prop([fc.stringMatching(SPEC_LOCALE_CODE).filter(isCanonical)])(
     "an upper-cased valid code points back to the valid code",
     (code) => {
       const upper = code.toUpperCase();
