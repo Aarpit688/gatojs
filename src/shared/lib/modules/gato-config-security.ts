@@ -41,6 +41,10 @@ const CSP_HEADER_NAMES: readonly string[] = [
   "content-security-policy-report-only",
 ];
 const FORBIDDEN_HEADER_NAMES: readonly string[] = ["set-cookie"];
+const NEXT_MIDDLEWARE_HEADER_PREFIX = "x-middleware-";
+const VISIBLE_ASCII_OR_WHITESPACE = /^[\t\x20-\x7e]*$/;
+const VISIBLE_ASCII = /^[\x21-\x7e]+$/;
+const POLICY_SEPARATOR = /[;,]/;
 const SOURCE_SEPARATOR = /[;,\s]/;
 const UNSAFE_SCRIPT_SOURCES: readonly string[] = [
   "'unsafe-inline'",
@@ -60,7 +64,10 @@ function headerProblem(
   if (CSP_HEADER_NAMES.includes(normalized)) {
     return `${path}: set the policy in security.csp`;
   }
-  if (FORBIDDEN_HEADER_NAMES.includes(normalized)) {
+  if (
+    FORBIDDEN_HEADER_NAMES.includes(normalized) ||
+    normalized.startsWith(NEXT_MIDDLEWARE_HEADER_PREFIX)
+  ) {
     return `${path}: not allowed`;
   }
   if (value.trim() === "") {
@@ -68,6 +75,9 @@ function headerProblem(
   }
   if (/[\r\n]/.test(value)) {
     return `${path}: must not contain line breaks`;
+  }
+  if (!VISIBLE_ASCII_OR_WHITESPACE.test(value)) {
+    return `${path}: must contain only visible ASCII characters, spaces or tabs`;
   }
   const first = firstWritten.get(normalized);
   if (first !== undefined) {
@@ -127,12 +137,20 @@ function directivesProblems(
 }
 
 function reportUriProblems(reportUri: string | undefined): string[] {
-  if (reportUri === undefined || isHttpsUrlOrRootPath(reportUri)) {
+  if (reportUri === undefined) {
     return [];
   }
-  return [
-    `security.csp.reportUri: must be an https:// URL or start with a single "/": ${reportUri}`,
-  ];
+  if (!isHttpsUrlOrRootPath(reportUri)) {
+    return [
+      `security.csp.reportUri: must be an https:// URL or start with a single "/": ${reportUri}`,
+    ];
+  }
+  if (!VISIBLE_ASCII.test(reportUri) || POLICY_SEPARATOR.test(reportUri)) {
+    return [
+      `security.csp.reportUri: must be one URL without ';', ',', spaces or non-ASCII characters: ${reportUri}`,
+    ];
+  }
+  return [];
 }
 
 function cspProblems(csp: GatoCsp): string[] {

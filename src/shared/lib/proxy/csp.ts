@@ -11,6 +11,7 @@ export interface ContentSecurityPolicy {
   value: string;
 }
 
+const NONE = "'none'";
 const DEFAULT_SRC_FALLBACK: readonly string[] = ["'self'"];
 
 function defaultDirectives(
@@ -28,10 +29,10 @@ function defaultDirectives(
     ["img-src", ["'self'", "data:", "blob:"]],
     ["font-src", ["'self'"]],
     ["connect-src", ["'self'"]],
-    ["object-src", ["'none'"]],
+    ["object-src", [NONE]],
     ["base-uri", ["'self'"]],
     ["form-action", ["'self'"]],
-    ["frame-ancestors", ["'none'"]],
+    ["frame-ancestors", [NONE]],
   ]);
 }
 
@@ -43,7 +44,9 @@ function addProjectSources(
     if (sources === undefined) {
       continue;
     }
-    const current = directives.get(directive) ?? [...DEFAULT_SRC_FALLBACK];
+    const seeded = directives.get(directive) ?? [...DEFAULT_SRC_FALLBACK];
+    const current =
+      sources.length > 0 ? seeded.filter((source) => source !== NONE) : seeded;
     for (const source of sources) {
       if (!current.includes(source)) {
         current.push(source);

@@ -19,19 +19,86 @@ export interface GatoProxyDeps {
   onDisk?: (path: string) => boolean;
 }
 
-function requestWithPolicy(
-  request: NextRequest,
+const POLICY_REQUEST_HEADERS: readonly string[] = [
+  NONCE_HEADER,
+  "content-security-policy",
+  "content-security-policy-report-only",
+];
+const MIDDLEWARE_CONTINUE_HEADERS: readonly string[] = [
+  "x-middleware-next",
+  "x-middleware-rewrite",
+];
+const OVERRIDE_HEADERS = "x-middleware-override-headers";
+const FORWARDED_REQUEST_HEADER_PREFIX = "x-middleware-request-";
+
+function policyRequestHeaders(
   nonce: string,
-  policy: ContentSecurityPolicy,
+  policy: ContentSecurityPolicy | null,
+): [string, string][] {
+  if (policy === null) {
+    return [];
+  }
+  return [
+    [NONCE_HEADER, nonce],
+    [policy.header.toLowerCase(), policy.value],
+  ];
+}
+
+function withoutPolicyHeaders(source: Headers): Headers {
+  const headers = new Headers(source);
+  for (const name of POLICY_REQUEST_HEADERS) {
+    headers.delete(name);
+  }
+  return headers;
+}
+
+function requestForIntl(
+  request: NextRequest,
+  forwarded: [string, string][],
 ): NextRequest {
-  const headers = new Headers(request.headers);
-  headers.set(NONCE_HEADER, nonce);
-  headers.set(policy.header, policy.value);
+  const headers = withoutPolicyHeaders(request.headers);
+  for (const [name, value] of forwarded) {
+    headers.set(name, value);
+  }
   return new NextRequest(request.url, {
     method: request.method,
     headers,
     nextConfig: { basePath: request.nextUrl.basePath },
   });
+}
+
+function overriddenNames(response: Response, request: NextRequest): string[] {
+  const listed = response.headers.get(OVERRIDE_HEADERS);
+  if (listed === null) {
+    const original = withoutPolicyHeaders(request.headers);
+    for (const [name, value] of original) {
+      response.headers.set(`${FORWARDED_REQUEST_HEADER_PREFIX}${name}`, value);
+    }
+    return [...original.keys()];
+  }
+  return listed
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => !POLICY_REQUEST_HEADERS.includes(name));
+}
+
+function forwardToPage(
+  response: Response,
+  request: NextRequest,
+  forwarded: [string, string][],
+): void {
+  const continues = MIDDLEWARE_CONTINUE_HEADERS.some((name) =>
+    response.headers.has(name),
+  );
+  if (!continues || forwarded.length === 0) {
+    return;
+  }
+  const names = overriddenNames(response, request);
+  for (const [name, value] of forwarded) {
+    response.headers.set(`${FORWARDED_REQUEST_HEADER_PREFIX}${name}`, value);
+    names.push(name);
+  }
+  response.headers.set(OVERRIDE_HEADERS, names.join(","));
 }
 
 function withMutableHeaders(response: Response): Response {
@@ -51,16 +118,15 @@ export function createGatoProxy(
 
   async function respond(
     request: NextRequest,
-    policy: ContentSecurityPolicy | null,
-    nonce: string,
+    forwarded: [string, string][],
   ): Promise<Response> {
     const shortCircuit = await deps.hooks.before?.(request);
     if (shortCircuit !== undefined) {
-      return withMutableHeaders(shortCircuit);
+      const response = withMutableHeaders(shortCircuit);
+      forwardToPage(response, request, forwarded);
+      return response;
     }
-    return deps.intl(
-      policy === null ? request : requestWithPolicy(request, nonce, policy),
-    );
+    return deps.intl(requestForIntl(request, forwarded));
   }
 
   return async (request) => {
@@ -73,7 +139,10 @@ export function createGatoProxy(
       development: deps.development,
       csp: security.csp,
     });
-    const response = await respond(request, policy, nonce);
+    const response = await respond(
+      request,
+      policyRequestHeaders(nonce, policy),
+    );
     if (policy !== null) {
       response.headers.set(policy.header, policy.value);
     }
