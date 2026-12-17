@@ -20,6 +20,7 @@ import {
   renderRegistry,
 } from "./registry.js";
 import type { RegistryModule } from "./registry.js";
+import { listPublicFiles, renderPublicFiles } from "./public-files.js";
 import { regionTargets, renderRegionTarget } from "./targets.js";
 
 const DATA_REGISTRY = "src/modules.data.generated.ts";
@@ -30,6 +31,7 @@ const PACKAGE_JSON = "package.json";
 const DEVTOOLS_FILE = "src/devtools.generated.ts";
 const LOCALES_FILE = "src/i18n/locales.generated.ts";
 const MESSAGES_TYPE_FILE = "src/i18n/messages.generated.ts";
+const PUBLIC_FILES_FILE = "src/public-files.generated.ts";
 const GATO_CONFIG_FILE = "src/gato.config.ts";
 const GATO_COMPONENTS_FILE = "src/gato.components.ts";
 const GATO_MESSAGES_FILE = "src/gato.messages.ts";
@@ -41,6 +43,7 @@ export const GENERATED_FILES: readonly string[] = [
   DEVTOOLS_FILE,
   LOCALES_FILE,
   MESSAGES_TYPE_FILE,
+  PUBLIC_FILES_FILE,
   EXTENSION_POINTS_TS,
   EXTENSION_POINTS_MD,
 ];
@@ -238,6 +241,7 @@ export async function generate(
     [DEVTOOLS_FILE, registry.devtools],
     [LOCALES_FILE, renderLocales(state.locales, state.defaultLocale)],
     [MESSAGES_TYPE_FILE, renderMessagesType(features, loaderLocales)],
+    [PUBLIC_FILES_FILE, renderPublicFiles(await listPublicFiles(projectDir))],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)],
   ] as const) {
