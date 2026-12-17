@@ -30,8 +30,36 @@ describe("matcher proxy.ts", () => {
     "/api/gato/devtools/session",
     "/_next/static/chunk.js",
     "/_vercel/insights",
-    "/favicon.ico",
   ])("pomija middleware i18n dla %s", (url) => {
     expect(matches(url)).toBe(false);
+  });
+});
+
+describe("proxy.ts matcher: every page route reaches the proxy", () => {
+  it("is the literal from spec D9", () => {
+    expect(config.matcher).toEqual(["/((?!api(?:/|$)|_next/|_vercel).*)"]);
+  });
+
+  it.each([
+    "/api",
+    "/api/uploads",
+    "/_next/static/x.js",
+    "/_next/image",
+    "/_next/webpack-hmr",
+    "/_vercel/insights",
+  ])("skips %s", (url) => {
+    expect(matches(url)).toBe(false);
+  });
+
+  it.each([
+    "/dashboard",
+    "/en/dashboard/v1.2",
+    "/logo.svg",
+    "/robots.txt",
+    "/favicon.ico",
+    "/.well-known/apple-app-site-association",
+    "/apidocs.json",
+  ])("runs for %s, where the public-file check decides", (url) => {
+    expect(matches(url)).toBe(true);
   });
 });
