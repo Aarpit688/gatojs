@@ -82,13 +82,14 @@ Small choices the spec left to the plan. Each is cheap to reverse in review.
 2. **The three new events are declared in T1**, with their `extension-points.json` entries; nothing emits them until T2 and T3. Adding a declared, unemitted event is additive.
 3. **Name length is the JavaScript string length** (UTF-16 code units), the same as Zod `max(100)` on the forms, so a form and the server never disagree.
 4. **The edge trims `name`** (`profileRulesPlugin` returns the trimmed body); the Prisma backstop only checks and never rewrites.
-5. **The Prisma backstop covers every write that can set a field**: `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert` (the spec named four), and Prisma's `{ set: value }` form.
+5. **The Prisma backstop covers every write that can set a field**: `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert` (the spec named four), Prisma's `{ set: value }` form, and nested writes that reach `User` through a relation of another model (`prisma.session.update({ data: { user: { update: { name } } } })`). Prisma query extensions see only the top-level model, so the extension hooks every model's write operations and walks the relation fields of `data`.
 6. **Closed HTTP `/update-user` refuses with code `ACCOUNT_PAGE_ONLY`** (403), mapped to `core.auth-errors.account-page-only`.
 7. **Account row retention is its own `system` job**, `audit-logs.prune-accounts`, enqueued once by the existing `audit-logs.prune-dispatch`; it logs the deleted count and writes no audit row (an organization pruning row has an organization to live in; an account pruning row has no subject).
 8. **The welcome set-password link reports `method: "reset"`**: it is a reset token in better-auth, and a third method would be a contract nobody asked for.
 9. **The Accounts tab is hidden** for anyone who is not a global admin; `?tab=accounts` then falls back to the organization view (no 404 that would reveal the feature).
 10. **`src/features/account/services/` joins `critical`** in `mutation-gate.json` (T7): the first self command is security code. Adding a critical path only makes the gate stricter.
 11. **The bus rejects a scope mismatch with a dev console entry** (`rejected: "scope-mismatch"`), like `invalid-payload` today.
+12. **Each emit of a user event gets its own queued job.** The default queued `jobKey` hashes the event name, the subscriber id and the payload, and the job id stays taken while BullMQ keeps the job (completed jobs included). Two identical changes (`{ userId, fields: ["name"] }` twice) would then share one job and the second would be dropped. For user events the default key hashes the event name, the subscriber id and a per-emit id (`randomUUID()` once per `emit` call). A subscriber's own `jobKey` still wins. Organization events keep today's payload key (unchanged behavior, out of scope here).
 
 ## Overlaps
 
@@ -157,7 +158,7 @@ Seams:
 - `src/shared/lib/auth/user-profile-rules.ts` (new, pure, Zod only, no better-auth or Next import because the worker loads Prisma): `export const USER_NAME_MAX_LENGTH = 100`; `export const USER_IMAGE_MAX_LENGTH = 2048`; `export const userNameSchema` (string, trimmed, 1 to 100, no `\p{Cc}`); `export const userImageSchema` (`null` or an `https:` URL of at most 2048 characters without user info); `export type ProfileProblem = "INVALID_NAME" | "INVALID_IMAGE"`; `export function profileProblems(values: { name?: unknown; image?: unknown }): ProfileProblem[]` (checks only the keys present).
 - `src/shared/lib/auth/profile-rules-plugin.ts` (new): `export const profileRulesPlugin = { id: "gato-profile-rules", hooks: { before: [...] } } satisfies BetterAuthPlugin`; matchers `/update-user` (`name`, `image`) and `/sign-up/email` (`name`); refuses with `APIError("BAD_REQUEST", { code, message })`; returns `{ context: { body } }` with the trimmed `name`.
 - `src/shared/lib/auth/index.ts`: `plugins: [..., impersonationPlugin, ...authPlugins, profileRulesPlugin]` (last, so it sees the body after every module hook).
-- `src/shared/lib/auth/user-profile-prisma-extension.ts` (new): `export const userProfileExtension` (`Prisma.defineExtension`, `query.user` for `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`); `export class UserProfileRuleError extends Error { name = "UserProfileRuleError" }` with the field name in the message, never the value.
+- `src/shared/lib/auth/user-profile-prisma-extension.ts` (new): `export const userProfileExtension` (`Prisma.defineExtension`, `query.$allModels` for `create`, `createMany`, `createManyAndReturn`, `update`, `updateMany`, `updateManyAndReturn`, `upsert`; on `User` it checks `data`, `create` and `update` directly; on every model it walks the relation fields of the write payload whose target model is `User`, read from the runtime data model with `readScopeDataModel(client)` from `src/shared/lib/tenant-scope/tenant-scope-extension.ts`, and checks the nested `create`, `createMany.data`, `update` (both `{ where, data }` and the bare data form), `updateMany.data`, `upsert.create`, `upsert.update` and `connectOrCreate.create` payloads, recursively; `organization-scope-check.ts` in the same folder walks nested writes the same way and is the model to copy); `export class UserProfileRuleError extends Error { name = "UserProfileRuleError" }` with the field name in the message, never the value.
 - `src/shared/lib/prisma.ts`: `createBaseClient(adapter).$extends(tenantScopeExtension).$extends(userProfileExtension)`.
 - `src/shared/lib/auth/error-messages.ts`: `INVALID_NAME: "core.auth-errors.invalid-name"`, `INVALID_IMAGE: "core.auth-errors.invalid-image"`; texts in `src/app/messages/{pl,en}.json`.
 - `src/features/account/contracts/account.schemas.ts`, `src/features/auth/contracts/auth.schemas.ts` (`signUpSchema.name`), `src/features/users/contracts/user-account.schemas.ts` (`inviteUserSchema.name`, 200 to 100): use `userNameSchema`; form messages `auth.error-name-too-long`, `users.error-name-too-long`.
@@ -178,6 +179,7 @@ Seams:
 12. `authErrorMessageKey({ code: "INVALID_NAME" })` -> `"core.auth-errors.invalid-name"`; `{ code: "INVALID_IMAGE" }` -> `"core.auth-errors.invalid-image"`; the `en` text of the first is `The name must be 1 to 100 characters long and must not contain control characters.`
 13. `inviteUserSchema.safeParse({ name: <101 characters>, email: "a@example.com" })` -> fails on path `["name"]`; the invite dialog shows `Use at most 100 characters for the name`; `signUpSchema` with a 101-character name -> the sign-up form shows `Use at most 100 characters for your name`. A 150-character name was valid for the invite before this task (release note line).
 14. `npm run admin:create -- --email a@example.com --name <101 characters>` -> exits non-zero with `UserProfileRuleError`, no user created.
+15. Nested writes: `prisma.session.update({ where: { id: "s-1" }, data: { user: { update: { name: <101 characters> } } } })` -> throws `UserProfileRuleError` `user.name breaks the profile rules`, the user's name unchanged; the same with `user: { update: { data: { name: <101 characters> } } }` -> the same; `prisma.account.create({ data: { ..., user: { create: { name: <101 characters>, email: "n@example.com" } } } })` -> the same, no `Account` or `User` row created; `prisma.session.update({ ..., data: { user: { update: { name: "Anna" } } } })` -> succeeds, name `"Anna"`; `prisma.session.update({ ..., data: { expiresAt: <date> } })` on a user whose stored name has 150 characters -> succeeds.
 
 ### Mutations to kill
 
@@ -189,6 +191,7 @@ Seams:
 - `profileRulesPlugin` moved before `...authPlugins` or into `hooks.before` -> behavior 7.
 - The `/sign-up/email` matcher removed -> behavior 4.
 - One write method missing from the extension, or `{ set }` not unwrapped -> behavior 9.
+- Nested relation writes not walked, or one nested operation (`create`, `update` data form) skipped -> behavior 15.
 - The extension checking fields the write does not set -> behavior 10.
 - The value interpolated into the error message -> behavior 11.
 
@@ -215,7 +218,7 @@ Seams:
   - `export interface OrganizationEventOrigin` (today's `EventOrigin` fields); `export interface UserEventOrigin { organizationId: null; actorUserId: string | null; impersonatedBy?: string | null }`; `export type EventOrigin = OrganizationEventOrigin | UserEventOrigin`.
   - `EventOf<N>` resolves to `UserDomainEvent` for a branded schema; `export type OriginOf<N extends EventName>`; `EventSubscriber`, `QueuedSubscriber`, `AnySubscriber` take `E extends AnyDomainEvent`.
   - `export function userEventOrigin(source: { userId: string; impersonatedBy: string | null }): UserEventOrigin` (works for `OrgContext`, the later `SelfContext` and a better-auth session mapped to that shape).
-- `src/shared/lib/events/event-bus.ts`: `schemaProblems` adds `event <name> is user-scoped and must declare userId`; `emit` refuses a mismatched origin with `EventError` (`event <name> is user-scoped; emit it with userEventOrigin` or `event <name> is organization-scoped; emit it with an organization origin`) and records `rejected: "scope-mismatch"`; the frozen envelope has `scope`; a user envelope has `organizationId: null` and `serviceMode: false`; log lines for user events carry `userId` (the payload subject) instead of `organizationId`.
+- `src/shared/lib/events/event-bus.ts`: `schemaProblems` adds `event <name> is user-scoped and must declare userId`; `defaultJobKey` takes the event scope and, for a user event, hashes `[name, subscriber.id, emitId]` with one `randomUUID()` per `emit` call (decision 12); `emit` refuses a mismatched origin with `EventError` (`event <name> is user-scoped; emit it with userEventOrigin` or `event <name> is organization-scoped; emit it with an organization origin`) and records `rejected: "scope-mismatch"`; the frozen envelope has `scope`; a user envelope has `organizationId: null` and `serviceMode: false`; log lines for user events carry `userId` (the payload subject) instead of `organizationId`.
 - `src/shared/lib/events/emit-event.ts`: `emitEvent<N extends EventName>(origin: OriginOf<N>, name: N, payload: EventPayload<N>)`; `export function eventScope(name: EventName): EventScope`.
 - `src/shared/lib/events/queued-scope.ts` (new): `export function queuedScopeProblems(input: { core: EventMap; events: readonly ModuleEntry<EventMap>[]; subscribers: readonly ModuleEntry<LooseSubscriberMap>[]; jobs: readonly ModuleEntry<Record<string, { scope: JobScope }>>[] }): string[]`.
 - `src/shared/lib/events/index.ts`: exports `userEvent`, `userEventOrigin`, `UserDomainEvent`, `AnyDomainEvent`, `EventScope`, `UserEventOrigin`, `OrganizationEventOrigin`.
@@ -241,6 +244,7 @@ Seams:
 11. A subscriber of a user event that throws -> the error is logged as `Event subscriber failed` with `{ event, subscriber, module, userId: "u-1" }` and no `organizationId` key; the next subscriber still runs.
 12. Depth limit: a user-event subscriber that emits the same user event recursively stops at depth 8, as for organization events.
 13. Types (`expectTypeOf` or `@ts-expect-error`): `emitEvent(eventOrigin(context), "account.profile-updated", ...)` does not compile; `emitEvent(userEventOrigin(context), "organizations.created", ...)` does not compile; a subscriber for `"account.profile-updated"` receives `event.organizationId` typed `null`.
+14. Decision 12: the user event of behavior 1 emitted twice with the same origin and payload `{ userId: "u-1", fields: ["name"] }`, one queued subscriber without its own `jobKey` -> `enqueueJob` called twice with two different `jobKey` values; one emit with two queued subscribers -> two different `jobKey` values; a queued subscriber declaring `jobKey: () => "k-1"` -> `jobKey` `"k-1"` on both emits. An organization event emitted twice with the same payload -> the same `jobKey` both times (unchanged).
 
 ### Mutations to kill
 
@@ -251,6 +255,7 @@ Seams:
 - `queuedScopeProblems` ignoring user events, or checking organization events too -> behavior 6.
 - `run-command.ts` always using `eventOrigin` -> behavior 10.
 - `userEventOrigin` keeping `organizationId` or `serviceMode` from an `OrgContext` -> behavior 9.
+- The per-emit id dropped from the user-event default key, or added to the organization-event key -> behavior 14.
 
 Done when: the eight existing core and module event tests still pass unchanged except for the added `scope` field, the new behaviors pass, `npm run verify` is green.
 
