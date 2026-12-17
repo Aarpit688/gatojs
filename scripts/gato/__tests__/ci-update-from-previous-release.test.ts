@@ -1,7 +1,16 @@
 // @vitest-environment node
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
@@ -239,5 +248,104 @@ describe("lib.sh", () => {
     );
 
     expect(unused).toEqual([]);
+  });
+});
+
+describe("update-previous-release.sh prepare with an existing next tag", () => {
+  const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: "Tester",
+    GIT_AUTHOR_EMAIL: "tester@example.com",
+    GIT_COMMITTER_NAME: "Tester",
+    GIT_COMMITTER_EMAIL: "tester@example.com",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+  };
+  let sandbox = "";
+
+  afterEach(() => {
+    if (sandbox) {
+      rmSync(sandbox, { recursive: true, force: true });
+      sandbox = "";
+    }
+  });
+
+  function git(cwd: string, ...args: string[]): string {
+    return execFileSync("git", args, {
+      cwd,
+      env: gitEnv,
+      encoding: "utf8",
+    }).trim();
+  }
+
+  function writeFixtureFile(root: string, relative: string, content: string) {
+    const target = path.join(root, relative);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+
+  function commitAll(workspace: string, message: string): string {
+    git(workspace, "add", "-A");
+    git(workspace, "commit", "-q", "--no-verify", "-m", message);
+    return git(workspace, "rev-parse", "HEAD");
+  }
+
+  function createWorkspace(): { workspace: string; olderCommit: string } {
+    sandbox = mkdtempSync(path.join(os.tmpdir(), "prev-release-"));
+    const workspace = path.join(sandbox, "workspace");
+    mkdirSync(workspace);
+    git(workspace, "init", "-q", "-b", "main");
+    writeFixtureFile(workspace, "gato/gato.json", '{"version":"0.115.0"}\n');
+    writeFixtureFile(
+      workspace,
+      "gato/release/set-gato-version.mjs",
+      [
+        'import { writeFileSync } from "node:fs";',
+        'writeFileSync("gato/gato.json", JSON.stringify({ version: process.argv[2] }) + "\\n");',
+        "",
+      ].join("\n"),
+    );
+    writeFixtureFile(
+      workspace,
+      ".gato/bin/gato.mjs",
+      [
+        'import { mkdirSync, writeFileSync } from "node:fs";',
+        "mkdirSync(process.argv[3], { recursive: true });",
+        'writeFileSync(process.argv[3] + "/project.txt", "project\\n");',
+        "",
+      ].join("\n"),
+    );
+    const olderCommit = commitAll(workspace, "chore(release): 0.115.0");
+    git(workspace, "tag", "v0.115.0");
+    git(workspace, "tag", "v0.116.0");
+    writeFixtureFile(workspace, "feature.txt", "feature\n");
+    commitAll(workspace, "feat: a branch change");
+    return { workspace, olderCommit };
+  }
+
+  it("replaces the tag in the clone only and points it at the release commit", () => {
+    const { workspace, olderCommit } = createWorkspace();
+    const runnerTemp = path.join(sandbox, "runner");
+    mkdirSync(runnerTemp);
+
+    execFileSync("bash", [scriptPath, "prepare"], {
+      cwd: workspace,
+      env: {
+        ...gitEnv,
+        RUNNER_TEMP: runnerTemp,
+        GITHUB_WORKSPACE: workspace,
+      },
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+
+    const source = path.join(runnerTemp, "source");
+    expect(git(source, "rev-parse", "v0.116.0^{commit}")).toBe(
+      git(source, "rev-parse", "HEAD"),
+    );
+    expect(git(source, "log", "-1", "--format=%s")).toBe(
+      "chore(release): 0.116.0",
+    );
+    expect(git(workspace, "rev-parse", "v0.116.0^{commit}")).toBe(olderCommit);
   });
 });
