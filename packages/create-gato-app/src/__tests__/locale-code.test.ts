@@ -38,6 +38,12 @@ describe("localeCodeProblem", () => {
       "en-US-x",
       'invalid locale "en-US-x": use a language code like "en" or "pt-BR"',
     ],
+    [" pl", 'invalid locale " pl": use a language code like "en" or "pt-BR"'],
+    ["x-pl", 'invalid locale "x-pl": use a language code like "en" or "pt-BR"'],
+    [
+      "1-pt-br",
+      'invalid locale "1-pt-br": use a language code like "en" or "pt-BR"',
+    ],
   ])("%j gives %s", (code, problem) => {
     expect(localeCodeProblem(code)).toBe(problem);
   });
@@ -72,6 +78,15 @@ describe("localeCodeProblem", () => {
     "every canonical code matching the spec rule is valid",
     (code) => {
       expect(localeCodeProblem(code)).toBeNull();
+    },
+  );
+
+  test.prop([fc.string().filter((value) => !SPEC_LOCALE_CODE.test(value))])(
+    "every string outside the documented rule is rejected, naming it",
+    (value) => {
+      expect(
+        localeCodeProblem(value)?.startsWith(`invalid locale "${value}": use `),
+      ).toBe(true);
     },
   );
 
