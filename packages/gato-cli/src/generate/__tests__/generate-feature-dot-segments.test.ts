@@ -74,8 +74,8 @@ describe("generate: manifest globs with a dot segment", () => {
         join(dir, "src/modules.data.generated.ts"),
         "utf8",
       );
-      expect(data).toContain('"crm"');
-      expect(data).toContain('"demo"');
+      expect(data).toContain("@/features/crm/module");
+      expect(data).toContain("@/features/demo/module");
     },
   );
 });
