@@ -1,4 +1,4 @@
-import type { Stats } from "node:fs";
+import type { Dirent, Stats } from "node:fs";
 import {
   lstat,
   readFile,
@@ -17,6 +17,7 @@ import {
   removeModuleScripts,
 } from "../assemble/package-json.js";
 import { generate } from "../generate/index.js";
+import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import { LOCALE_CODE } from "../manifest/locale-code.js";
 import {
   projectModuleManifests,
@@ -37,7 +38,6 @@ export type RemoveOptions = {
 
 const HASH_CONFIG = { managedFiles: [], seedFiles: [] };
 const SEED = "seed";
-const FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
 const LOCALE_FILE = /^(.+)\.json$/;
 
 function assertRemovable(state: GatoState, module: string): void {
@@ -189,42 +189,33 @@ async function keptSeedFiles(
   return kept.sort(compareCodePoint);
 }
 
+async function readdirIfExists(path: string): Promise<Dirent[]> {
+  return readdir(path, { withFileTypes: true }).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") {
+        return [];
+      }
+      throw error;
+    },
+  );
+}
+
 async function generatedLocaleFiles(
   projectDir: string,
   entry: GatoState["modules"][string] & object,
 ): Promise<string[]> {
   const features = new Set(
-    entry.manifest.files
-      .map((glob) => FEATURE_GLOB.exec(glob)?.[1])
-      .filter(
-        (feature): feature is string =>
-          feature !== undefined && feature !== "." && feature !== "..",
-      ),
+    entry.manifest.files.map(featureNameFromGlob).filter((name) => !!name),
   );
   const found: string[] = [];
   for (const feature of features) {
     const directory = `src/features/${feature}/i18n`;
-    let names: string[];
-    try {
-      names = await readdir(join(projectDir, directory));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        continue;
-      }
-      throw error;
-    }
-    for (const name of names) {
-      const code = LOCALE_FILE.exec(name)?.[1];
-      const file = `${directory}/${name}`;
-      if (
-        code === undefined ||
-        !LOCALE_CODE.test(code) ||
-        file in entry.files
-      ) {
-        continue;
-      }
-      const path = await insideProject(projectDir, file);
-      if ((await lstatIfExists(path))?.isFile()) {
+    const items = await readdirIfExists(join(projectDir, directory));
+    for (const item of items) {
+      const code = LOCALE_FILE.exec(item.name)?.[1] ?? "";
+      const file = `${directory}/${item.name}`;
+      if (item.isFile() && LOCALE_CODE.test(code) && !(file in entry.files)) {
+        await insideProject(projectDir, file);
         found.push(file);
       }
     }
@@ -281,7 +272,7 @@ export async function remove(
 
   for (const file of localeFiles) {
     const path = join(projectDir, file);
-    await rm(path, { force: true });
+    await rm(path);
     await removeEmptyParents(projectDir, path);
   }
 
