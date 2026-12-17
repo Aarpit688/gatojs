@@ -218,20 +218,26 @@ import { parseArgs } from "node:util";
 // src/manifest/locale-code.ts
 var LOCALE_CODE = /^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$/;
 var GENERIC_HINT = 'use a language code like "en" or "pt-BR"';
-function canonicalForm(code) {
-  const [language, region, ...rest] = code.replace("_", "-").split("-");
-  if (!language || rest.length > 0) {
-    return null;
+function canonicalLocale(code) {
+  try {
+    return Intl.getCanonicalLocales(code.replaceAll("_", "-"))[0] ?? null;
+  } catch (error62) {
+    if (error62 instanceof RangeError) {
+      return null;
+    }
+    throw error62;
   }
-  const canonical = region ? `${language.toLowerCase()}-${region.toUpperCase()}` : language.toLowerCase();
-  return LOCALE_CODE.test(canonical) ? canonical : null;
+}
+function isValidLocaleCode(code) {
+  return LOCALE_CODE.test(code) && code !== "und";
 }
 function localeCodeProblem(code) {
-  if (LOCALE_CODE.test(code)) {
+  const canonical = canonicalLocale(code);
+  if (canonical === code && isValidLocaleCode(code)) {
     return null;
   }
-  const canonical = canonicalForm(code);
-  return `invalid locale "${code}": ${canonical ? `use "${canonical}"` : GENERIC_HINT}`;
+  const hint = canonical && isValidLocaleCode(canonical) ? `use "${canonical}"` : GENERIC_HINT;
+  return `invalid locale "${code}": ${hint}`;
 }
 function localeIdentifier(code) {
   return code.split("-").map(
@@ -20482,7 +20488,9 @@ function registeredFeatures(state) {
     ...Object.values(state.projectModules)
   ].map((entry2) => entry2.manifest);
   const names = manifests.flatMap(
-    (manifest) => manifest.files.map((glob) => FEATURE_GLOB.exec(glob)?.[1]).filter((name) => name !== void 0)
+    (manifest) => manifest.files.map((glob) => FEATURE_GLOB.exec(glob)?.[1]).filter(
+      (name) => name !== void 0 && name !== "." && name !== ".."
+    )
   );
   return [...new Set(names)];
 }
@@ -20523,6 +20531,13 @@ function parseMessages(raw, path2) {
     throw new Error(`${path2} is not valid JSON: ${reason}`);
   }
 }
+function parseTargetMessages(raw, path2) {
+  const messages = parseMessages(raw, path2);
+  if (!isTree(messages)) {
+    throw new Error(`${path2} must be a JSON object`);
+  }
+  return messages;
+}
 async function planFill(projectDir, file2, overrides) {
   const source = overrides.get(file2.source) ?? await readIfExists(join(projectDir, file2.source));
   if (source === null) {
@@ -20542,7 +20557,7 @@ async function planFill(projectDir, file2, overrides) {
   }
   const { messages, filled } = fillMessages(
     sourceMessages,
-    parseMessages(current, file2.path)
+    parseTargetMessages(current, file2.path)
   );
   if (filled.length === 0) {
     return null;
@@ -22293,8 +22308,22 @@ async function featureEntries(projectDir, manifests, configuredLocales) {
   }
   return entries;
 }
+async function assertCoreMessageFiles(projectDir, locales2) {
+  const messagesDir = join8(projectDir, "src", "app", "messages");
+  if (!await exists2(join8(messagesDir, "en.json"))) {
+    return;
+  }
+  for (const locale of locales2) {
+    if (!await exists2(join8(messagesDir, `${locale}.json`))) {
+      throw new Error(
+        `Missing src/app/messages/${locale}.json: run npm run gato -- locales fill ${locale}`
+      );
+    }
+  }
+}
 async function generate(projectDir) {
   const state = await readState(projectDir);
+  await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
   const loaderLocales = await messageLocales(projectDir, state.locales);
   const features = await featureEntries(projectDir, manifests, loaderLocales);

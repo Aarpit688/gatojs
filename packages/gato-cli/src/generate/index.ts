@@ -152,10 +152,28 @@ async function featureEntries(
   return entries;
 }
 
+async function assertCoreMessageFiles(
+  projectDir: string,
+  locales: readonly string[],
+): Promise<void> {
+  const messagesDir = join(projectDir, "src", "app", "messages");
+  if (!(await exists(join(messagesDir, "en.json")))) {
+    return;
+  }
+  for (const locale of locales) {
+    if (!(await exists(join(messagesDir, `${locale}.json`)))) {
+      throw new Error(
+        `Missing src/app/messages/${locale}.json: run npm run gato -- locales fill ${locale}`,
+      );
+    }
+  }
+}
+
 export async function generate(
   projectDir: string,
 ): Promise<{ changed: string[]; skillLinks: SkillLinkReport }> {
   const state = await readState(projectDir);
+  await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
   const loaderLocales = await messageLocales(projectDir, state.locales);
   const features = await featureEntries(projectDir, manifests, loaderLocales);

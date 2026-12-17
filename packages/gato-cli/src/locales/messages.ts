@@ -1,6 +1,6 @@
-type MessageTree = Record<string, unknown>;
+export type MessageTree = Record<string, unknown>;
 
-function isTree(value: unknown): value is MessageTree {
+export function isTree(value: unknown): value is MessageTree {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
