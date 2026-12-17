@@ -1,9 +1,9 @@
 export const SUPPORTED_GATO_FORMATS: readonly number[] = [
-  13, 14, 15, 16, 17, 18, 19,
+  13, 14, 15, 16, 17, 18, 19, 20,
 ];
 
 export const SUPPORTED_BASE_FORMATS: readonly number[] = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
 ];
 
 export const SUPPORTED_LEGACY_STATE_FORMATS: readonly number[] = [

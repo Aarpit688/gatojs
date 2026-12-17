@@ -71,7 +71,6 @@ export function assertAdminActionAllowed(input: {
   actorRole: UserRole;
   targetRole: UserRole | null;
   requestedRole: string | null;
-  carriesRoleField?: boolean;
   adminImpersonation: boolean;
   impersonationStartOpen: boolean;
   sessionImpersonatedBy: string | null;

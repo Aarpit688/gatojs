@@ -172,7 +172,6 @@ describe("/admin/update-user with a body read by requestedRoleOf", () => {
         actorRole,
         targetRole: "user",
         requestedRole: requestedRoleOf(body),
-        carriesRoleField: false,
         adminImpersonation: false,
         impersonationStartOpen: false,
         sessionImpersonatedBy: null,

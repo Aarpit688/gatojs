@@ -21367,7 +21367,8 @@ var SUPPORTED_GATO_FORMATS = [
   16,
   17,
   18,
-  19
+  19,
+  20
 ];
 var SUPPORTED_BASE_FORMATS = [
   1,
@@ -21388,7 +21389,8 @@ var SUPPORTED_BASE_FORMATS = [
   16,
   17,
   18,
-  19
+  19,
+  20
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -28083,7 +28085,7 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.33.0"
+  version: "0.34.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();

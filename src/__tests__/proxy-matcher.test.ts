@@ -36,10 +36,6 @@ describe("matcher proxy.ts", () => {
 });
 
 describe("proxy.ts matcher: every page route reaches the proxy", () => {
-  it("is the literal from spec D9", () => {
-    expect(config.matcher).toEqual(["/((?!api(?:/|$)|_next/|_vercel).*)"]);
-  });
-
   it.each([
     "/api",
     "/api/uploads",
@@ -47,6 +43,17 @@ describe("proxy.ts matcher: every page route reaches the proxy", () => {
     "/_next/image",
     "/_next/webpack-hmr",
     "/_vercel/insights",
+    "/favicon.ico",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/sitemap-0.xml",
+    "/manifest.webmanifest",
+    "/manifest.json",
+    "/icon.png",
+    "/icon1.png",
+    "/apple-icon.png",
+    "/opengraph-image.png",
+    "/twitter-image.jpg",
   ])("skips %s", (url) => {
     expect(matches(url)).toBe(false);
   });
@@ -55,8 +62,11 @@ describe("proxy.ts matcher: every page route reaches the proxy", () => {
     "/dashboard",
     "/en/dashboard/v1.2",
     "/logo.svg",
-    "/robots.txt",
-    "/favicon.ico",
+    "/en/robots.txt",
+    "/icons",
+    "/icons-page",
+    "/iconography",
+    "/.well-known/security.txt",
     "/.well-known/apple-app-site-association",
     "/apidocs.json",
   ])("runs for %s, where the public-file check decides", (url) => {
