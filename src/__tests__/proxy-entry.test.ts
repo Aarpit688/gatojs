@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { NextRequest } from "next/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const { intlRequests } = vi.hoisted(() => ({
   intlRequests: [] as Request[],
@@ -30,10 +33,21 @@ const PRODUCTION_POLICY =
   /^default-src 'self'; script-src 'self' 'nonce-[A-Za-z0-9+/]{22}==' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'$/;
 
 let proxy: (request: NextRequest) => Promise<Response>;
+let projectRoot: string;
 
 beforeAll(async () => {
+  projectRoot = mkdtempSync(path.join(tmpdir(), "gato-proxy-production-"));
+  mkdirSync(path.join(projectRoot, "public"));
+  writeFileSync(path.join(projectRoot, "public", "new.png"), "png");
+  vi.spyOn(process, "cwd").mockReturnValue(projectRoot);
   vi.stubEnv("NODE_ENV", "production");
   proxy = (await import("@/proxy")).default;
+});
+
+afterAll(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  rmSync(projectRoot, { recursive: true, force: true });
 });
 
 describe("src/proxy.ts default export", () => {
@@ -63,5 +77,19 @@ describe("src/proxy.ts default export", () => {
     expect(response.headers.get("content-security-policy")).toBeNull();
     expect(response.headers.get("x-project")).toBeNull();
     expect(intlRequests.length).toBe(before);
+  });
+
+  it("treats a file that is on disk in public/ but missing from the generated list as a page in production", async () => {
+    const before = intlRequests.length;
+
+    const response = await proxy(
+      new NextRequest("http://localhost:3000/new.png"),
+    );
+
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+    expect(response.headers.get("content-security-policy")).toMatch(
+      PRODUCTION_POLICY,
+    );
+    expect(intlRequests.length).toBe(before + 1);
   });
 });

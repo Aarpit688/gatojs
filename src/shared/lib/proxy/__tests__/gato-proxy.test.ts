@@ -95,6 +95,19 @@ describe("createGatoProxy: CSP and nonce on page responses", () => {
     expect(intlRequests[0]?.nextUrl.pathname).toBe("/dashboard");
   });
 
+  it("forwards the basePath to intl, so it sees the path without it", async () => {
+    const { proxy, intlRequests } = harness();
+
+    await proxy(
+      new NextRequest("http://localhost:3000/app/dashboard", {
+        nextConfig: { basePath: "/app" },
+      }),
+    );
+
+    expect(intlRequests[0]?.nextUrl.basePath).toBe("/app");
+    expect(intlRequests[0]?.nextUrl.pathname).toBe("/dashboard");
+  });
+
   it("sets the policy on a dotted page route", async () => {
     const { proxy, intlRequests } = harness();
 
