@@ -1,6 +1,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareCodePoint } from "../compare.js";
+import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import { fillMessages, isTree, type MessageTree } from "./messages.js";
 
@@ -14,7 +15,6 @@ export type LocaleMessageFile = {
 
 const SOURCE_LOCALE = "en";
 const CORE_MESSAGES_DIR = "src/app/messages";
-const FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
 const SHIPPED_MESSAGE_FILE =
   /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/([^/]+)\.json$/;
 
@@ -68,11 +68,8 @@ function registeredFeatures(state: FillState): string[] {
   ].map((entry) => entry.manifest);
   const names = manifests.flatMap((manifest) =>
     manifest.files
-      .map((glob) => FEATURE_GLOB.exec(glob)?.[1])
-      .filter(
-        (name): name is string =>
-          name !== undefined && name !== "." && name !== "..",
-      ),
+      .map(featureNameFromGlob)
+      .filter((name): name is string => name !== undefined),
   );
   return [...new Set(names)];
 }

@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { applyModuleScripts } from "../assemble/package-json.js";
 import { compareCodePoint } from "../compare.js";
+import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import { LOCALE_CODE } from "../manifest/locale-code.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
@@ -44,7 +45,6 @@ export const GENERATED_FILES: readonly string[] = [
   EXTENSION_POINTS_TS,
   EXTENSION_POINTS_MD,
 ];
-const FEATURE_GLOB = /^src\/features\/([^/*]+)\//;
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -131,9 +131,7 @@ async function featureEntries(
   for (const { files: globs, version } of manifests) {
     const names = [
       ...new Set(
-        globs
-          .map((glob) => FEATURE_GLOB.exec(glob)?.[1])
-          .filter((n): n is string => !!n),
+        globs.map(featureNameFromGlob).filter((n): n is string => !!n),
       ),
     ].sort(compareCodePoint);
     for (const name of names) {

@@ -20442,6 +20442,16 @@ function compareModuleNames(a, b) {
   return compareCodePoint(a, b);
 }
 
+// src/manifest/feature-glob.ts
+var FEATURE_GLOB = /^src\/features\/([^/*]+)\//;
+function featureNameFromGlob(glob) {
+  const name = FEATURE_GLOB.exec(glob)?.[1];
+  if (name === void 0 || name === "." || name === "..") {
+    return void 0;
+  }
+  return name;
+}
+
 // src/locales/messages.ts
 function isTree(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -20483,7 +20493,6 @@ function fillMessages(source, target) {
 // src/locales/files.ts
 var SOURCE_LOCALE = "en";
 var CORE_MESSAGES_DIR = "src/app/messages";
-var FEATURE_GLOB = /^src\/features\/([^*/]+)\//;
 var SHIPPED_MESSAGE_FILE = /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/([^/]+)\.json$/;
 function pathsOf(files) {
   return Array.isArray(files) ? [...files] : Object.keys(files);
@@ -20518,9 +20527,7 @@ function registeredFeatures(state) {
     ...Object.values(state.projectModules)
   ].map((entry2) => entry2.manifest);
   const names = manifests.flatMap(
-    (manifest) => manifest.files.map((glob) => FEATURE_GLOB.exec(glob)?.[1]).filter(
-      (name) => name !== void 0 && name !== "." && name !== ".."
-    )
+    (manifest) => manifest.files.map(featureNameFromGlob).filter((name) => name !== void 0)
   );
   return [...new Set(names)];
 }
@@ -22253,7 +22260,6 @@ var GENERATED_FILES = [
   EXTENSION_POINTS_TS,
   EXTENSION_POINTS_MD
 ];
-var FEATURE_GLOB2 = /^src\/features\/([^/*]+)\//;
 async function exists2(path2) {
   try {
     await stat5(path2);
@@ -22319,7 +22325,7 @@ async function featureEntries(projectDir, manifests, configuredLocales) {
   for (const { files: globs, version: version2 } of manifests) {
     const names = [
       ...new Set(
-        globs.map((glob) => FEATURE_GLOB2.exec(glob)?.[1]).filter((n) => !!n)
+        globs.map(featureNameFromGlob).filter((n) => !!n)
       )
     ].sort(compareCodePoint);
     for (const name of names) {
