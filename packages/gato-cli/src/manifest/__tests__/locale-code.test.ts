@@ -21,6 +21,8 @@ describe("localeCodeProblem", () => {
 
   it.each([
     ["EN", 'invalid locale "EN": use "en"'],
+    ["BH", 'invalid locale "BH": use "bh"'],
+    ["TW", 'invalid locale "TW": use "tw"'],
     ["PL", 'invalid locale "PL": use "pl"'],
     ["en_us", 'invalid locale "en_us": use "en-US"'],
     ["pt-br", 'invalid locale "pt-br": use "pt-BR"'],
