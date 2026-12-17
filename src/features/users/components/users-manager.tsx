@@ -1,9 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { pl } from "date-fns/locale/pl";
-import { enUS } from "date-fns/locale/en-US";
-import type { Locale as DateFnsLocale } from "date-fns";
 import { Plus, Users as UsersIcon } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -19,8 +16,6 @@ import { InviteUserDialog } from "./invite-user-dialog";
 import type { UserAccountListItem } from "../contracts/user-account.types";
 import { buildUserAccountColumns } from "./user-account-columns";
 import { buildContributedUserColumns } from "./user-table-slot-columns";
-
-const DATE_FNS_LOCALES: Record<string, DateFnsLocale> = { pl, en: enUS };
 
 interface UsersManagerProps {
   users: UserAccountListItem[];
@@ -45,7 +40,7 @@ export function UsersManager({
 }: UsersManagerProps) {
   const t = useTranslations("users");
   const translateAny = useTranslations();
-  const dateLocale = DATE_FNS_LOCALES[useLocale()] ?? pl;
+  const locale = useLocale();
   const timeZone = useTimezone();
   const [impersonationTarget, setImpersonationTarget] =
     useState<UserAccountListItem | null>(null);
@@ -81,7 +76,7 @@ export function UsersManager({
     );
     return buildUserAccountColumns(
       t,
-      dateLocale,
+      locale,
       {
         userId: currentUserId,
         role: currentUserRole,
@@ -99,7 +94,7 @@ export function UsersManager({
   }, [
     t,
     translateAny,
-    dateLocale,
+    locale,
     timeZone,
     viewer,
     currentUserId,

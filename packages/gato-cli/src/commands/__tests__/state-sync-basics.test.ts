@@ -44,6 +44,7 @@ describe("stateSync", () => {
       "gatoFormat",
       "project",
       "locales",
+      "defaultLocale",
       "modules",
       "projectModules",
       "ejected",
@@ -55,6 +56,7 @@ describe("stateSync", () => {
       slug: "gato-project",
     });
     expect(state.locales).toEqual(["pl", "en"]);
+    expect(state.defaultLocale).toBe("pl");
   });
 
   it("wersje modulow pochodza z manifestow, a nie z wersji kitu", async () => {

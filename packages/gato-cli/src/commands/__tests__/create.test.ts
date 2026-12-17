@@ -50,7 +50,12 @@ function scriptedPrompter(
   const pendingAsks = [...asks];
   const pendingConfirms = [...confirms];
   const pendingSelects = [...selects];
-  const prompter: Prompter = {
+  const prompter = {
+    choose: vi.fn(async (question: string, choices: SelectChoice[]) => {
+      questions.push({ question, choices });
+      selections.push({ question, choices });
+      return pendingSelects.shift()?.[0] ?? choices[0]?.value;
+    }),
     select: vi.fn(async (question: string, choices: SelectChoice[]) => {
       questions.push({ question, choices });
       selections.push({ question, choices });
@@ -64,7 +69,7 @@ function scriptedPrompter(
       questions.push({ question, fallback });
       return pendingConfirms.shift() ?? fallback;
     }),
-  };
+  } as Prompter;
   return { prompter, questions, selections };
 }
 
@@ -74,6 +79,7 @@ function opts(overrides: Partial<CreateOptions> = {}): CreateOptions {
     kitDir: kit,
     modules: [],
     locales: null,
+    defaultLocale: null,
     title: null,
     adminEmail: null,
     yes: false,
@@ -184,12 +190,12 @@ describe("create: składanie projektu", () => {
     expect(state.modules["demo"]?.version).toBe("0.3.0");
   });
 
-  it("bez języków w opcjach z --yes przyjmuje pl i en", async () => {
+  it("without locales in the options --yes creates an English-only project", async () => {
     const dir = join(tmp, "acme-shop");
     await create(opts({ target: dir, yes: true }));
-    expect((await readState(dir)).locales).toEqual(["pl", "en"]);
+    expect((await readState(dir)).locales).toEqual(["en"]);
     expect(await read(dir, "src/i18n/locales.generated.ts")).toContain(
-      'export const locales = ["pl", "en"] as const;',
+      'export const locales = ["en"] as const;',
     );
   });
 
@@ -231,6 +237,8 @@ describe("create: składanie projektu", () => {
       "package.json",
       "prisma/schema/auth.prisma",
       "prisma/schema/organizations.prisma",
+      "src/app/messages/en.json",
+      "src/app/messages/pl.json",
       "src/features/auth/module.ts",
       "src/i18n/config.ts",
       "src/shared/config/project.ts",
@@ -986,16 +994,21 @@ const MODULE_CHOICES = [
   { value: "demo", label: "demo — Demo fixture" },
   { value: "needs-demo", label: "needs-demo — Needs demo fixture" },
 ];
-const LOCALE_CHOICES = [
-  { value: "pl", label: "pl", checked: true, locked: true },
-  { value: "en", label: "en", checked: true },
-];
+const OTHER_LOCALES_QUESTION =
+  "Other language codes (comma separated, empty = none)";
+
+function checkedLocales(choices: SelectChoice[] | undefined) {
+  return (choices ?? []).map((choice) => [
+    choice.value,
+    choice.checked === true,
+  ]);
+}
 
 describe("create: pytania", () => {
   it("wybór demo, pl, Acme, pusty email i brak setupu składają projekt", async () => {
     const dir = join(tmp, "acme-shop");
     const { prompter } = scriptedPrompter(
-      ["Acme", ""],
+      ["", "Acme", ""],
       [false],
       [["demo"], ["pl"]],
     );
@@ -1011,9 +1024,16 @@ describe("create: pytania", () => {
   it("pyta w kolejności: moduły, języki, nazwa, email, setup, z domyślnymi wartościami", async () => {
     const { prompter, questions } = scriptedPrompter([], []);
     await create(opts({ modules: null, install: true, prompter }));
-    expect(questions).toEqual([
-      { question: "Modules", choices: MODULE_CHOICES },
-      { question: "Languages", choices: LOCALE_CHOICES },
+    expect(checkedLocales(questions[1]?.choices)).toEqual([
+      ["en", true],
+      ["pl", false],
+    ]);
+    expect(
+      questions.map(({ question, fallback }) => ({ question, fallback })),
+    ).toEqual([
+      { question: "Modules", fallback: undefined },
+      { question: "Languages", fallback: undefined },
+      { question: OTHER_LOCALES_QUESTION, fallback: "" },
       { question: "Display name", fallback: "Acme Shop" },
       { question: "Admin email (empty = skip)", fallback: "" },
       {
@@ -1033,13 +1053,14 @@ describe("create: pytania", () => {
     });
   });
 
-  it("lista języków ma pl zaznaczony i zablokowany oraz zaznaczony en", async () => {
+  it("the language list offers the shipped locales with only en preselected", async () => {
     const { prompter, selections } = scriptedPrompter([]);
     await create(opts({ modules: null, prompter }));
-    expect(selections[1]).toEqual({
-      question: "Languages",
-      choices: LOCALE_CHOICES,
-    });
+    expect(selections[1]?.question).toBe("Languages");
+    expect(checkedLocales(selections[1]?.choices)).toEqual([
+      ["en", true],
+      ["pl", false],
+    ]);
   });
 
   it("wybór samego needs-demo dociąga zależność demo", async () => {
@@ -1094,43 +1115,39 @@ describe("create: pytania", () => {
 
   it("odpowiedź z emailem trafia do .env", async () => {
     const dir = join(tmp, "acme-shop");
-    const { prompter } = scriptedPrompter(["Acme", "b@x.pl"]);
+    const { prompter } = scriptedPrompter(["", "Acme", "b@x.pl"]);
     await create(opts({ target: dir, modules: null, prompter }));
     expect(await read(dir, ".env")).toMatch(/^ADMIN_EMAIL=b@x\.pl$/m);
   });
 
-  it("wybór języków bez pl daje błąd walidacji bez ponawiania pytania", async () => {
-    const { prompter, questions } = scriptedPrompter([], [], [[], ["en"]]);
-    await expect(create(opts({ modules: null, prompter }))).rejects.toThrow(
-      "--locales: allowed values are pl,en; pl is required",
-    );
-    expect(questions).toHaveLength(2);
-    expect(existsSync(join(tmp, "acme-shop"))).toBe(false);
-  });
-
-  it("wybór języka spoza pl,en daje błąd walidacji", async () => {
-    const { prompter } = scriptedPrompter([], [], [[], ["pl", "de"]]);
-    await expect(create(opts({ modules: null, prompter }))).rejects.toThrow(
-      "--locales: allowed values are pl,en; pl is required",
-    );
-  });
-
-  it("wybór języków z duplikatami daje błąd walidacji i nie tworzy katalogu", async () => {
+  it("choosing English without Polish is accepted", async () => {
     const dir = join(tmp, "acme-shop");
-    const { prompter } = scriptedPrompter([], [], [[], ["pl", "pl"]]);
+    const { prompter } = scriptedPrompter([], [], [[], ["en"]]);
+    await create(opts({ target: dir, modules: null, prompter }));
+    expect((await readState(dir)).locales).toEqual(["en"]);
+  });
+
+  it("an invalid other language code fails validation without asking again or creating the directory", async () => {
+    const dir = join(tmp, "acme-shop");
+    const { prompter, questions } = scriptedPrompter(["EN"], [], [[], ["pl"]]);
     await expect(
       create(opts({ target: dir, modules: null, prompter })),
-    ).rejects.toThrow("--locales: allowed values are pl,en; pl is required");
+    ).rejects.toThrow('invalid locale "EN": use "en"');
+    expect(questions).toHaveLength(3);
     expect(existsSync(dir)).toBe(false);
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("ask pyta tylko o nazwę i email, nie o moduły ani języki", async () => {
+  it("ask is used for other language codes, the name and the email, not for modules or languages", async () => {
     const { prompter } = scriptedPrompter([]);
     await create(opts({ modules: null, prompter }));
     expect(
       vi.mocked(prompter.ask).mock.calls.map(([question]) => question),
-    ).toEqual(["Display name", "Admin email (empty = skip)"]);
+    ).toEqual([
+      OTHER_LOCALES_QUESTION,
+      "Display name",
+      "Admin email (empty = skip)",
+    ]);
   });
 
   it("z podanymi modułami lista pojawia się tylko dla języków", async () => {
@@ -1151,6 +1168,7 @@ describe("create: pytania", () => {
     expect(questions.map(({ question }) => question)).toEqual([
       "Modules",
       "Languages",
+      OTHER_LOCALES_QUESTION,
       "Display name",
       "Admin email (empty = skip)",
     ]);
@@ -1220,11 +1238,12 @@ describe("create: pytania", () => {
     expect(prompter.confirm).not.toHaveBeenCalled();
   });
 
-  it("pyta tylko o brakujące: przy podanych modułach trzy pytania i setup", async () => {
+  it("asks only for what is missing: with modules given, languages, other codes, name, email and setup", async () => {
     const { prompter, questions } = scriptedPrompter([]);
     await create(opts({ modules: ["demo"], install: true, prompter }));
     expect(questions.map(({ question }) => question)).toEqual([
       "Languages",
+      OTHER_LOCALES_QUESTION,
       "Display name",
       "Admin email (empty = skip)",
       "Start the database, run migrations and admin:create now? [y/N]",
@@ -1460,11 +1479,16 @@ describe("readlinePrompter", () => {
 });
 
 describe("create: pytania i kotwice linii .env", () => {
-  it("zadaje pytania o języki, nazwę, email admina i setup", async () => {
+  it("asks languages, other language codes, name, admin email and setup", async () => {
     const { prompter, questions } = scriptedPrompter([]);
     await create(opts({ modules: [], install: true, prompter }));
-    expect(questions.slice(0, 4)).toEqual([
-      { question: "Languages", choices: LOCALE_CHOICES },
+    expect(
+      questions
+        .slice(0, 5)
+        .map(({ question, fallback }) => ({ question, fallback })),
+    ).toEqual([
+      { question: "Languages", fallback: undefined },
+      { question: OTHER_LOCALES_QUESTION, fallback: "" },
       { question: "Display name", fallback: "Acme Shop" },
       { question: "Admin email (empty = skip)", fallback: "" },
       {

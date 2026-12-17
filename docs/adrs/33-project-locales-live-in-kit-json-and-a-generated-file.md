@@ -1,6 +1,6 @@
 # ADR-33: A project's languages live in `.wa/kit.json` and in the generated file `src/i18n/locales.generated.ts`
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-99](99-project-locales-are-any-bcp47-codes-with-a-default-in-the-state.md)
 **Date:** 2026-10-28
 **Decided by:** Jakub (decision D7 of plan 2)
 
@@ -30,3 +30,5 @@ None recorded.
 ## Sources
 
 - [Plan 2](../plans/2026-10-27-wa-kit-plan-2-cli.md), decision D7.
+
+Superseded. The list still lives in the state and in `src/i18n/locales.generated.ts`, but it accepts a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`) with no required `pl`, and the state also holds `defaultLocale` ([ADR-99](99-project-locales-are-any-bcp47-codes-with-a-default-in-the-state.md)).

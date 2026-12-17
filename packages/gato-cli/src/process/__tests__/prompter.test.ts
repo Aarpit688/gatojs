@@ -40,6 +40,20 @@ vi.mock("@inquirer/checkbox", () => ({
   },
 }));
 
+const single = vi.hoisted(() => ({
+  configs: [] as unknown[],
+  result: "" as string,
+  failure: null as Error | null,
+}));
+
+vi.mock("@inquirer/select", () => ({
+  default: async (config: unknown) => {
+    single.configs.push(config);
+    if (single.failure) throw single.failure;
+    return single.result;
+  },
+}));
+
 import { readlinePrompter } from "../prompter.js";
 
 function lastConfig(): CheckboxConfig {
@@ -59,6 +73,9 @@ beforeEach(() => {
   terminal.configs = [];
   terminal.result = [];
   terminal.failure = null;
+  single.configs = [];
+  single.result = "";
+  single.failure = null;
 });
 
 afterEach(() => {
@@ -211,5 +228,65 @@ describe("readlinePrompter.select", () => {
     expect(lastConfig().theme.i18n.disabledError).toBe(
       "This item cannot be unselected",
     );
+  });
+});
+
+describe("readlinePrompter.choose", () => {
+  function choose() {
+    const method = readlinePrompter.choose;
+    if (method === undefined) throw new Error("readlinePrompter has no choose");
+    return method;
+  }
+
+  it("without a terminal throws No terminal: use --yes and opens no list", async () => {
+    process.stdin.isTTY = false;
+    await expect(
+      choose()("Default language", [{ value: "en", label: "en" }]),
+    ).rejects.toThrow("No terminal: use --yes");
+    expect(single.configs).toEqual([]);
+  });
+
+  it("passes the question and maps each choice to value, label as name and value as short", async () => {
+    await choose()("Default language", [
+      { value: "en", label: "English" },
+      { value: "pl", label: "pl", checked: true, locked: true },
+    ]);
+    expect(single.configs).toEqual([
+      {
+        message: "Default language",
+        choices: [
+          { value: "en", name: "English", short: "en" },
+          { value: "pl", name: "pl", short: "pl" },
+        ],
+      },
+    ]);
+  });
+
+  it("returns the chosen value", async () => {
+    single.result = "pl";
+    expect(
+      await choose()("Default language", [
+        { value: "en", label: "en" },
+        { value: "pl", label: "pl" },
+      ]),
+    ).toBe("pl");
+  });
+
+  it("Ctrl+C on the list throws Aborted", async () => {
+    single.failure = Object.assign(
+      new Error("User force closed the prompt with SIGINT"),
+      { name: "ExitPromptError" },
+    );
+    await expect(
+      choose()("Default language", [{ value: "en", label: "en" }]),
+    ).rejects.toMatchObject({ message: "Aborted" });
+  });
+
+  it("another list error passes through unchanged", async () => {
+    const failure = new Error("broken list");
+    single.failure = failure;
+    await expect(
+      choose()("Default language", [{ value: "en", label: "en" }]),
+    ).rejects.toBe(failure);
   });
 });

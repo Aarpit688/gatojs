@@ -17,10 +17,17 @@ const SHARED_EXCLUDE = [
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: {
-      "@": path.resolve(dirname, "./src"),
-      "server-only": path.resolve(dirname, "node_modules/server-only/empty.js"),
-    },
+    alias: [
+      {
+        find: /^@\/i18n\/locales\.generated$/,
+        replacement: path.resolve(dirname, "./src/test/test-locales.ts"),
+      },
+      { find: "@", replacement: path.resolve(dirname, "./src") },
+      {
+        find: "server-only",
+        replacement: path.resolve(dirname, "node_modules/server-only/empty.js"),
+      },
+    ],
   },
   test: {
     setupFiles: ["./vitest.setup.ts"],

@@ -39,6 +39,7 @@ function stateWith(coreVersion: string, requiresCore?: string): GatoState {
     kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: {
       core: {
         version: coreVersion,

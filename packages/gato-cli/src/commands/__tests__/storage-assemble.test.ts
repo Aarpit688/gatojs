@@ -23,6 +23,7 @@ async function assemble(modules: string[]): Promise<string> {
     kitDir: repoRoot,
     modules,
     locales: null,
+    defaultLocale: null,
     title: null,
     adminEmail: null,
     yes: true,

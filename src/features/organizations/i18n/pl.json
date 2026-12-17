@@ -3,6 +3,7 @@
   "create-organization": "Utwórz organizację",
   "create-organization-description": "Zostaniesz właścicielem nowej organizacji.",
   "organization-name": "Nazwa organizacji",
+  "default-organization-name": "{name} — organizacja",
   "create-submit": "Utwórz",
   "creating": "Tworzenie...",
   "toast-created": "Organizacja została utworzona",

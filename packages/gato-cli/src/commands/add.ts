@@ -1,3 +1,5 @@
+import { applyLocaleFill } from "../locales/files.js";
+import { planProjectFill } from "../locales/project-fill.js";
 import { existsSync } from "node:fs";
 import {
   lstat,
@@ -9,7 +11,7 @@ import {
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareCodePoint } from "../compare.js";
-import { copyFiles } from "../assemble/copy.js";
+import { copyFiles, readAssembledFile } from "../assemble/copy.js";
 import {
   addDependencies,
   dependencyConflicts,
@@ -18,7 +20,8 @@ import { moduleFiles, resolveModules } from "../assemble/resolve-modules.js";
 import { assertCoreSatisfies } from "../manifest/core-range.js";
 import { generate } from "../generate/index.js";
 import { assemblableFiles } from "../source/files.js";
-import { readSourceConfig } from "../source/config.js";
+import { readSourceConfig, type SourceConfig } from "../source/config.js";
+import type { ProjectNames } from "../assemble/project-names.js";
 import { readSourceManifests } from "../source/config.js";
 import { resolveSource } from "../source/fetch.js";
 import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
@@ -145,6 +148,25 @@ async function rollbackAdd(input: {
   }
 }
 
+const ENGLISH_MESSAGES =
+  /^(?:src\/app\/messages|src\/features\/[^/]+\/i18n)\/en\.json$/;
+
+async function englishSources(input: {
+  kitDir: string;
+  files: string[];
+  config: SourceConfig;
+  names: ProjectNames;
+}): Promise<Map<string, string>> {
+  const sources = new Map<string, string>();
+  for (const file of input.files.filter((path) =>
+    ENGLISH_MESSAGES.test(path),
+  )) {
+    const { content } = await readAssembledFile({ ...input, file });
+    sources.set(file, content.toString("utf8"));
+  }
+  return sources;
+}
+
 export async function add(options: AddOptions): Promise<{ added: string[] }> {
   const { projectDir, module, kitDir, runner, log } = options;
   const state = await readState(projectDir);
@@ -201,6 +223,22 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
     "utf8",
   );
   const plannedFiles = filesByModule.flatMap(({ files }) => files);
+  const plannedFill = await planProjectFill(
+    projectDir,
+    {
+      ...state,
+      modules: {
+        ...modules,
+        ...Object.fromEntries(
+          filesByModule.map(({ manifest, files }) => [
+            manifest.name,
+            { manifest, files },
+          ]),
+        ),
+      },
+    },
+    await englishSources({ kitDir, files: plannedFiles, config, names }),
+  );
   const createdDirectories = missingDirectories(projectDir, plannedFiles);
   try {
     let packageJson = originalPackageJson;
@@ -240,6 +278,8 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
     });
     throw error;
   }
+  const filled = await applyLocaleFill(projectDir, plannedFill);
+  filled.forEach((line) => log(line));
   await generate(projectDir);
 
   if (options.install) {
