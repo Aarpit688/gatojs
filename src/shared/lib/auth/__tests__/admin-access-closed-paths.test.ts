@@ -217,7 +217,6 @@ describe("assertAdminActionAllowed: /admin/update-user carrying a role", () => {
       const error = caughtError({
         ...inputFor("/admin/update-user", actor, target),
         requestedRole,
-        carriesRoleField: true,
       });
       expect(error).toBeInstanceOf(APIError);
       expect(error).toMatchObject({
@@ -232,19 +231,16 @@ describe("assertAdminActionAllowed: /admin/update-user carrying a role", () => {
 describe("assertAdminActionAllowed: /admin/update-user without a role", () => {
   it.each(
     (["admin", "superadmin"] as const).flatMap((actor) =>
-      (["user", "admin"] as const).flatMap((target) =>
-        ([false, undefined] as const).map(
-          (carriesRoleField) => [actor, target, carriesRoleField] as const,
-        ),
-      ),
+      (["user", "admin"] as const).flatMap((target) => [
+        [actor, target] as const,
+      ]),
     ),
   )(
-    "actor %s updating only name, email or ban fields of a %s account (carriesRoleField=%s) is refused with the users panel message",
-    (actor, target, carriesRoleField) => {
+    "actor %s updating only name, email or ban fields of a %s account is refused with the users panel message",
+    (actor, target) => {
       const error = caughtError({
         ...inputFor("/admin/update-user", actor, target),
         requestedRole: null,
-        carriesRoleField,
       });
       expect(error).toBeInstanceOf(APIError);
       expect(error).toMatchObject({
@@ -255,25 +251,11 @@ describe("assertAdminActionAllowed: /admin/update-user without a role", () => {
     },
   );
 
-  it.each(["admin", "superadmin"] as const)(
-    "actor %s sending an empty role field is refused with the users panel message",
-    (actor) => {
-      expect(
-        caughtError({
-          ...inputFor("/admin/update-user", actor, "user"),
-          requestedRole: null,
-          carriesRoleField: true,
-        }),
-      ).toMatchObject({ statusCode: 403, body: CLOSED_BODY });
-    },
-  );
-
   it("an admin requesting the superadmin role through it still gets the superadmin-only message first", () => {
     expect(
       caughtError({
         ...inputFor("/admin/update-user", "admin", "user"),
         requestedRole: "superadmin",
-        carriesRoleField: true,
       }),
     ).toMatchObject({
       statusCode: 403,
