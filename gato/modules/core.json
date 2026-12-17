@@ -110,6 +110,7 @@
     "src/gato.config.ts",
     "src/gato.next.ts",
     "src/gato.fonts.ts",
+    "src/gato.proxy.ts",
     "src/i18n/**",
     "src/instrumentation.ts",
     "src/proxy.ts",
