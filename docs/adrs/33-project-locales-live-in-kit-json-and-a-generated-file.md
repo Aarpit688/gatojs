@@ -31,4 +31,4 @@ None recorded.
 
 - [Plan 2](../plans/2026-10-27-wa-kit-plan-2-cli.md), decision D7.
 
-Superseded. The list still lives in the state and in `src/i18n/locales.generated.ts`, but it accepts any BCP 47 code with no required `pl`, and the state also holds `defaultLocale` ([ADR-99](99-project-locales-are-any-bcp47-codes-with-a-default-in-the-state.md)).
+Superseded. The list still lives in the state and in `src/i18n/locales.generated.ts`, but it accepts a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`) with no required `pl`, and the state also holds `defaultLocale` ([ADR-99](99-project-locales-are-any-bcp47-codes-with-a-default-in-the-state.md)).

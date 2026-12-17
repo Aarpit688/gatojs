@@ -531,7 +531,6 @@ jobs:
       - name: Storage integration test
         run: npx vitest run --config vitest.integration.config.ts src/features/storage/services/__tests__/storage.integration.test.ts
 
-  # A project created from the previous release's tree is moved to this tree by this tree's CLI; no network beyond npm.
   assemble-locales:
     name: Assemble locales (${{ matrix.combo.name }})
     runs-on: ubuntu-latest
@@ -636,6 +635,7 @@ jobs:
           SMTP_URL: smtp://localhost:1025
         run: npm run test:e2e
 
+  # A project created from the previous release's tree is moved to this tree by this tree's CLI; no network beyond npm.
   update-from-previous-release:
     name: Update from the previous release
     runs-on: ubuntu-latest

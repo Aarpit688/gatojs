@@ -155,6 +155,7 @@
           "stryker.config.json",
           "stryker.integration.config.json",
           "tsconfig.json",
+          "tsconfig.app.json",
           "tsconfig.test.json",
           "turbo.json",
           "vitest.config.ts",
