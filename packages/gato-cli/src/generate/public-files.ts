@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { compareCodePoint } from "../compare.js";
 import { generatedHeader } from "./registry.js";
 
-const OS_JUNK_FILES = new Set([".DS_Store", "Thumbs.db"]);
+function isOsJunkFile(name: string): boolean {
+  return name === ".DS_Store" || name === "Thumbs.db";
+}
 
 async function walk(directory: string, urlPrefix: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true }).catch(
@@ -23,7 +25,7 @@ async function walk(directory: string, urlPrefix: string): Promise<string[]> {
           `${urlPrefix}/${entry.name}`,
         )),
       );
-    } else if (!OS_JUNK_FILES.has(entry.name)) {
+    } else if (!isOsJunkFile(entry.name)) {
       paths.push(`${urlPrefix}/${entry.name}`);
     }
   }

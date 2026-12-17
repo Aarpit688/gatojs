@@ -22233,7 +22233,9 @@ function renderExtensionPointsMarkdown(catalog) {
 // src/generate/public-files.ts
 import { readdir as readdir3 } from "node:fs/promises";
 import { join as join8 } from "node:path";
-var OS_JUNK_FILES = /* @__PURE__ */ new Set([".DS_Store", "Thumbs.db"]);
+function isOsJunkFile(name) {
+  return name === ".DS_Store" || name === "Thumbs.db";
+}
 async function walk(directory, urlPrefix) {
   const entries = await readdir3(directory, { withFileTypes: true }).catch(
     (error62) => {
@@ -22252,7 +22254,7 @@ async function walk(directory, urlPrefix) {
           `${urlPrefix}/${entry2.name}`
         )
       );
-    } else if (!OS_JUNK_FILES.has(entry2.name)) {
+    } else if (!isOsJunkFile(entry2.name)) {
       paths.push(`${urlPrefix}/${entry2.name}`);
     }
   }
