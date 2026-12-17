@@ -217,16 +217,13 @@ import { parseArgs } from "node:util";
 
 // src/manifest/locale-code.ts
 var LOCALE_CODE = /^[a-z]{2,3}(-([A-Z]{2}|[0-9]{3}))?$/;
+var LOOSE_LOCALE_CODE = /^[a-z]{2,3}([-_]([a-z]{2}|[0-9]{3}))?$/i;
 var GENERIC_HINT = 'use a language code like "en" or "pt-BR"';
 function canonicalLocale(code) {
-  try {
-    return Intl.getCanonicalLocales(code.replaceAll("_", "-"))[0] ?? null;
-  } catch (error62) {
-    if (error62 instanceof RangeError) {
-      return null;
-    }
-    throw error62;
+  if (!LOOSE_LOCALE_CODE.test(code)) {
+    return void 0;
   }
+  return Intl.getCanonicalLocales(code.replaceAll("_", "-"))[0];
 }
 function isValidLocaleCode(code) {
   return LOCALE_CODE.test(code) && code !== "und";
@@ -22160,7 +22157,7 @@ var MESSAGES_SECTION = [
 ];
 var LOCALES_SECTION = [
   "Locales",
-  "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, any BCP 47 code. Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English."
+  "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`). Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English."
 ];
 var MARKDOWN_INTRO = "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.agents/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `gatoFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
 function renderTextSection([heading, sentence]) {
