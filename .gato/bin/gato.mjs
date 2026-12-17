@@ -23705,6 +23705,7 @@ import {
 import { dirname as dirname7, join as join15, relative as relative2, resolve as resolve4, sep as sep2 } from "node:path";
 var HASH_CONFIG = { managedFiles: [], seedFiles: [] };
 var SEED = "seed";
+var LOCALE_FILE = /^(.+)\.json$/;
 function assertRemovable(state, module) {
   if (module === "core") {
     throw new Error("Cannot remove core");
@@ -23830,6 +23831,35 @@ async function keptSeedFiles(projectDir, files) {
   }
   return kept.sort(compareCodePoint);
 }
+async function readdirIfExists(path2) {
+  return readdir7(path2, { withFileTypes: true }).catch(
+    (error62) => {
+      if (error62.code === "ENOENT") {
+        return [];
+      }
+      throw error62;
+    }
+  );
+}
+async function generatedLocaleFiles(projectDir, entry2) {
+  const features = new Set(
+    entry2.manifest.files.map(featureNameFromGlob).filter((name) => !!name)
+  );
+  const found = [];
+  for (const feature of features) {
+    const directory = `src/features/${feature}/i18n`;
+    const items = await readdirIfExists(join15(projectDir, directory));
+    for (const item of items) {
+      const code = LOCALE_FILE.exec(item.name)?.[1] ?? "";
+      const file2 = `${directory}/${item.name}`;
+      if (item.isFile() && LOCALE_CODE.test(code) && !(file2 in entry2.files)) {
+        await insideProject(projectDir, file2);
+        found.push(file2);
+      }
+    }
+  }
+  return found.sort(compareCodePoint);
+}
 async function remove(options) {
   const { projectDir, module, runner, log } = options;
   const state = await readState(projectDir);
@@ -23862,8 +23892,14 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
     remaining
   );
   const kept = await keptSeedFiles(projectDir, entry2.files);
+  const localeFiles = await generatedLocaleFiles(projectDir, entry2);
   for (const path2 of absolutePaths) {
     await rm3(path2, { force: true });
+    await removeEmptyParents(projectDir, path2);
+  }
+  for (const file2 of localeFiles) {
+    const path2 = join15(projectDir, file2);
+    await rm3(path2);
     await removeEmptyParents(projectDir, path2);
   }
   await writeFile7(packageJsonPath, nextPackageJson);
@@ -23881,6 +23917,12 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
   if (kept.length > 0) {
     log(`Kept seed files of ${module} (yours, edit or delete them):`);
     for (const file2 of kept) {
+      log(`  ${file2}`);
+    }
+  }
+  if (localeFiles.length > 0) {
+    log(`Removed generated locale files of ${module}:`);
+    for (const file2 of localeFiles) {
       log(`  ${file2}`);
     }
   }
