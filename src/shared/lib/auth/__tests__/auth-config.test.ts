@@ -846,25 +846,34 @@ describe("plugin admin: adminUpdateUser odmawia każdego pola role", () => {
     },
   );
 
-  it("admin, data bez pola role → przepuszczony", async () => {
-    const headers = await signInAs(auth, CALLER_EMAIL);
-    mockPrisma.user.update.mockImplementation(
-      async ({ data }: { data: Record<string, unknown> }) => ({
-        ...regularAccount,
-        ...data,
-      }),
-    );
+  it.each([
+    ["admin", CALLER_EMAIL],
+    ["superadmin", SUPERADMIN_EMAIL],
+  ])(
+    "%s, data with only a name → 403 with the users panel message and no writes",
+    async (_actor, email) => {
+      const headers = await signInAs(auth, email);
+      mockPrisma.user.update.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          ...regularAccount,
+          ...data,
+        }),
+      );
 
-    const error = await rejection(
-      auth.api.adminUpdateUser({
-        headers,
-        body: { userId: testId("user-2"), data: { name: "Nowa Nazwa" } },
-      }),
-    );
+      const error = await rejection(
+        auth.api.adminUpdateUser({
+          headers,
+          body: { userId: testId("user-2"), data: { name: "Nowa Nazwa" } },
+        }),
+      );
 
-    expect(error).toBeNull();
-    expect(mockPrisma.user.update).toHaveBeenCalled();
-  });
+      expect(error).toMatchObject({
+        statusCode: 403,
+        body: CLOSED_BODY,
+      });
+      expectNoUserWrites();
+    },
+  );
 });
 
 describe("plugin admin: uprawnienia superadmina", () => {

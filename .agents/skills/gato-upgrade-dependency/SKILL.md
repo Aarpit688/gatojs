@@ -26,7 +26,7 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 - The `before` hook on `/admin/*` (protection of `superadmin` accounts) compares better-auth endpoint paths with the `ADMIN_TARGET_PATHS` list (`src/shared/lib/auth/admin-access.ts`). Renamed paths in a new version switch the protection off silently: compare the list with the `admin` plugin's endpoints.
 - e2e (`e2e/core-auth.spec.ts`, `e2e/multi-org.spec.ts`) cover invitation and sign-in, sign-up with and without the gate, and password reset. They don't cover impersonation or admin actions: check those by hand or with integration tests.
 
-**Prisma**: after the upgrade `npm run db:generate`, `npx tsc --noEmit`, `npm run test:integration`. Check that `npx prisma migrate dev` creates no empty or unexpected migration.
+**Prisma**: after the upgrade `npm run db:generate`, `npm run typecheck`, `npm run test:integration`. Check that `npx prisma migrate dev` creates no empty or unexpected migration.
 
 ## Next.js
 

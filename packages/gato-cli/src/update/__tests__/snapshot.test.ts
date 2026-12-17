@@ -57,6 +57,8 @@ describe("readSourceSnapshot", () => {
       "package.json",
       "prisma/schema/auth.prisma",
       "prisma/schema/organizations.prisma",
+      "src/app/messages/en.json",
+      "src/app/messages/pl.json",
       "src/features/auth/module.ts",
       "src/features/demo/compose.yml",
       "src/features/demo/env.ts",

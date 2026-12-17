@@ -10,12 +10,57 @@ const { mockPrisma } = vi.hoisted(() => ({
   },
 }));
 
+const projectLocales = vi.hoisted(() => ({
+  defaultLocale: "pl" as "pl" | "en",
+}));
+
+const organizationsNamespace = vi.hoisted(() => ({
+  state: { kind: "real" } as
+    | { kind: "real" }
+    | { kind: "absent" }
+    | { kind: "replaced"; messages: unknown },
+}));
+
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
-vi.mock("@/server-registry.generated", () => ({
-  gatoConfig: {},
-  auditSinks: [],
-  moduleEvents: [],
-  moduleSubscribers: [],
+vi.mock("@/server-registry.generated", async () => {
+  const registry = (await import("@/test/message-registry")).messageRegistry();
+  const withOrganizationsNamespace = (
+    loaders: (typeof registry.moduleMessages)["pl"],
+  ) => {
+    const { state } = organizationsNamespace;
+    if (state.kind === "real") {
+      return loaders;
+    }
+    if (state.kind === "absent") {
+      return loaders.filter(({ key }) => key !== "organizations");
+    }
+    return loaders.map((loader) =>
+      loader.key === "organizations"
+        ? { key: loader.key, load: async () => state.messages }
+        : loader,
+    );
+  };
+  return {
+    ...registry,
+    moduleMessages: {
+      get pl() {
+        return withOrganizationsNamespace(registry.moduleMessages.pl);
+      },
+      get en() {
+        return withOrganizationsNamespace(registry.moduleMessages.en);
+      },
+    },
+    gatoConfig: {},
+    auditSinks: [],
+    moduleEvents: [],
+    moduleSubscribers: [],
+  };
+});
+vi.mock("@/i18n/locales.generated", () => ({
+  locales: ["pl", "en"],
+  get defaultLocale() {
+    return projectLocales.defaultLocale;
+  },
 }));
 
 import {
@@ -31,6 +76,8 @@ async function seedOrg(name: string) {
 
 describe("resolveSignupMembership", () => {
   beforeEach(() => {
+    projectLocales.defaultLocale = "pl";
+    organizationsNamespace.state = { kind: "real" };
     mockPrisma.organization.findFirst.mockResolvedValue(null);
     mockPrisma.invitation.findFirst.mockResolvedValue(null);
   });
@@ -80,6 +127,78 @@ describe("resolveSignupMembership", () => {
     });
     expect(mockPrisma.organization.findFirst).not.toHaveBeenCalled();
   });
+
+  it("MULTI_ORG=true names the new organization from the English message when the default locale is en", async () => {
+    projectLocales.defaultLocale = "en";
+
+    expect(
+      await resolveSignupMembership({
+        multiOrg: true,
+        invitationId: null,
+        userName: "Ann",
+      }),
+    ).toEqual({
+      action: "create",
+      organizationName: "Ann's organization",
+      role: "owner",
+    });
+  });
+
+  it("MULTI_ORG=true names the new organization from the Polish message when the default locale is pl", async () => {
+    expect(
+      await resolveSignupMembership({
+        multiOrg: true,
+        invitationId: null,
+        userName: "Ann",
+      }),
+    ).toMatchObject({ organizationName: "Ann — organizacja" });
+  });
+
+  it("MULTI_ORG=true keeps message syntax in the user name as plain text", async () => {
+    projectLocales.defaultLocale = "en";
+
+    expect(
+      await resolveSignupMembership({
+        multiOrg: true,
+        invitationId: null,
+        userName: "Ann {name} '#",
+      }),
+    ).toMatchObject({ organizationName: "Ann {name} '#'s organization" });
+  });
+
+  it.each([
+    ["the organizations namespace is missing", { kind: "absent" }],
+    [
+      "the organizations namespace has no default-organization-name key",
+      { kind: "replaced", messages: { other: "x" } },
+    ],
+    [
+      "the organizations namespace is null",
+      { kind: "replaced", messages: null },
+    ],
+    [
+      "default-organization-name is not a string",
+      {
+        kind: "replaced",
+        messages: { "default-organization-name": { nested: "{name}" } },
+      },
+    ],
+  ] as const)(
+    "MULTI_ORG=true rejects sign-up with a missing message error when %s",
+    async (_case, state) => {
+      organizationsNamespace.state = state;
+
+      await expect(
+        resolveSignupMembership({
+          multiOrg: true,
+          invitationId: null,
+          userName: "Ala",
+        }),
+      ).rejects.toThrow(
+        "Missing message organizations.default-organization-name (pl)",
+      );
+    },
+  );
 
   it.each([true, false])(
     "zaproszenie (MULTI_ORG=%s) → join organizacji zaproszenia z rolą z zaproszenia",

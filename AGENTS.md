@@ -26,13 +26,14 @@ Task → where to look. Documentation pages live under https://docs.gatojs.com; 
 | --- | --- |
 | Changing GatoJS behaviour (hide, replace, react, block) | `EXTENSION_POINTS.md`; skill `gato-extend` (`.agents/skills/gato-extend/SKILL.md`); never edit a Gato file without `npm run gato -- eject` |
 | New feature or module | skill `gato-new-module`; `projectModules` in `.gato/state.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
+| Data about a user (profile, per-member facts) | skill `gato-new-module`, section "Extending the user"; own a model keyed by `userId`, never write `User` outside users/auth/admin scripts (`only-owners-write-the-user-model.test.ts`) |
 | Query or command on organization data | `src/shared/lib/auth/org-context.ts`; "Data and organizations" below; https://docs.gatojs.com/concepts/organizations |
 | Cross-organization read | `withoutTenantScope(reason, fn)` from `src/shared/lib/tenant-scope/`, only with a reason; https://docs.gatojs.com/concepts/organizations |
 | Service mode | `src/shared/lib/auth/service-mode.ts`, `src/shared/components/service-mode/use-service-mode-action.tsx`; https://docs.gatojs.com/concepts/superadmin-and-service-mode |
 | Auth and roles | `src/shared/lib/auth/`; https://docs.gatojs.com/concepts/auth-and-roles |
 | Prisma migration | `prisma/schema/`; https://docs.gatojs.com/guides/database-and-migrations |
 | Environment variable | `packages/env/` (`@gatojs/env`: core schema, `httpUrl()`, `blankAsUndefined()`, `allOrNone`, `requiredForProvider`; `TARGET_ENV` in `packages/env/src/target-env.ts`: where the app runs, unset derives from `NODE_ENV`, production and staging rules key on it), `src/env.ts` (`import { env } from "@/env"`), `src/features/<x>/env.ts`, `.env.example`; https://docs.gatojs.com/configuration/environment-variables |
-| i18n | `src/app/messages/`, `src/features/<x>/i18n/`; command errors are codes (`failure(code)`, `codedError(code)`) with `errors` messages, never literals; https://docs.gatojs.com/guides/i18n |
+| i18n | `src/app/messages/`, `src/features/<x>/i18n/`; project locales: `gato locales` (`locales`, `defaultLocale` in `.gato/state.json`); command errors are codes (`failure(code)`, `codedError(code)`) with `errors` messages, never literals; https://docs.gatojs.com/guides/i18n |
 | Mail | `src/shared/lib/mail/` (`sendEmail`, `defineEmail`, `src/features/<x>/emails/`, `@/shared/lib/mail/testing`); https://docs.gatojs.com/guides/email |
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
 | API keys (`api-keys` module) | https://docs.gatojs.com/modules/api-keys |
@@ -195,6 +196,7 @@ src/app/[locale]/(auth|app)
   `getOrgContext()` returns `orgRole: "owner"` and `serviceMode: true` (service mode): the layout shows a service mode
   banner with the organization name, and every data change needs confirmation in a dialog (contract in "Data and organizations").
 - Sign-up goes through a server-side gate: with `AUTH_PUBLIC_SIGNUP=false` only with a valid `invitationId`.
+- A password reset signs the user out of every session (`revokeSessionsOnPasswordReset: true`); keep it on.
 - `MULTI_ORG=false`: one organization (the oldest); `MULTI_ORG=true`: every sign-up creates its own
   organization, and `OrgSwitcher` is visible.
 - First admin: `npm run admin:create -- --email <email>` (without `--password` the password is generated and printed once, only to a terminal; without one pass `--password` or `ADMIN_PASSWORD`).
@@ -202,8 +204,15 @@ src/app/[locale]/(auth|app)
 
 ### i18n
 
-- next-intl, default `pl`, `en` available (`localePrefix: "as-needed"`).
-- A module's strings live in `src/features/<x>/i18n/{pl,en}.json`; shared ones in `src/app/messages/`.
+- next-intl, `localePrefix: "as-needed"`. A project's languages are `locales` and `defaultLocale` in `.gato/state.json`: a BCP 47 language code
+  with an optional region (such as `de`, `pt-BR`, `es-419`); a new project has `en` only. Change them with `gato locales <codes> [--default <code>]`
+  (`gato locales` lists, `gato locales fill <code>` fills a locale); never edit `src/i18n/locales.generated.ts`.
+- A module's strings live in `src/features/<x>/i18n/<locale>.json` for every locale in `locales`; shared ones in `src/app/messages/<locale>.json`.
+  GatoJS ships `pl` and `en`; files of other locales start as English copies, and `gato add`/`update` fill missing keys from English.
+- Never assume `pl` or `en` exists in a project: use the request locale or the default locale. Shipped tests run on the fixed `pl`/`en`
+  locales in `src/test/test-locales.ts`.
+- Three TypeScript configs: `tsconfig.json` lists every file (editors read it), `tsconfig.app.json` drops tests for `next build`
+  and the app typecheck, `tsconfig.test.json` maps the locales to `src/test/test-locales.ts` for the test typecheck.
 
 ### Mail
 

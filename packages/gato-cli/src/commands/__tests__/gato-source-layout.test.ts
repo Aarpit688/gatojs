@@ -47,6 +47,7 @@ function opts(overrides: Partial<CreateOptions> = {}): CreateOptions {
     kitDir: source,
     modules: [],
     locales: null,
+    defaultLocale: null,
     title: null,
     adminEmail: null,
     yes: true,
@@ -101,6 +102,7 @@ function stateAt(version: string): GatoState {
     kitFormat: 13,
     project: { name: "Gato Project", slug: "gato-project" },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: {},
     projectModules: {},
     ejected: {},
@@ -169,12 +171,12 @@ describe("create from a gato/ checkout", () => {
     expect(runner).not.toHaveBeenCalled();
   });
 
-  it("refuses gatoFormat 19 with the update gato-cli message and creates no directory", async () => {
+  it("refuses gatoFormat 20 with the update gato-cli message and creates no directory", async () => {
     await editJson(source, "gato/gato.json", (json) => {
-      json.gatoFormat = 19;
+      json.gatoFormat = 20;
     });
     await expect(messageOf(create(opts()))).resolves.toBe(
-      "This project uses GatoJS format 19; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 20; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
     expect(existsSync(join(tmp, "acme-shop"))).toBe(false);
   });

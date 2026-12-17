@@ -9,6 +9,7 @@ import {
   parseDoctorArgs,
   parseEjectArgs,
   parseListArgs,
+  parseLocalesArgs,
   parseRemoveArgs,
   parseUpdateArgs,
 } from "./args.js";
@@ -23,6 +24,7 @@ import { generate } from "./generate/index.js";
 import { linkAgentSkills, skillLinkMessages } from "./skills/links.js";
 import type { SkillLinkReport } from "./skills/links.js";
 import { list } from "./commands/list.js";
+import { locales } from "./commands/locales.js";
 import { remove } from "./commands/remove.js";
 import { updateFromSource } from "./commands/update.js";
 import { readSourceManifests } from "./source/config.js";
@@ -186,6 +188,14 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === "eject") {
     await ejectCommand(argv.slice(1));
+    return 0;
+  }
+  if (command === "locales") {
+    const output = await locales({
+      projectDir: process.cwd(),
+      ...parseLocalesArgs(argv.slice(1)),
+    });
+    output.forEach((line) => console.log(line));
     return 0;
   }
   if (command === "list") {

@@ -1,4 +1,3 @@
-import type { Locale as DateFnsLocale } from "date-fns";
 import { UserCog } from "lucide-react";
 import type { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +39,7 @@ export interface UserAccountViewer {
 
 export function buildUserAccountColumns(
   t: ReturnType<typeof useTranslations<"users">>,
-  dateLocale: DateFnsLocale,
+  locale: string,
   viewer: UserAccountViewer,
   pendingId: string | null,
   onImpersonate: (userId: string) => void,
@@ -93,7 +92,7 @@ export function buildUserAccountColumns(
         <span className="whitespace-nowrap text-sm text-muted-foreground">
           {formatDateTime(new Date(row.original.createdAt), {
             timeZone,
-            locale: dateLocale.code ?? "pl",
+            locale,
             style: "date",
           })}
         </span>
