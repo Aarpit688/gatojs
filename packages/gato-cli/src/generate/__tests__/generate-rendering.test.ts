@@ -94,15 +94,15 @@ const EMPTY_CONFIG_IMPORT =
 const SERVER_REGISTRY_HEAD = [
   HEADER,
   EMPTY_CONFIG_IMPORT,
-  'import type { Locale } from "@/i18n/config";',
+  'import type { MessageLocale } from "@/i18n/messages.generated";',
   'import { createEnv } from "@gatojs/env";',
 ];
 const MESSAGE_LOADER_TYPE =
   "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };";
 const MESSAGES_OPEN =
-  "export const moduleMessages: Record<Locale, MessageLoader[]> = {";
+  "export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {";
 const CORE_MESSAGES_PL = [
-  "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {",
+  "export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {",
   '  pl: () => import("@/app/messages/pl.json").then((m) => m.default),',
   "};",
 ];

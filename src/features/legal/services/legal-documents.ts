@@ -19,10 +19,11 @@ export async function resolveLegalDocument(
   document: LegalDocumentKey,
   locale: string,
   loaders: LegalDocumentLoaders = legalDocuments,
-  fallbackLocale: string = defaultLocale,
+  fallbacks: readonly string[] = [defaultLocale, "en"],
 ): Promise<{ Content: ComponentType; updatedAt: string; locale: string }> {
   const available = loaders[document];
-  for (const candidate of [locale, fallbackLocale]) {
+  const tried = [...new Set([locale, ...fallbacks])];
+  for (const candidate of tried) {
     const load = available[candidate];
     if (load !== undefined) {
       const loaded = await load();
@@ -34,6 +35,6 @@ export async function resolveLegalDocument(
     }
   }
   throw new LegalDocumentMissingError(
-    `No legal document "${document}" for locale ${locale} or ${fallbackLocale}`,
+    `No legal document "${document}" for locale ${tried.join(", ")}`,
   );
 }

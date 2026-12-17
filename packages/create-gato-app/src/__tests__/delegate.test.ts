@@ -12,6 +12,7 @@ describe("gatoCreateCommand", () => {
         answers: {
           modules: ["uploads"],
           locales: ["pl", "en"],
+          defaultLocale: "pl",
           title: "Acme Shop",
           adminEmail: "a@b.co",
         },
@@ -28,6 +29,7 @@ describe("gatoCreateCommand", () => {
         "--no-git",
         "--modules=uploads",
         "--locales=pl,en",
+        "--default-locale=pl",
         "--title=Acme Shop",
         "--admin-email=a@b.co",
         "--cli-source=/c.tgz",
@@ -46,6 +48,7 @@ describe("gatoCreateCommand", () => {
         answers: {
           modules: [],
           locales: ["pl"],
+          defaultLocale: "pl",
           title: "Acme Shop",
           adminEmail: null,
         },
@@ -62,6 +65,7 @@ describe("gatoCreateCommand", () => {
         "--no-git",
         "--modules=",
         "--locales=pl",
+        "--default-locale=pl",
         "--title=Acme Shop",
         "--source=/k",
       ],
@@ -77,6 +81,7 @@ describe("gatoCreateCommand", () => {
       answers: {
         modules: ["demo", "needs-demo", "uploads"],
         locales: ["pl"],
+        defaultLocale: "pl",
         title: "-Acme",
         adminEmail: null,
       },
@@ -93,7 +98,13 @@ describe("gatoCreateCommand", () => {
       gatoBin: "/g.mjs",
       kitDir: "/k",
       projectDir: "/w/app",
-      answers: { modules: [], locales: ["pl"], title: "App", adminEmail: null },
+      answers: {
+        modules: [],
+        locales: ["pl"],
+        defaultLocale: "pl",
+        title: "App",
+        adminEmail: null,
+      },
       cliSource: null,
     });
     expect(args.filter((arg) => arg.startsWith("--source="))).toEqual([
@@ -108,9 +119,37 @@ describe("gatoCreateCommand", () => {
       gatoBin: "/nm/gato-cli/dist/gato.mjs",
       kitDir: "/k",
       projectDir: "/w/app",
-      answers: { modules: [], locales: ["pl"], title: "App", adminEmail: null },
+      answers: {
+        modules: [],
+        locales: ["pl"],
+        defaultLocale: "pl",
+        title: "App",
+        adminEmail: null,
+      },
       cliSource: null,
     });
     expect(args.some((arg) => arg.includes("wa.mjs"))).toBe(false);
+  });
+
+  it("passes the chosen locales and a default that is not the first one", () => {
+    const { args } = gatoCreateCommand({
+      nodePath: "/n",
+      gatoBin: "/g.mjs",
+      kitDir: "/k",
+      projectDir: "/w/app",
+      answers: {
+        modules: [],
+        locales: ["en", "pl", "cs"],
+        defaultLocale: "pl",
+        title: "App",
+        adminEmail: null,
+      },
+      cliSource: null,
+    });
+    expect(args).toContain("--locales=en,pl,cs");
+    expect(args).toContain("--default-locale=pl");
+    expect(
+      args.filter((arg) => arg.startsWith("--default-locale")),
+    ).toHaveLength(1);
   });
 });

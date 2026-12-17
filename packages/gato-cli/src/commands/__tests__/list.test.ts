@@ -37,6 +37,7 @@ function stateWith(
     kitFormat: 13,
     project: { name: "App", slug: "app" },
     locales: ["pl", "en"],
+    defaultLocale: "pl",
     modules: Object.fromEntries(
       installed.map((m) => [
         m.name,

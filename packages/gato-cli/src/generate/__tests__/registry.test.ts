@@ -22,7 +22,8 @@ const BRANDING_ONLY_IMPORT =
   'import { gatoBrandingOf } from "@/shared/lib/modules/gato-config";';
 const BRANDING_EXPORT =
   "export const gatoBranding = gatoBrandingOf(gatoConfig);";
-const LOCALE_IMPORT = 'import type { Locale } from "@/i18n/config";';
+const LOCALE_IMPORT =
+  'import type { MessageLocale } from "@/i18n/messages.generated";';
 const CREATE_ENV_IMPORT = 'import { createEnv } from "@gatojs/env";';
 const SLOT_REGISTRY_IMPORT =
   'import { slotRegistry } from "@/shared/lib/modules/slots";';
@@ -52,9 +53,9 @@ const EMPTY_COMMAND_HOOKS =
 const MESSAGE_LOADER_TYPE =
   "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };";
 const MESSAGES_OPEN =
-  "export const moduleMessages: Record<Locale, MessageLoader[]> = {";
+  "export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {";
 const CORE_MESSAGES_OPEN =
-  "export const coreMessages: Record<Locale, () => Promise<Record<string, unknown>>> = {";
+  "export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {";
 const CORE_PL =
   '  pl: () => import("@/app/messages/pl.json").then((m) => m.default),';
 const CORE_EN =
@@ -525,14 +526,20 @@ describe("renderRegistry", () => {
   });
 
   it("renderLocales dla [pl] daje nagłówek i stałą as const", () => {
-    expect(renderLocales(["pl"])).toBe(
-      `${HEADER}\nexport const locales = ["pl"] as const;\n`,
+    expect(renderLocales(["pl"], "pl")).toBe(
+      `${HEADER}\nexport const locales = ["pl"] as const;\nexport const defaultLocale = "pl";\n`,
     );
   });
 
-  it("renderLocales dla [pl, en] daje nagłówek i stałą as const", () => {
-    expect(renderLocales(["pl", "en"])).toBe(
-      `${HEADER}\nexport const locales = ["pl", "en"] as const;\n`,
+  it("renderLocales for [pl, en] with default pl gives the header, the locales and the default locale", () => {
+    expect(renderLocales(["pl", "en"], "pl")).toBe(
+      `${HEADER}\nexport const locales = ["pl", "en"] as const;\nexport const defaultLocale = "pl";\n`,
+    );
+  });
+
+  it("renderLocales writes the given default locale, not the first one", () => {
+    expect(renderLocales(["en", "pt-BR"], "pt-BR")).toBe(
+      `${HEADER}\nexport const locales = ["en", "pt-BR"] as const;\nexport const defaultLocale = "pt-BR";\n`,
     );
   });
 

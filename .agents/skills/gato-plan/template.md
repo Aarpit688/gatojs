@@ -13,7 +13,7 @@ Integration branch: none | feat/<feature> (default none; a branch other than non
 
 ## Messages and locale
 
-User-visible messages are i18n keys with `pl` and `en` text from the first commit.
+User-visible messages are i18n keys with text for every locale the project declares (`gato locales` lists them; GatoJS itself: `pl` and `en`) from the first commit.
 
 | Key     | pl            | en             |
 | ------- | ------------- | -------------- |

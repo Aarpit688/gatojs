@@ -5,7 +5,10 @@ export function gatoCreateCommand(input: {
   gatoBin: string;
   kitDir: string;
   projectDir: string;
-  answers: Pick<Answers, "modules" | "locales" | "title" | "adminEmail">;
+  answers: Pick<
+    Answers,
+    "modules" | "locales" | "defaultLocale" | "title" | "adminEmail"
+  >;
   cliSource: string | null;
 }): { command: string; args: string[] } {
   const { answers } = input;
@@ -18,6 +21,7 @@ export function gatoCreateCommand(input: {
     "--no-git",
     `--modules=${answers.modules.join(",")}`,
     `--locales=${answers.locales.join(",")}`,
+    `--default-locale=${answers.defaultLocale}`,
     `--title=${answers.title}`,
   ];
   if (answers.adminEmail !== null) {

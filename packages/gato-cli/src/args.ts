@@ -1,12 +1,13 @@
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
+import { localeCodeProblem } from "./manifest/locale-code.js";
+import { localesSchema } from "./manifest/schema.js";
 import { parseVersion } from "./update/version.js";
-
-export type Locale = "pl" | "en";
 
 export type CreateArgs = {
   target: string;
   modules: string[] | null;
-  locales: Locale[] | null;
+  locales: string[] | null;
+  defaultLocale: string | null;
   title: string | null;
   adminEmail: string | null;
   yes: boolean;
@@ -17,9 +18,6 @@ export type CreateArgs = {
   cliSource: string | null;
 };
 
-const LOCALES_ERROR = "--locales: allowed values are pl,en; pl is required";
-const ALLOWED_LOCALES: string[] = ["pl", "en"];
-
 export function parseList(value: string): string[] {
   return value
     .split(",")
@@ -27,16 +25,23 @@ export function parseList(value: string): string[] {
     .filter((item) => item !== "");
 }
 
-export function parseLocales(value: string): Locale[] {
-  const locales = parseList(value);
-  const valid =
-    locales.includes("pl") &&
-    new Set(locales).size === locales.length &&
-    locales.every((locale) => ALLOWED_LOCALES.includes(locale));
-  if (!valid) {
-    throw new Error(LOCALES_ERROR);
+export function parseLocales(value: string): string[] {
+  const parsed = localesSchema.safeParse(parseList(value));
+  if (!parsed.success) {
+    throw new Error(
+      parsed.error.issues.map((issue) => issue.message).join("; "),
+    );
   }
-  return locales as Locale[];
+  return parsed.data;
+}
+
+function parseDefaultLocale(value: string | undefined): string | null {
+  const code = optionalValue(value, "--default-locale");
+  const problem = code === null ? null : localeCodeProblem(code);
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+  return code;
 }
 
 function translateParseError(
@@ -92,6 +97,7 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
   const { values, positionals } = parseOptions(argv, {
     modules: { type: "string" },
     locales: { type: "string" },
+    "default-locale": { type: "string" },
     title: { type: "string" },
     "admin-email": { type: "string" },
     setup: { type: "boolean", default: false },
@@ -113,6 +119,7 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
     target,
     modules: values.modules === undefined ? null : parseList(values.modules),
     locales: values.locales === undefined ? null : parseLocales(values.locales),
+    defaultLocale: parseDefaultLocale(values["default-locale"]),
     title: values.title ?? null,
     adminEmail: values["admin-email"] ?? null,
     yes: values.yes,
@@ -210,6 +217,37 @@ export function parseDoctorArgs(argv: string[]): DoctorArgs {
     throw new Error("Run gato doctor with --files, --jobs or --agents");
   }
   return { files: values.files, jobs: values.jobs, agents: values.agents };
+}
+
+export type LocalesArgs = {
+  codes: string[] | null;
+  defaultLocale: string | null;
+  fill: string | null;
+};
+
+export function parseLocalesArgs(argv: string[]): LocalesArgs {
+  const { values, positionals } = parseOptions(argv, {
+    default: { type: "string" },
+  });
+  const defaultLocale = optionalValue(values.default, "--default");
+  const [first] = positionals;
+  if (first === "fill") {
+    const [, code] = positionals;
+    if (code === undefined) {
+      throw new Error("Specify the locale to fill: gato locales fill <code>");
+    }
+    assertMaxPositionals(positionals, 2);
+    if (defaultLocale !== null) {
+      throw new Error("gato locales fill takes no --default");
+    }
+    return { codes: null, defaultLocale: null, fill: code };
+  }
+  assertMaxPositionals(positionals, 1);
+  return {
+    codes: first === undefined ? null : parseList(first),
+    defaultLocale,
+    fill: null,
+  };
 }
 
 export type EjectArgs = {

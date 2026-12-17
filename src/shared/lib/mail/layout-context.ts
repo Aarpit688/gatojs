@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n/config";
+import { defaultLocale, type Locale } from "@/i18n/config";
 import type {
   EmailColor,
   GatoBranding,
@@ -30,6 +30,8 @@ export function resolveLayoutContext(input: {
     logo: resolved.logo,
     colors: resolved.colors,
     footer:
-      resolved.footer[input.locale] ?? resolved.footer.en ?? input.projectName,
+      resolved.footer[input.locale] ??
+      resolved.footer[defaultLocale] ??
+      input.projectName,
   };
 }

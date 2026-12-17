@@ -19,6 +19,7 @@ const CLOSED_PATHS = [
   "/admin/set-user-password",
   "/admin/set-role",
   "/admin/remove-user",
+  "/admin/update-user",
 ] as const;
 
 const ACTORS: readonly UserRole[] = ["user", "admin", "superadmin"];
@@ -62,7 +63,7 @@ function inputFor(
 }
 
 describe("CLOSED_ADMIN_PATHS", () => {
-  it("lists exactly the six endpoints the users commands replace or close", () => {
+  it("lists exactly the seven endpoints the users commands replace or close", () => {
     expect([...CLOSED_ADMIN_PATHS].sort()).toEqual([
       "/admin/ban-user",
       "/admin/remove-user",
@@ -70,6 +71,7 @@ describe("CLOSED_ADMIN_PATHS", () => {
       "/admin/set-role",
       "/admin/set-user-password",
       "/admin/unban-user",
+      "/admin/update-user",
     ]);
   });
 
@@ -142,7 +144,7 @@ describe("assertAdminActionAllowed: closed endpoints", () => {
 
 describe("assertAdminActionAllowed: endpoints that stay open", () => {
   it.each([
-    ["/admin/update-user", "superadmin", "superadmin"],
+    ["/admin/revoke-user-session", "superadmin", "superadmin"],
     ["/admin/revoke-user-session", "admin", "admin"],
     ["/admin/list-user-sessions", "superadmin", "user"],
   ] as const)("%s: actor %s on %s is still allowed", (path, actor, target) => {
@@ -166,9 +168,11 @@ describe("assertAdminActionAllowed: endpoints that stay open", () => {
     });
   });
 
-  it("/admin/update-user keeps the superadmin-account message for an admin", () => {
+  it("/admin/revoke-user-session keeps the superadmin-account message for an admin", () => {
     expect(
-      caughtError(inputFor("/admin/update-user", "admin", "superadmin")),
+      caughtError(
+        inputFor("/admin/revoke-user-session", "admin", "superadmin"),
+      ),
     ).toMatchObject({
       body: {
         code: "SERVICE_ACCOUNT_PROTECTED",
@@ -179,7 +183,7 @@ describe("assertAdminActionAllowed: endpoints that stay open", () => {
 });
 
 describe("assertAdminActionAllowed: granting superadmin through a closed path", () => {
-  it.each(["/admin/set-role", "/admin/remove-user"])(
+  it.each(["/admin/set-role", "/admin/remove-user", "/admin/update-user"])(
     "%s: an admin requesting the superadmin role still gets the superadmin-only message",
     (path) => {
       expect(
@@ -213,11 +217,35 @@ describe("assertAdminActionAllowed: /admin/update-user carrying a role", () => {
       const error = caughtError({
         ...inputFor("/admin/update-user", actor, target),
         requestedRole,
+        carriesRoleField: true,
       });
-      if (actor === "admin" && target === "superadmin") {
-        expect(error).toMatchObject({ statusCode: 403 });
-        return;
-      }
+      expect(error).toBeInstanceOf(APIError);
+      expect(error).toMatchObject({
+        status: "FORBIDDEN",
+        statusCode: 403,
+        body: CLOSED_BODY,
+      });
+    },
+  );
+});
+
+describe("assertAdminActionAllowed: /admin/update-user without a role", () => {
+  it.each(
+    (["admin", "superadmin"] as const).flatMap((actor) =>
+      (["user", "admin"] as const).flatMap((target) =>
+        ([false, undefined] as const).map(
+          (carriesRoleField) => [actor, target, carriesRoleField] as const,
+        ),
+      ),
+    ),
+  )(
+    "actor %s updating only name, email or ban fields of a %s account (carriesRoleField=%s) is refused with the users panel message",
+    (actor, target, carriesRoleField) => {
+      const error = caughtError({
+        ...inputFor("/admin/update-user", actor, target),
+        requestedRole: null,
+        carriesRoleField,
+      });
       expect(error).toBeInstanceOf(APIError);
       expect(error).toMatchObject({
         status: "FORBIDDEN",
@@ -228,14 +256,31 @@ describe("assertAdminActionAllowed: /admin/update-user carrying a role", () => {
   );
 
   it.each(["admin", "superadmin"] as const)(
-    "actor %s updating other fields without a role is still allowed",
+    "actor %s sending an empty role field is refused with the users panel message",
     (actor) => {
       expect(
         caughtError({
           ...inputFor("/admin/update-user", actor, "user"),
           requestedRole: null,
+          carriesRoleField: true,
         }),
-      ).toBeNull();
+      ).toMatchObject({ statusCode: 403, body: CLOSED_BODY });
     },
   );
+
+  it("an admin requesting the superadmin role through it still gets the superadmin-only message first", () => {
+    expect(
+      caughtError({
+        ...inputFor("/admin/update-user", "admin", "user"),
+        requestedRole: "superadmin",
+        carriesRoleField: true,
+      }),
+    ).toMatchObject({
+      statusCode: 403,
+      body: {
+        code: "SUPERADMIN_GRANT_FORBIDDEN",
+        message: "Only a superadmin can grant the superadmin role",
+      },
+    });
+  });
 });

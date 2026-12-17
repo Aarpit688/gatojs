@@ -19,6 +19,7 @@ describe("parseCreateArgs", () => {
       target: "acme",
       modules: null,
       locales: null,
+      defaultLocale: null,
       title: null,
       adminEmail: null,
       yes: false,
@@ -53,27 +54,6 @@ describe("parseCreateArgs", () => {
     expect(parseCreateArgs(["acme", "--locales", "pl"]).locales).toEqual([
       "pl",
     ]);
-  });
-
-  it("--locales en odrzuca brak pl", () => {
-    expect(() => parseCreateArgs(["acme", "--locales", "en"])).toThrow(
-      "--locales: allowed values are pl,en; pl is required",
-    );
-  });
-
-  it.each(["pl,pl", "pl,en,pl", "pl,en,en"])(
-    "--locales %s odrzuca duplikaty",
-    (value) => {
-      expect(() => parseCreateArgs(["app", "--locales", value])).toThrow(
-        "--locales: allowed values are pl,en; pl is required",
-      );
-    },
-  );
-
-  it("--locales pl,de odrzuca nieznany język", () => {
-    expect(() => parseCreateArgs(["acme", "--locales", "pl,de"])).toThrow(
-      "--locales: allowed values are pl,en; pl is required",
-    );
   });
 
   it("--no-install ustawia install false, --no-git ustawia git false", () => {
@@ -133,6 +113,7 @@ describe("parseCreateArgs --cli-source", () => {
       target: "app",
       modules: null,
       locales: null,
+      defaultLocale: null,
       title: null,
       adminEmail: null,
       yes: false,

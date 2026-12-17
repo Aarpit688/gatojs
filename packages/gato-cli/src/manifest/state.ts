@@ -122,6 +122,7 @@ export async function writeState(
         gatoFormat: state.kitFormat,
         project: state.project,
         locales: state.locales,
+        defaultLocale: state.defaultLocale,
         modules: sortedModules,
         projectModules: sortedProjectModules,
         ejected: sortedEjected,
