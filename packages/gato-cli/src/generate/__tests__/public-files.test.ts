@@ -70,6 +70,26 @@ describe("listPublicFiles", () => {
     expect(await listPublicFiles(dir)).toEqual([]);
   });
 
+  it("orders a file before the files of a sibling directory with the same stem", async () => {
+    const dir = await emptyDir();
+    await touch(dir, "public/a/b.png");
+    await touch(dir, "public/a.png");
+    expect(await listPublicFiles(dir)).toEqual(["/a.png", "/a/b.png"]);
+  });
+
+  it("orders by code point, uppercase before lowercase", async () => {
+    const dir = await emptyDir();
+    await touch(dir, "public/a.txt");
+    await touch(dir, "public/B.txt");
+    expect(await listPublicFiles(dir)).toEqual(["/B.txt", "/a.txt"]);
+  });
+
+  it("rejects when public is a regular file", async () => {
+    const dir = await emptyDir();
+    await writeFile(join(dir, "public"), "x");
+    await expect(listPublicFiles(dir)).rejects.toThrow();
+  });
+
   it("does not list directories themselves", async () => {
     const dir = await emptyDir();
     await mkdir(join(dir, "public/empty-dir"), { recursive: true });
