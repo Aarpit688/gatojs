@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
-import { signInThroughApi } from "./helpers";
+import { signInThroughApi, t } from "./helpers";
 
 const ONE_PIXEL_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -8,11 +8,11 @@ const ONE_PIXEL_PNG = Buffer.from(
 );
 
 const API_KEY_LABELS = {
-  create: "Nowy klucz",
-  name: "Nazwa",
-  organizationReadScope: "Odczyt danych organizacji",
-  submit: "Utwórz klucz",
-  secretTitle: "Twój nowy klucz API",
+  create: t("api-keys.create"),
+  name: t("api-keys.form-name"),
+  organizationReadScope: t("api-keys.scopes.organizationRead"),
+  submit: t("api-keys.submit"),
+  secretTitle: t("api-keys.secret-title"),
 } as const;
 
 test.describe.configure({ mode: "serial" });
