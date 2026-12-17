@@ -13,7 +13,7 @@ A project could change some things only by ejecting a Gato file: the app name an
 Data settings go into two new top-level keys of `src/gato.config.ts`, validated by `gatoConfigProblems` with named messages:
 
 - `app`: `name` (at most 60 characters), `description` (a string or one string per locale, at most 300 characters), `titleTemplate` (contains `%s` exactly once), `icons` (`icon`, `apple`), `openGraph.image` (each a `GatoImage`: an `https://` URL or a root path, positive integer `width` and `height`) and `homePath` (default `/dashboard`). `homePath` must be the nav `href` of an enabled module that every organization role may open, with no `.` or `..` segment, no `%`, no locale prefix; when the dashboard module is off the project must set it. Types and checks live in `src/shared/lib/modules/gato-config-app.ts`.
-- `security`: `headers` (overrides for page responses; header-token names, non-empty values without line breaks, no `Content-Security-Policy*` and no `Set-Cookie`) and `csp` (`mode` of `enforce`, `report-only` or `off`; `directives`, a list of single sources per known directive, with no `'unsafe-inline'` or `'unsafe-eval'` in `script-src`; `reportUri`). Types and checks live in `src/shared/lib/modules/gato-config-security.ts`. The proxy that applies headers and the CSP follows in T4; this ADR is extended when it lands.
+- `security`: `headers` (overrides for page responses; header-token names, non-empty values without line breaks, no `Content-Security-Policy*` and no `Set-Cookie`) and `csp` (`mode` of `enforce`, `report-only` or `off`; `directives`, a list of single sources per known directive, with no `'unsafe-inline'` or `'unsafe-eval'` in `script-src`; `reportUri`). Types and checks live in `src/shared/lib/modules/gato-config-security.ts`.
 
 Code goes into seed files the project owns after `create` (listed in `seedFiles` of `gato/gato.json`):
 
@@ -34,7 +34,15 @@ The user menu is a client slot, `app.user-menu`. The Account link is the contrib
 - A project renames the app, sets a home path or hides the Account link by editing `src/gato.config.ts`; a wrong value fails `gatoConfigProblems` with a message naming the key.
 - A project adds a Next plugin or a redirect in `src/gato.next.ts`, but cannot drop `output: "standalone"` or GatoJS's server external packages.
 - `src/gato.next.ts` and `next.config.ts` import with relative paths only.
-- The proxy hook, the CSP with a per-request nonce and the generated public-files list are separate decisions made in T4 and T9; nothing here depends on them.
+
+## Proxy decisions
+
+- The default CSP uses a per-request nonce and `'strict-dynamic'` and is enforced for every project; `security.csp.mode` of `report-only` or `off` is the opt-out. Project `next/script` elements need `nonce={await getCspNonce()}`.
+- `src/gato.proxy.ts` exports `defineProxyHooks({ before?, after? })`. Order: public-file skip, `before`, next-intl, headers and CSP, `after`.
+- The matcher is `/((?!api(?:/|$)|_next/|_vercel|<metadata routes>).*)`: every page route reaches the proxy, including dotted ones. Next metadata routes at the app root (favicon, robots, sitemap, manifest, icon, apple-icon, opengraph-image, twitter-image) are excluded because Next serves them itself and next-intl would redirect them to a locale prefix.
+- Files in `public/` are skipped by a lookup in `src/public-files.generated.ts`, written by `gato generate`; this is a new generated file, so `gatoFormat` is 20.
+- `src/gato.fonts.ts` re-exports `@/app/fonts/fonts`; the coupling is accepted.
+- Enforced by `gato-proxy.test.ts`, `csp.test.ts`, `proxy-matcher.test.ts`, `e2e/csp.spec.ts` and `public-files.test.ts`.
 
 ## Enforcement
 

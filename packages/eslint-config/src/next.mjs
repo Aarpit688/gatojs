@@ -3,8 +3,6 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { gatoRules, ignores } from "./rules.mjs";
 
-// WHY: eslint-config-next/typescript brings its own typescript-eslint plugin, so this variant does not spread
-// base (which registers the same plugin name again).
 const filesNextConfigLoads = [
   "next.config.ts",
   "src/gato.next.ts",
@@ -29,6 +27,8 @@ const noAliasInFilesNextConfigLoads = {
   },
 };
 
+// WHY: eslint-config-next/typescript brings its own typescript-eslint plugin, so this variant does not spread
+// base (which registers the same plugin name again).
 const next = [
   { ignores },
   js.configs.recommended,
