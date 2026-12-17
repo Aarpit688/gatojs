@@ -331,6 +331,12 @@ describe("eject", () => {
       "src/extension-points.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
+      "src/public-files.generated.ts",
+      "src/public-files.generated.ts",
+      "x",
+      "src/public-files.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+    ],
+    [
       "a managed file",
       "package.json",
       "x",

@@ -129,6 +129,7 @@ describe("generate", () => {
       "src/modules.client.generated.ts",
       "src/modules.data.generated.ts",
       "src/modules.generated.ts",
+      "src/public-files.generated.ts",
       "src/server-registry.generated.ts",
     ]);
     const data = await read(dir, "src/modules.data.generated.ts");
@@ -1031,7 +1032,7 @@ describe("generate: extension points catalog", () => {
 const gatoJson = new URL("../../../../../gato/gato.json", import.meta.url);
 
 describe("GENERATED_FILES", () => {
-  it("lists the registries, the devtools tabs file, the locales file and both catalog files", () => {
+  it("lists the registries, the devtools tabs file, the locales file, the public files file and both catalog files", () => {
     expect([...GENERATED_FILES].sort()).toEqual([
       "EXTENSION_POINTS.md",
       "src/devtools.generated.ts",
@@ -1041,6 +1042,7 @@ describe("GENERATED_FILES", () => {
       "src/modules.client.generated.ts",
       "src/modules.data.generated.ts",
       "src/modules.generated.ts",
+      "src/public-files.generated.ts",
       "src/server-registry.generated.ts",
     ]);
   });
