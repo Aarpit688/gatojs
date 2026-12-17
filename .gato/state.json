@@ -1,7 +1,7 @@
 {
   "gatoVersion": "0.114.3",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 18,
+  "gatoFormat": 19,
   "project": {
     "name": "Gato Project",
     "slug": "gato-project"
@@ -94,10 +94,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.71.0",
+      "version": "0.72.0",
       "manifest": {
         "name": "core",
-        "version": "0.71.0",
+        "version": "0.72.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -453,12 +453,13 @@
       "files": {}
     },
     "legal": {
-      "version": "0.1.2",
+      "version": "0.2.0",
       "manifest": {
         "name": "legal",
-        "version": "0.1.2",
+        "version": "0.2.0",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
+        "requiresCore": ">=0.72.0",
         "files": [
           "src/features/legal/**",
           "src/app/[locale]/(legal)/**"
