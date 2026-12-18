@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.73.1",
+  "version": "0.74.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -73,6 +73,7 @@
     "src/__tests__/env-example-logging.test.ts",
     "src/__tests__/eslint-error-name.test.ts",
     "src/__tests__/eslint-shared-config.test.ts",
+    "src/__tests__/instrumentation-mail-transports.test.ts",
     "src/__tests__/instrumentation-production.test.ts",
     "src/__tests__/instrumentation.test.ts",
     "src/__tests__/next-config.test.ts",
@@ -155,7 +156,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.93.0",
-    "resend": "^6.44.0",
     "server-only": "^0.0.1",
     "shadcn": "^4.24.1",
     "sonner": "^2.0.7",

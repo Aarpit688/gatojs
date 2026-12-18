@@ -207,7 +207,7 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { dirname as dirname10, join as join22, resolve as resolve8 } from "node:path";
+import { dirname as dirname10, join as join23, resolve as resolve8 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -21375,7 +21375,8 @@ var SUPPORTED_GATO_FORMATS = [
   17,
   18,
   19,
-  20
+  20,
+  21
 ];
 var SUPPORTED_BASE_FORMATS = [
   1,
@@ -21397,7 +21398,8 @@ var SUPPORTED_BASE_FORMATS = [
   17,
   18,
   19,
-  20
+  20,
+  21
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21571,6 +21573,20 @@ function moduleEntries(name, entries) {
 function enabledModuleList(name, entries) {
   return entries.length === 0 ? `export const ${name}: never[] = [];` : `export const ${name} = enabledModuleEntries(${array2(entries)}, gatoConfig);`;
 }
+function mailTransportDescriptorsImport(count) {
+  return count === 0 ? [] : [
+    'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";'
+  ];
+}
+function mailTransportLists(count, entries) {
+  return count === 0 ? [
+    "export const moduleMailTransports: never[] = [];",
+    "export const mailTransportDescriptors: never[] = [];"
+  ] : [
+    `export const moduleMailTransports = enabledModuleEntries(${entries}, gatoConfig);`,
+    `export const mailTransportDescriptors = mailTransportDescriptorsOf(${entries}, gatoConfig);`
+  ];
+}
 function configImports(options, helpers) {
   return {
     config: options.hasGatoConfig ? PROJECT_CONFIG_IMPORT : EMPTY_CONFIG_IMPORT,
@@ -21701,6 +21717,10 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withComponents = modules.filter((m) => m.hasComponents);
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
   const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
+  const withMailTransport = modules.filter((m) => m.hasMailTransport);
+  const mailTransportEntries = array2(
+    withMailTransport.map((m) => entry(m, identifier(m.name, "MailTransport")))
+  );
   const moduleImports = withModule.map(
     (m) => `import ${identifier(m.name, "Module")} from "@/features/${m.name}/module";`
   );
@@ -21733,7 +21753,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21744,6 +21764,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     'import { createEnv } from "@gatojs/env";',
     ...serverRegistryImports.helpers,
     `import { commandHookRegistry } from "${COMMANDS_MODULE}";`,
+    ...mailTransportDescriptorsImport(withMailTransport.length),
     DATA_MODULES_IMPORT,
     ...moduleImports,
     ...withEnv.map(
@@ -21778,6 +21799,9 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ),
     ...withMailAttachments.map(
       (m) => `import { mailAttachmentSources as ${identifier(m.name, "MailAttachmentSources")} } from "@/features/${m.name}/mail-attachments";`
+    ),
+    ...withMailTransport.map(
+      (m) => `import { mailTransport as ${identifier(m.name, "MailTransport")} } from "@/features/${m.name}/mail-transport";`
     ),
     "",
     "export { modules };",
@@ -21826,8 +21850,9 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
         (m) => entry(m, identifier(m.name, "MailAttachmentSources"))
       )
     ),
+    ...mailTransportLists(withMailTransport.length, mailTransportEntries),
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
-    "export const env = createEnv(moduleEnvSchemas);",
+    "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
     ""
   ].join("\n");
   const serverImports = configImports(options, []);
@@ -22359,6 +22384,7 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     hasJobRuntime: await exists2(join9(base, "job-runtime.ts")),
     hasDevtoolsTabs: await exists2(join9(base, "devtools.ts")),
     hasMailAttachments: await exists2(join9(base, "mail-attachments.ts")),
+    hasMailTransport: await exists2(join9(base, "mail-transport.ts")),
     version: version2,
     hasComponents: await exists2(join9(base, "components.ts")),
     locales: locales2
@@ -24184,7 +24210,7 @@ async function doctorAgents(options) {
 
 // src/commands/eject.ts
 import { chmod as chmod4, mkdir as mkdir8, rm as rm6, writeFile as writeFile10 } from "node:fs/promises";
-import { dirname as dirname9, join as join20, relative as relative4, resolve as resolve6, sep as sep4 } from "node:path";
+import { dirname as dirname9, join as join21, relative as relative4, resolve as resolve6, sep as sep4 } from "node:path";
 
 // src/update/snapshot.ts
 var PACKAGE_JSON3 = "package.json";
@@ -24243,13 +24269,13 @@ import {
   chmod as chmod3,
   mkdir as mkdir7,
   mkdtemp as mkdtemp3,
-  readFile as readFile13,
+  readFile as readFile14,
   rm as rm5,
   rmdir as rmdir4,
   stat as stat7,
   writeFile as writeFile9
 } from "node:fs/promises";
-import { dirname as dirname8, join as join19, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
+import { dirname as dirname8, join as join20, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
 import { promisify as promisify4 } from "node:util";
 
 // src/migrate/apply.ts
@@ -25126,7 +25152,20 @@ function newEnvNames(base, target) {
   const added = target.manifests.flatMap((manifest) => manifest.env.map(({ name }) => name)).filter((name) => !known.has(name));
   return [...new Set(added)].sort(compareCodePoint);
 }
-function successHints(base, target) {
+function movedVariableHints(input2) {
+  const { projectEnv, installed, target } = input2;
+  return target.manifests.filter((manifest) => !installed.includes(manifest.name)).flatMap((manifest) => {
+    const setNames = manifest.env.map(({ name }) => name).filter((name) => (projectEnv[name] ?? "") !== "");
+    if (setNames.length === 0) {
+      return [];
+    }
+    const verb = setNames.length === 1 ? "is" : "are";
+    return [
+      `${setNames.join(", ")} ${verb} now read by module ${manifest.name}, which is not installed: run npm run gato -- add ${manifest.name}`
+    ];
+  });
+}
+function successHints(base, target, extra) {
   const hints = [];
   if (schemaChanged(base, target)) {
     hints.push(`npx prisma migrate dev --name gatojs-${target.version}`);
@@ -25137,7 +25176,37 @@ function successHints(base, target) {
       `New variables in .env.example: ${envNames.join(", ")}; add them to .env`
     );
   }
+  if (extra) {
+    hints.push(...movedVariableHints({ ...extra, target }));
+  }
   return hints;
+}
+
+// src/update/project-env.ts
+import { readFile as readFile13 } from "node:fs/promises";
+import { join as join19 } from "node:path";
+var ASSIGNMENT = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/;
+function unquote2(raw) {
+  const value = raw.trim();
+  const quote = value[0];
+  if (value.length >= 2 && (quote === '"' || quote === "'") && value.endsWith(quote)) {
+    return value.slice(1, -1);
+  }
+  return value;
+}
+function parseProjectEnv(text) {
+  const entries = text.split(/\r?\n/).flatMap((line) => {
+    const match = ASSIGNMENT.exec(line);
+    return match ? [[match[1], unquote2(match[2])]] : [];
+  });
+  return Object.fromEntries(entries);
+}
+async function readProjectEnv(projectDir) {
+  try {
+    return parseProjectEnv(await readFile13(join19(projectDir, ".env"), "utf8"));
+  } catch {
+    return {};
+  }
 }
 
 // src/commands/update.ts
@@ -25186,7 +25255,7 @@ async function assertCleanTree(projectDir) {
 }
 async function readIfExists6(path2) {
   try {
-    return await readFile13(path2);
+    return await readFile14(path2);
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return null;
@@ -25198,7 +25267,7 @@ async function writableInsideProject(projectDir, file2) {
   const absolute = await insideProject(projectDir, file2);
   let current = projectDir;
   for (const segment of relative3(projectDir, absolute).split(sep3)) {
-    current = join19(current, segment);
+    current = join20(current, segment);
     if ((await lstatIfExists(current))?.isSymbolicLink()) {
       throw new Error(`Symbolic link on a write path: ${file2}`);
     }
@@ -25245,12 +25314,12 @@ async function rollbackUpdate(input2) {
     ...input2.writes.map(
       ({ file: file2, absolute }) => restoreStep(file2.path, absolute, originals)
     ),
-    restoreStep(GATO_STATE_PATH, join19(projectDir, GATO_STATE_PATH), originals),
+    restoreStep(GATO_STATE_PATH, join20(projectDir, GATO_STATE_PATH), originals),
     ...input2.createdDirectories.map((directory) => ({
       path: directory,
       run: async () => {
-        if (existsSync6(join19(projectDir, directory))) {
-          await rmdir4(join19(projectDir, directory));
+        if (existsSync6(join20(projectDir, directory))) {
+          await rmdir4(join20(projectDir, directory));
         }
       }
     }))
@@ -25297,7 +25366,7 @@ function nextState(state, target, undecided2) {
 async function writeUpdate(input2) {
   const { projectDir } = input2;
   const writes = [...input2.writes, ...input2.afterState];
-  const stateFile = join19(projectDir, GATO_STATE_PATH);
+  const stateFile = join20(projectDir, GATO_STATE_PATH);
   const originals = /* @__PURE__ */ new Map();
   for (const absolute of [
     ...writes.map((write) => write.absolute),
@@ -25393,7 +25462,7 @@ async function migrationWrites(input2) {
         projectDir,
         STATE_BACKUP_PATH,
         "added",
-        await readFile13(join19(projectDir, GATO_STATE_PATH))
+        await readFile14(join20(projectDir, GATO_STATE_PATH))
       )
     );
   }
@@ -25451,9 +25520,11 @@ async function update(options) {
     await readSourceSnapshot(options.baseKitDir, modules, names)
   );
   const targetConfig = await readSourceConfig(options.targetKitDir);
+  const targetManifests = await readSourceManifests(options.targetKitDir);
+  const projectEnv = await readProjectEnv(projectDir);
   const added = newRequiredModules({
     installed: modules,
-    manifests: await readSourceManifests(options.targetKitDir),
+    manifests: targetManifests,
     version: targetConfig.version
   });
   const target = await readSourceSnapshot(
@@ -25580,7 +25651,14 @@ async function update(options) {
     );
   }
   filledReport(filled).forEach((line) => log(line));
-  successHints(base, target).forEach((line) => log(line));
+  [
+    ...successHints(base, target),
+    ...movedVariableHints({
+      projectEnv,
+      installed: modules,
+      target: { ...target, manifests: targetManifests }
+    })
+  ].forEach((line) => log(line));
   if (migrating) {
     [...await leftoverLines(projectDir), ...undoLines].forEach(
       (line) => log(line)
@@ -25601,7 +25679,7 @@ async function update(options) {
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
-  if (!existsSync6(join19(bundleKitDir2, "gato", "gato.json")) && !existsSync6(join19(bundleKitDir2, "kit", "kit.json"))) {
+  if (!existsSync6(join20(bundleKitDir2, "gato", "gato.json")) && !existsSync6(join20(bundleKitDir2, "kit", "kit.json"))) {
     return null;
   }
   return (await readSourceConfig(bundleKitDir2)).version;
@@ -25616,7 +25694,7 @@ async function delegateToTarget(input2) {
     await input2.runner(
       "node",
       [
-        join19(targetKitDir, ".gato/bin/gato.mjs"),
+        join20(targetKitDir, ".gato/bin/gato.mjs"),
         "update",
         args.version,
         "--from-source",
@@ -25660,7 +25738,7 @@ async function updateFromSource(options) {
       `The bundle comes from GatoJS ${bundleVersion}, but the update targets ${args.version}`
     );
   }
-  const tmpDir = await mkdtemp3(join19(options.tmpRoot, "gato-update-"));
+  const tmpDir = await mkdtemp3(join20(options.tmpRoot, "gato-update-"));
   try {
     const clone2 = (version2, name) => cloneSourceVersion({ source, version: version2, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
@@ -25770,7 +25848,7 @@ async function undoEject(options) {
   const absolute = await insideProject(projectDir, path2);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join20(projectDir, GATO_STATE_PATH)
+    join21(projectDir, GATO_STATE_PATH)
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry2]) => entry2 !== path2)
@@ -27865,11 +27943,11 @@ var spawnRunner = (command, args, cwd) => new Promise((resolve9, reject) => {
 });
 
 // src/commands/state-sync.ts
-import { readFile as readFile14 } from "node:fs/promises";
-import { join as join21 } from "node:path";
+import { readFile as readFile15 } from "node:fs/promises";
+import { join as join22 } from "node:path";
 async function readOptional2(path2) {
   try {
-    return await readFile14(path2, "utf8");
+    return await readFile15(path2, "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return null;
@@ -27885,7 +27963,7 @@ function readExistingOwnState(raw) {
   return { projectModules, ejected };
 }
 async function writeProjectState(dir, config2, manifests) {
-  const path2 = join21(dir, GATO_STATE_PATH);
+  const path2 = join22(dir, GATO_STATE_PATH);
   const before = await readOptional2(path2);
   const { projectModules, ejected } = readExistingOwnState(before);
   await writeState(dir, {
@@ -28146,12 +28224,12 @@ function cliDependency(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.34.0"
+  version: "0.35.0"
 };
 async function listCommand(kit) {
   const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join22(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join23(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -28184,7 +28262,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join22(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join23(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir: process.cwd(),

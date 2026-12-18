@@ -1,4 +1,3 @@
-import { resolveMailConfig } from "@gatojs/env";
 import { logger } from "@/shared/lib/logger";
 import {
   loadMailAttachmentSources,
@@ -7,20 +6,25 @@ import {
 import {
   attachmentBudget,
   resolveAttachments,
-  toOutgoingAttachments,
   validateAttachments,
   type ResolvedAttachment,
 } from "./attachments";
-import { deliverMessage } from "./deliver";
+import {
+  deliverThroughTransport,
+  selectTransport,
+  transportContext,
+  transportMessage,
+} from "./deliver";
 import type { MailErrorCode } from "./errors";
 import { maskEmail } from "./mask-email";
 import { redactAddress } from "./redact";
-import { isValidSenderName, resolveFrom } from "./sender";
+import { isValidSenderName } from "./sender";
 import { getMailTap } from "./tap";
+import { MailTransportError } from "./transport";
+import { loadMailTransports, resolveTransportConfig } from "./transports";
 import { hasHeaderBreak, isSingleAddress } from "./validate";
 
 const CONSOLE_LINE = "[MAIL] mail provider is console, queued email not sent";
-const AUTO_SUBMITTED_HEADERS = { "Auto-Submitted": "auto-generated" };
 
 export type QueuedMailMessage = {
   to: string;
@@ -33,29 +37,34 @@ export type QueuedMailMessage = {
   attachments?: MailAttachmentReference[];
 };
 
-export type QueuedMailOptions = { organizationId?: string | null };
+export type QueuedMailOptions = {
+  organizationId?: string | null;
+  jobId?: string;
+  attempt?: number;
+  signal?: AbortSignal;
+};
 
 export type QueuedMailOutcome =
-  { ok: true } | { ok: false; code: MailErrorCode };
-
-function providerStatus(error: unknown): string {
-  if (typeof error !== "object" || error === null) {
-    return "";
-  }
-  const { code, responseCode } = error as {
-    code?: unknown;
-    responseCode?: unknown;
-  };
-  const parts = [code, responseCode].filter(
-    (part) => typeof part === "string" || typeof part === "number",
-  );
-  return parts.length === 0 ? "" : ` (${parts.join(" ")})`;
-}
+  | { ok: true }
+  | { ok: false; code: MailErrorCode; status?: string; reason?: string };
 
 function providerFailure(error: unknown, to: string): Error {
+  const status = error instanceof MailTransportError ? error.status : undefined;
   return new Error(
-    `mail provider failed${providerStatus(error)}: ${redactAddress(error, to)}`,
+    `mail provider failed${status === undefined ? "" : ` (${status})`}: ${redactAddress(error, to)}`,
   );
+}
+
+function permanentRefusal(
+  error: MailTransportError,
+  to: string,
+): QueuedMailOutcome {
+  return {
+    ok: false,
+    code: "mail.provider-failed",
+    status: error.status,
+    reason: redactAddress(error, to),
+  };
 }
 
 async function resolveQueuedAttachments(
@@ -116,8 +125,10 @@ export async function deliverQueuedMail(
   if (getMailTap() !== null) {
     return { ok: true };
   }
-  const config = resolveMailConfig(env);
-  if (config.provider === "console") {
+  const { transports, descriptors } = await loadMailTransports();
+  const config = resolveTransportConfig(env, descriptors);
+  const transport = selectTransport(config, transports);
+  if (transport === null) {
     logger.info(CONSOLE_LINE, {
       toMasked: maskEmail(message.to),
       ...(env.TARGET_ENV === "production" ? {} : { subject: message.subject }),
@@ -128,17 +139,22 @@ export async function deliverQueuedMail(
     return { ok: true };
   }
   try {
-    await deliverMessage(config, {
-      from: resolveFrom(env.EMAIL_FROM, message.senderName),
-      to: message.to,
-      subject: message.subject,
-      html: message.html,
-      text: message.text,
-      headers: AUTO_SUBMITTED_HEADERS,
-      ...(message.replyTo === undefined ? {} : { replyTo: message.replyTo }),
-      ...toOutgoingAttachments(attachments),
-    });
+    await deliverThroughTransport(
+      transport,
+      transportMessage(env.EMAIL_FROM, message, attachments),
+      transportContext({
+        templateId: message.templateId ?? null,
+        sensitive: false,
+        delivery: "queued",
+        idempotencyKey: options.jobId,
+        attempt: options.attempt,
+        signal: options.signal,
+      }),
+    );
   } catch (error) {
+    if (error instanceof MailTransportError && error.permanent) {
+      return permanentRefusal(error, message.to);
+    }
     throw providerFailure(error, message.to);
   }
   return { ok: true };

@@ -51,7 +51,7 @@ describe("findMailSurfaceViolations", () => {
   it("flags a relative import of deliver", () => {
     write(
       PRODUCTION,
-      'import { deliverMessage } from "../../../shared/lib/mail/deliver";\nexport const x = deliverMessage;\n',
+      'import { deliverThroughTransport } from "../../../shared/lib/mail/deliver";\nexport const x = deliverThroughTransport;\n',
     );
 
     expect(findMailSurfaceViolations(root)).toEqual([
@@ -157,7 +157,7 @@ describe("findMailSurfaceViolations", () => {
   it("passes internal imports between files inside the mail directory", () => {
     write(
       "src/shared/lib/mail/send-email.ts",
-      'import { renderEmail } from "./render";\nimport { deliverMessage } from "@/shared/lib/mail/deliver";\nexport const x = [renderEmail, deliverMessage];\n',
+      'import { renderEmail } from "./render";\nimport { deliverThroughTransport } from "@/shared/lib/mail/deliver";\nexport const x = [renderEmail, deliverThroughTransport];\n',
     );
     write(
       "src/shared/lib/mail/__tests__/send-email.test.ts",
@@ -241,6 +241,38 @@ describe("findMailSurfaceViolations", () => {
     expect(findMailSurfaceViolations(root)).toEqual([]);
   });
 
+  it("passes a module transport that imports defineMailTransport from the public entry", () => {
+    write(
+      "src/features/mail-ses/mail-transport.ts",
+      'import { MailTransportError, defineMailTransport } from "@/shared/lib/mail";\nexport default defineMailTransport({ id: "ses", send: async () => { throw new MailTransportError("x", { permanent: true }); } });\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it.each(["transport", "smtp-transport", "transports"])(
+    "flags a module transport that imports the internal %s file",
+    (file) => {
+      write(
+        "src/features/mail-ses/mail-transport.ts",
+        `import { x } from "@/shared/lib/mail/${file}";\nexport const y = x;\n`,
+      );
+
+      expect(findMailSurfaceViolations(root)).toEqual([
+        `src/features/mail-ses/mail-transport.ts imports @/shared/lib/mail/${file}; ${GUIDANCE}`,
+      ]);
+    },
+  );
+
+  it("passes useMailTransport imported from the testing helper in a test file", () => {
+    write(
+      "src/features/mail-ses/__tests__/mail-transport.test.ts",
+      'import { useMailTransport } from "@/shared/lib/mail/testing";\nexport const x = useMailTransport;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
   it("flags every offending file separately", () => {
     write(PRODUCTION, 'import "@/shared/lib/mail/render";\n');
     write(
@@ -251,6 +283,83 @@ describe("findMailSurfaceViolations", () => {
     expect(findMailSurfaceViolations(root).sort()).toEqual([
       `src/features/billing/services/y.ts imports @/shared/lib/mail/deliver; ${GUIDANCE}`,
       `${PRODUCTION} imports @/shared/lib/mail/render; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("passes a generated registry importing mail internals", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("passes another src-level generated file importing mail internals", () => {
+    write(
+      "src/modules.generated.ts",
+      'import { renderEmail } from "@/shared/lib/mail/render";\nexport const x = renderEmail;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([]);
+  });
+
+  it("still flags a hand-written module transport importing the same internal", () => {
+    write(
+      "src/features/x/mail-transport.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/mail-transport.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("still flags a .generated.tsx file, which is not a generated registry", () => {
+    write(
+      "src/x.generated.tsx",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/x.generated.tsx imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("still flags a generated file under a nested src directory", () => {
+    write(
+      "src/features/x/src/y.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/src/y.generated.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("still flags a generated-looking file below src/features", () => {
+    write(
+      "src/features/x/server-registry.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/server-registry.generated.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
+    ]);
+  });
+
+  it("flags a test file importing mail internals next to a generated registry that is allowed", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+    write(
+      "src/features/x/__tests__/delivery.test.ts",
+      'import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";\nexport const x = mailTransportDescriptorsOf;\n',
+    );
+
+    expect(findMailSurfaceViolations(root)).toEqual([
+      `src/features/x/__tests__/delivery.test.ts imports @/shared/lib/mail/transport-descriptors; ${GUIDANCE}`,
     ]);
   });
 });

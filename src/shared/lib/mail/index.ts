@@ -16,6 +16,14 @@ export type {
 } from "./send-email";
 export { deliverQueuedMail } from "./deliver-queued";
 export type { QueuedMailMessage, QueuedMailOutcome } from "./deliver-queued";
+export { buildRawMailMessage } from "./raw-message";
+export { formatSender } from "./sender";
+export { MailTransportError, defineMailTransport } from "./transport";
+export type {
+  MailTransport,
+  MailTransportContext,
+  MailTransportMessage,
+} from "./transport";
 export {
   MAIL_ERROR_CODES,
   MAIL_ERROR_MESSAGE_KEYS,

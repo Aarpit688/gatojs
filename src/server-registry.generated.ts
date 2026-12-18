@@ -4,6 +4,7 @@ import type { MessageLocale } from "@/i18n/messages.generated";
 import { createEnv } from "@gatojs/env";
 import { enabledEntries, enabledModuleEntries } from "@/shared/lib/modules/gato-config";
 import { commandHookRegistry } from "@/shared/lib/commands/define-command";
+import { mailTransportDescriptorsOf } from "@/shared/lib/mail/transport-descriptors";
 import { modules } from "@/modules.data.generated";
 import accountModule from "@/features/account/module";
 import authModule from "@/features/auth/module";
@@ -16,12 +17,16 @@ import auditLogsModule from "@/features/audit-logs/module";
 import encryptionModule from "@/features/encryption/module";
 import jobsModule from "@/features/jobs/module";
 import legalModule from "@/features/legal/module";
+import mailResendModule from "@/features/mail-resend/module";
+import mailSesModule from "@/features/mail-ses/module";
 import storageModule from "@/features/storage/module";
 import uploadsModule from "@/features/uploads/module";
 import { envSchema as devtoolsEnvSchema } from "@/features/devtools/env";
 import { envSchema as apiKeysEnvSchema } from "@/features/api-keys/env";
 import { envSchema as encryptionEnvSchema } from "@/features/encryption/env";
 import { envSchema as jobsEnvSchema } from "@/features/jobs/env";
+import { envSchema as mailResendEnvSchema } from "@/features/mail-resend/env";
+import { envSchema as mailSesEnvSchema } from "@/features/mail-ses/env";
 import { envSchema as storageEnvSchema } from "@/features/storage/env";
 import { auditSink as auditLogsAuditSink } from "@/features/audit-logs/audit-sink";
 import { events as apiKeysEvents } from "@/features/api-keys/events";
@@ -36,21 +41,25 @@ import { jobs as jobsJobs, schedules as jobsSchedules } from "@/features/jobs/jo
 import { jobs as uploadsJobs, schedules as uploadsSchedules } from "@/features/uploads/jobs";
 import { jobRuntime as jobsJobRuntime } from "@/features/jobs/job-runtime";
 import { mailAttachmentSources as storageMailAttachmentSources } from "@/features/storage/mail-attachments";
+import { mailTransport as mailResendMailTransport } from "@/features/mail-resend/mail-transport";
+import { mailTransport as mailSesMailTransport } from "@/features/mail-ses/mail-transport";
 
 export { modules };
 export { gatoConfig };
-export const moduleEnvSchemas = enabledEntries([{ module: "devtools", value: devtoolsEnvSchema }, { module: "api-keys", value: apiKeysEnvSchema }, { module: "encryption", value: encryptionEnvSchema }, { module: "jobs", value: jobsEnvSchema }, { module: "storage", value: storageEnvSchema }], gatoConfig);
+export const moduleEnvSchemas = enabledEntries([{ module: "devtools", value: devtoolsEnvSchema }, { module: "api-keys", value: apiKeysEnvSchema }, { module: "encryption", value: encryptionEnvSchema }, { module: "jobs", value: jobsEnvSchema }, { module: "mail-resend", value: mailResendEnvSchema }, { module: "mail-ses", value: mailSesEnvSchema }, { module: "storage", value: storageEnvSchema }], gatoConfig);
 export const authPlugins: never[] = [];
 export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLogsAuditSink }], gatoConfig);
 export const logSinks: never[] = [];
 export const moduleEvents = [{ module: "api-keys", value: apiKeysEvents }, { module: "jobs", value: jobsEvents }, { module: "uploads", value: uploadsEvents }];
 export const moduleSubscribers = enabledModuleEntries([{ module: "organizations", value: organizationsSubscribers }, { module: "users", value: usersSubscribers }, { module: "audit-logs", value: auditLogsSubscribers }, { module: "jobs", value: jobsSubscribers }], gatoConfig);
-export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, storageModule, uploadsModule], hooks: [] }, gatoConfig);
+export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, mailResendModule, mailSesModule, storageModule, uploadsModule], hooks: [] }, gatoConfig);
 export const moduleSetups: never[] = [];
 export const moduleJobs = [{ module: "audit-logs", value: auditLogsJobs }, { module: "jobs", value: jobsJobs }, { module: "uploads", value: uploadsJobs }];
 export const moduleSchedules = [{ module: "audit-logs", value: auditLogsSchedules }, { module: "jobs", value: jobsSchedules }, { module: "uploads", value: uploadsSchedules }];
 export const jobRuntimes = enabledEntries([{ module: "jobs", value: jobsJobRuntime }], gatoConfig);
 export const moduleMailAttachmentSources = enabledModuleEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);
+export const moduleMailTransports = enabledModuleEntries([{ module: "mail-resend", value: mailResendMailTransport }, { module: "mail-ses", value: mailSesMailTransport }], gatoConfig);
+export const mailTransportDescriptors = mailTransportDescriptorsOf([{ module: "mail-resend", value: mailResendMailTransport }, { module: "mail-ses", value: mailSesMailTransport }], gatoConfig);
 export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };
 export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {
   pl: () => import("@/app/messages/pl.json").then((m) => m.default),
@@ -86,4 +95,4 @@ export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {
 };
 export const messageNamespaces = ["account", "auth", "dashboard", "devtools", "organizations", "users", "api-keys", "audit-logs", "jobs", "legal", "uploads"] as const;
 export const projectMessageOverrides = null;
-export const env = createEnv(moduleEnvSchemas);
+export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });

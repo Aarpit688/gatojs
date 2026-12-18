@@ -18,6 +18,8 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
 | `jobs` | jobs | stable | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
+| `mail-resend` | mail-resend | stable | Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone) |
+| `mail-ses` | mail-ses | experimental | Mail transport for Amazon SES over the AWS API (MAIL_PROVIDER=ses) |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |
@@ -171,6 +173,7 @@ Send with `sendEmail` from `@/shared/lib/mail`; keep templates in your module's 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `mail.send` | app | stable | Send a transactional email with sendEmail; define templates with defineEmail |
+| `mail.transport` | app | stable | Add a mail transport in src/features/<x>/mail-transport.ts with defineMailTransport; select it with MAIL_PROVIDER=<id> |
 
 ## Email templates
 

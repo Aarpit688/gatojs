@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   CORE_ENV_NAMES,
+  type MailTransportDescriptor,
   resolveMailConfig,
   resolveTargetEnv,
 } from "@gatojs/env";
@@ -9,6 +10,7 @@ import { moduleSlots } from "@/modules.generated";
 import { modules } from "@/modules.data.generated";
 import {
   gatoConfig,
+  mailTransportDescriptors,
   moduleEvents,
   moduleSubscribers,
 } from "@/server-registry.generated";
@@ -38,16 +40,35 @@ function isTrue(env: Env, name: string): boolean {
   return valueOf(env, name)?.toLowerCase() === "true";
 }
 
-function mailProvider(env: Env): string {
+function mailProvider(
+  env: Env,
+  mailTransports: readonly MailTransportDescriptor[],
+): string {
   try {
-    return resolveMailConfig({
-      MAIL_PROVIDER: valueOf(env, "MAIL_PROVIDER")?.toLowerCase(),
-      SMTP_URL: valueOf(env, "SMTP_URL"),
-      SMTP_HOST: valueOf(env, "SMTP_HOST"),
-      SMTP_PORT: 0,
-      SMTP_SECURE: false,
-      RESEND_API_KEY: valueOf(env, "RESEND_API_KEY"),
-    } as Parameters<typeof resolveMailConfig>[0]).provider;
+    const config = resolveMailConfig(
+      {
+        MAIL_PROVIDER: valueOf(env, "MAIL_PROVIDER")?.toLowerCase(),
+        SMTP_URL: valueOf(env, "SMTP_URL"),
+        SMTP_HOST: valueOf(env, "SMTP_HOST"),
+        SMTP_PORT: 0,
+        SMTP_SECURE: false,
+        ...Object.fromEntries(
+          mailTransports.flatMap(({ detectFrom }) =>
+            detectFrom === undefined
+              ? []
+              : [[detectFrom, valueOf(env, detectFrom)]],
+          ),
+        ),
+      } as Parameters<typeof resolveMailConfig>[0],
+      { mailTransports },
+    );
+    if (config.provider !== "transport") {
+      return config.provider;
+    }
+    const installed = mailTransports.some(
+      ({ id, enabled }) => id === config.id && enabled,
+    );
+    return installed ? config.id : "misconfigured";
   } catch {
     return "misconfigured";
   }
@@ -181,7 +202,7 @@ export function buildSnapshot(input: SnapshotInput): DevtoolsSnapshot {
       ADMIN_IMPERSONATION: isTrue(env, "ADMIN_IMPERSONATION"),
     },
     providers: {
-      mail: mailProvider(env),
+      mail: mailProvider(env, input.mailTransports),
       storage: storageProvider(env),
       redis: isPresent(env, "REDIS_URL"),
       database: isPresent(env, "DATABASE_URL"),
@@ -206,6 +227,7 @@ export function readSnapshot(): DevtoolsSnapshot {
     events: moduleEvents,
     subscribers: moduleSubscribers,
     slotContributions: moduleSlots,
+    mailTransports: mailTransportDescriptors,
     processEnv: process.env,
   });
 }

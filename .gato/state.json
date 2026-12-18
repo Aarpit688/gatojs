@@ -1,7 +1,7 @@
 {
   "gatoVersion": "0.118.2",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 20,
+  "gatoFormat": 21,
   "project": {
     "name": "Gato Project",
     "slug": "gato-project"
@@ -94,10 +94,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.73.1",
+      "version": "0.74.0",
       "manifest": {
         "name": "core",
-        "version": "0.73.1",
+        "version": "0.74.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -170,6 +170,7 @@
           "src/__tests__/env-example-logging.test.ts",
           "src/__tests__/eslint-error-name.test.ts",
           "src/__tests__/eslint-shared-config.test.ts",
+          "src/__tests__/instrumentation-mail-transports.test.ts",
           "src/__tests__/instrumentation-production.test.ts",
           "src/__tests__/instrumentation.test.ts",
           "src/__tests__/next-config.test.ts",
@@ -252,7 +253,6 @@
           "react": "19.3.1",
           "react-dom": "19.3.1",
           "react-hook-form": "^7.93.0",
-          "resend": "^6.44.0",
           "server-only": "^0.0.1",
           "shadcn": "^4.24.1",
           "sonner": "^2.0.7",
@@ -349,13 +349,13 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.13.1",
+      "version": "0.14.0",
       "manifest": {
         "name": "jobs",
-        "version": "0.13.1",
+        "version": "0.14.0",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
-        "requiresCore": ">=0.71.0",
+        "requiresCore": ">=0.74.0",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
@@ -476,6 +476,75 @@
         "dependencies": {},
         "devDependencies": {},
         "env": [],
+        "schemaRelations": [],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
+    "mail-resend": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "mail-resend",
+        "version": "0.1.0",
+        "description": "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)",
+        "requires": [],
+        "requiresCore": ">=0.74.0",
+        "files": [
+          "src/features/mail-resend/**"
+        ],
+        "dependencies": {
+          "resend": "^6.44.0"
+        },
+        "devDependencies": {},
+        "env": [
+          {
+            "name": "RESEND_API_KEY",
+            "example": "",
+            "required": false
+          }
+        ],
+        "schemaRelations": [],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
+    "mail-ses": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "mail-ses",
+        "version": "0.1.0",
+        "description": "Send mail through Amazon SES over the AWS API (MAIL_PROVIDER=ses)",
+        "requires": [],
+        "requiresCore": ">=0.74.0",
+        "files": [
+          "src/features/mail-ses/**"
+        ],
+        "dependencies": {
+          "@aws-sdk/client-sesv2": "^3.1192.0"
+        },
+        "devDependencies": {},
+        "env": [
+          {
+            "name": "SES_REGION",
+            "example": "",
+            "required": false
+          },
+          {
+            "name": "SES_CONFIGURATION_SET",
+            "example": "",
+            "required": false
+          }
+        ],
         "schemaRelations": [],
         "compose": null,
         "selfhostCompose": null,

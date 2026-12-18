@@ -1,5 +1,4 @@
 import type { z } from "zod";
-import { resolveMailConfig } from "@gatojs/env";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { appName } from "@/shared/lib/app/identity";
 import { logger } from "@/shared/lib/logger";
@@ -16,12 +15,16 @@ import {
   resolveAttachments,
   summarizeAttachments,
   toAttachmentReferences,
-  toOutgoingAttachments,
   validateAttachments,
   type MailAttachment,
   type ResolvedAttachment,
 } from "./attachments";
-import { deliverMessage } from "./deliver";
+import {
+  deliverThroughTransport,
+  selectTransport,
+  transportContext,
+  transportMessage,
+} from "./deliver";
 import { createEmailTranslator } from "./email-messages";
 import {
   pickMessages,
@@ -38,8 +41,10 @@ import { enqueueMail, type EnqueueMailOutcome } from "./queue";
 import { currentOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
 import { redactAddress } from "./redact";
 import { htmlToText, renderEmail } from "./render";
-import { isValidSenderName, resolveFrom } from "./sender";
+import { isValidSenderName } from "./sender";
 import { getMailTap, type CapturedMail } from "./tap";
+import type { MailTransport } from "./transport";
+import { loadMailTransports, resolveTransportConfig } from "./transports";
 import { hasHeaderBreak, isSingleAddress } from "./validate";
 
 const CONSOLE_LINE = "[MAIL] mail provider is console, email not sent";
@@ -51,8 +56,8 @@ const ORGANIZATION_MISSING_LINE =
   "[MAIL] organization not found, sending without organization branding";
 const ORGANIZATION_ERROR_LINE =
   "[MAIL] Failed to load the organization name, sending without it";
-const AUTO_SUBMITTED_HEADERS = { "Auto-Submitted": "auto-generated" };
 const DELIVERY_MODES = ["auto", "queued", "direct"] as const;
+const DIRECT_SEND_TIMEOUT_MS = 30_000;
 
 export type MailDelivery = (typeof DELIVERY_MODES)[number];
 
@@ -423,6 +428,40 @@ async function resolveOrRefuse(
   }
 }
 
+function providerFailed(
+  mail: DecidedMail,
+  delivery: CapturedMail["delivery"],
+  error: unknown,
+  transportId: string | null,
+): SendEmailResult {
+  logger.error(FAILURE_LINE, {
+    toMasked: maskEmail(mail.to),
+    ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
+    ...(mail.organizationId === null
+      ? {}
+      : { organizationId: mail.organizationId }),
+    err: redactAddress(error, mail.to),
+  });
+  observeMail(
+    { ...mail, delivery, error: "mail.provider-failed" },
+    transportId,
+  );
+  return failed("mail.provider-failed");
+}
+
+function timeoutSignal(milliseconds: number): {
+  signal: AbortSignal;
+  clear: () => void;
+} {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () =>
+      controller.abort(new DOMException("mail send timed out", "TimeoutError")),
+    milliseconds,
+  );
+  return { signal: controller.signal, clear: () => clearTimeout(timer) };
+}
+
 async function deliverDirectly(
   mail: DecidedMail,
   sender: SenderOptions,
@@ -431,7 +470,8 @@ async function deliverDirectly(
 ): Promise<SendEmailResult> {
   // WHY: @/env re-exports the server registry, which loads subscribers that import this file.
   const { env } = await import("@/env");
-  const config = resolveMailConfig(env);
+  const { transports, descriptors } = await loadMailTransports();
+  const config = resolveTransportConfig(env, descriptors);
   const delivery =
     config.provider === "console" && config.explicit ? "console" : "direct";
   const resolved = await resolveOrRefuse(
@@ -451,35 +491,45 @@ async function deliverDirectly(
       ? { ok: true, queued: false, id: null }
       : failed(tap.failWith);
   }
-  if (config.provider === "console") {
+  let transport: MailTransport | null;
+  try {
+    transport = selectTransport(config, transports);
+  } catch (error) {
+    return providerFailed(mail, delivery, error, null);
+  }
+  if (transport === null) {
     logConsole(mail.to, mail, env.TARGET_ENV);
     observeMail({ ...mail, delivery, error: null });
     return { ok: true, queued: false, id: null };
   }
+  const timeout = timeoutSignal(DIRECT_SEND_TIMEOUT_MS);
   try {
-    const delivered = await deliverMessage(config, {
-      from: resolveFrom(env.EMAIL_FROM, sender.senderName),
-      to: mail.to,
-      subject: mail.subject,
-      html: mail.html,
-      text: mail.text,
-      headers: AUTO_SUBMITTED_HEADERS,
-      ...(sender.replyTo === undefined ? {} : { replyTo: sender.replyTo }),
-      ...toOutgoingAttachments(resolved),
-    });
-    observeMail({ ...mail, delivery, error: null });
+    const delivered = await deliverThroughTransport(
+      transport,
+      transportMessage(
+        env.EMAIL_FROM,
+        {
+          to: mail.to,
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+          ...sender,
+        },
+        resolved,
+      ),
+      transportContext({
+        templateId: mail.templateId,
+        sensitive: mail.sensitive,
+        delivery: "direct",
+        signal: timeout.signal,
+      }),
+    );
+    observeMail({ ...mail, delivery, error: null }, transport.id);
     return { ok: true, queued: false, id: delivered.id };
   } catch (error) {
-    logger.error(FAILURE_LINE, {
-      toMasked: maskEmail(mail.to),
-      ...(mail.templateId === null ? {} : { templateId: mail.templateId }),
-      ...(mail.organizationId === null
-        ? {}
-        : { organizationId: mail.organizationId }),
-      err: redactAddress(error, mail.to),
-    });
-    observeMail({ ...mail, delivery, error: "mail.provider-failed" });
-    return failed("mail.provider-failed");
+    return providerFailed(mail, delivery, error, transport.id);
+  } finally {
+    timeout.clear();
   }
 }
 
