@@ -81,13 +81,6 @@
     },
     {
       "file": "src/shared/lib/auth/index.ts",
-      "mutator": "StringLiteral",
-      "original": "\"\"",
-      "replacement": "\"Stryker was here!\"",
-      "reason": "equivalent: better-auth validates name as a required string before the hook"
-    },
-    {
-      "file": "src/shared/lib/auth/index.ts",
       "mutator": "ArithmeticOperator",
       "original": "60 * 5",
       "replacement": "60 / 5",
