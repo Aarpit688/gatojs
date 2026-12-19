@@ -27,6 +27,8 @@ describe("legalSettings", () => {
         consentVersion: 2,
         consentCookieName: "cookie_consent",
         consentMaxAgeDays: 180,
+        termsVersion: 1,
+        signupTermsAcceptance: false,
       },
       error: null,
     });
@@ -44,6 +46,8 @@ describe("legalSettings", () => {
         consentVersion: 1,
         consentCookieName: "cookie_consent",
         consentMaxAgeDays: 180,
+        termsVersion: 1,
+        signupTermsAcceptance: false,
       },
       error: null,
     });
@@ -61,6 +65,8 @@ describe("legalSettings", () => {
       consentVersion: 1,
       consentCookieName: "cookie_consent",
       consentMaxAgeDays: 180,
+      termsVersion: 1,
+      signupTermsAcceptance: false,
     });
     expect(legalSettings.error).toBeInstanceOf(FreshLegalConfigError);
     expect(legalSettings.error?.message).toBe(

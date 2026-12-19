@@ -13,7 +13,7 @@ export const extensionPoints = {
     { key: "account", module: "account", stability: "stable", description: "Account page with the user details and the password change form" },
     { key: "api-keys", module: "api-keys", stability: "stable", description: "Organization API keys with peppered secrets and scopes" },
     { key: "audit-logs", module: "audit-logs", stability: "stable", description: "Organization audit log with a sink and redaction of sensitive data" },
-    { key: "auth", module: "auth", stability: "stable", description: "Sign-in, sign-up, password reset and set-password pages" },
+    { key: "auth", module: "auth", stability: "stable", description: "Sign-in, sign-up and password reset pages" },
     { key: "dashboard", module: "dashboard", stability: "stable", description: "Dashboard page and its sections" },
     { key: "devtools", module: "devtools", stability: "experimental", description: "Development-only console showing commands, events, queries and requests of the running app" },
     { key: "encryption", module: "encryption", stability: "stable", description: "Per-organization envelope encryption with data keys wrapped by a master key" },
@@ -42,12 +42,25 @@ export const extensionPoints = {
     { key: "app.sidebar.footer", module: "app", stability: "experimental", description: "Server contributions under the user menu of the app sidebar, rendered with the organization id" },
     { key: "app.user-menu", module: "app", stability: "experimental", description: "Client items in the user menu of the app sidebar, between the email and Sign out" },
     { key: "auth.footer", module: "auth", stability: "experimental", description: "Footer of the sign-in, sign-up and password pages. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.forgot-password.footer", module: "auth", stability: "experimental", description: "Footer of the forgot-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.forgot-password.header", module: "auth", stability: "experimental", description: "Header of the forgot-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.methods", module: "auth", stability: "experimental", description: "Methods area of the sign-in and sign-up cards. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.reset-password.footer", module: "auth", stability: "experimental", description: "Footer of the reset-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.reset-password.header", module: "auth", stability: "experimental", description: "Header of the reset-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.sign-in.footer", module: "auth", stability: "experimental", description: "Footer of the sign-in card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.sign-in.header", module: "auth", stability: "experimental", description: "Header of the sign-in card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.sign-up.footer", module: "auth", stability: "experimental", description: "Footer of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
+    { key: "auth.sign-up.header", module: "auth", stability: "experimental", description: "Header of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
     { key: "dashboard.sections", module: "dashboard", stability: "stable", description: "Server sections under the dashboard heading, rendered with the organization id" },
     { key: "organizations.settings.sections", module: "organizations", stability: "experimental", description: "Server sections on the organization settings page, rendered with the organization id" },
     { key: "users.table.columns", module: "users", stability: "experimental", description: "Client columns added to the users table" },
     { key: "users.table.row-actions", module: "users", stability: "stable", description: "Client actions in each row of the users table" },
   ],
   components: [
+    { key: "auth.forgot-password-form", module: "auth", stability: "experimental", description: "Replace or wrap the forgot-password form. A replacement calls authClient." },
+    { key: "auth.reset-password-form", module: "auth", stability: "experimental", description: "Replace or wrap the reset-password form. A replacement calls authClient." },
+    { key: "auth.sign-in-form", module: "auth", stability: "experimental", description: "Replace or wrap the sign-in form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social." },
+    { key: "auth.sign-up-form", module: "auth", stability: "experimental", description: "Replace or wrap the sign-up form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social." },
     { key: "users.invite-dialog", module: "users", stability: "stable", description: "Dialog that invites a user by email" },
   ],
   events: [
@@ -127,6 +140,7 @@ export const extensionPoints = {
     { key: "mail.transport", module: "app", stability: "stable", description: "Add a mail transport in src/features/<x>/mail-transport.ts with defineMailTransport; select it with MAIL_PROVIDER=<id>" },
   ],
   emails: [
+    { key: "auth.email-verification", module: "auth", stability: "experimental", description: "Email address confirmation with the verification link, sent when auth.emailVerification is \"required\"" },
     { key: "auth.password-reset", module: "auth", stability: "stable", description: "Password reset email with the reset link" },
     { key: "organizations.invitation", module: "organizations", stability: "stable", description: "Invitation email with the link that accepts the invitation" },
     { key: "users.impersonation-notice", module: "users", stability: "stable", description: "Notice sent to a user when an admin or superadmin starts impersonating them" },
@@ -140,12 +154,12 @@ export const extensionPoints = {
 
 export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "mail-resend" | "mail-ses" | "organizations" | "storage" | "uploads" | "users";
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list";
-export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
-export type ComponentHandle = "users.invite-dialog";
+export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
+export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";
 export type EventName = "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "jobs.failed" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.sessions-revoked" | "users.unbanned";
 export type CommandKey = "api-keys.create" | "api-keys.delete" | "api-keys.revoke" | "jobs.retry" | "jobs.run-now" | "organizations.update-timezone" | "uploads.delete" | "users.ban" | "users.invite" | "users.remove" | "users.revoke-sessions" | "users.send-password-reset" | "users.set-role" | "users.start-impersonation" | "users.unban";
 export type PermissionKey = "organizations.manage-settings" | "uploads.delete-others";
 export type JobName = "audit-logs.prune" | "audit-logs.prune-dispatch" | "jobs.organization-schedules-tick" | "jobs.outbox-prune" | "jobs.purge-organization" | "jobs.send-mail" | "jobs.send-system-mail" | "uploads.orphans" | "uploads.orphans-dispatch";
 export type ScheduleId = "audit-logs.prune-daily" | "jobs.organization-schedules-tick-minutely" | "jobs.outbox-prune-daily" | "uploads.orphans-daily";
 export type MailPoint = "mail.send" | "mail.transport";
-export type EmailTemplateId = "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome";
+export type EmailTemplateId = "auth.email-verification" | "auth.password-reset" | "organizations.invitation" | "users.impersonation-notice" | "users.welcome";

@@ -1,7 +1,7 @@
 {
   "gatoVersion": "0.121.2",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 21,
+  "gatoFormat": 22,
   "project": {
     "name": "Gato Project",
     "slug": "gato-project"
@@ -94,10 +94,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.75.0",
+      "version": "0.76.0",
       "manifest": {
         "name": "core",
-        "version": "0.75.0",
+        "version": "0.76.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -168,6 +168,9 @@
           "src/__tests__/env-example-impersonation-seconds.test.ts",
           "src/__tests__/env-example-mail-max-message-bytes.test.ts",
           "src/__tests__/env-example-logging.test.ts",
+          "src/__tests__/env-example-social-providers.test.ts",
+          "src/__tests__/instrumentation-social-providers.test.ts",
+          "src/__tests__/instrumentation-auth-startup-checks.test.ts",
           "src/__tests__/eslint-error-name.test.ts",
           "src/__tests__/eslint-shared-config.test.ts",
           "src/__tests__/instrumentation-mail-transports.test.ts",
@@ -462,21 +465,27 @@
       "files": {}
     },
     "legal": {
-      "version": "0.2.0",
+      "version": "0.3.0",
       "manifest": {
         "name": "legal",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
-        "requiresCore": ">=0.72.0",
+        "requiresCore": ">=0.76.0",
         "files": [
+          "prisma/schema/legal.prisma",
           "src/features/legal/**",
           "src/app/[locale]/(legal)/**"
         ],
         "dependencies": {},
         "devDependencies": {},
         "env": [],
-        "schemaRelations": [],
+        "schemaRelations": [
+          {
+            "model": "User",
+            "field": "legalTermsAcceptances LegalTermsAcceptance[]"
+          }
+        ],
         "compose": null,
         "selfhostCompose": null,
         "ciSteps": null,

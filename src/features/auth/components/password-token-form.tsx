@@ -17,16 +17,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { passwordMinLength } from "@/shared/lib/app/password-min-length";
 import {
   resetPasswordSchema,
   type ResetPasswordValues,
 } from "../contracts/auth.schemas";
+import type { AuthFormSlots } from "./auth-form-slots";
 
 interface PasswordTokenFormProps {
   title: string;
   description: string;
   expiredTitle: string;
   expiredDescription: string;
+  token?: string;
+  slots?: AuthFormSlots;
 }
 
 export function PasswordTokenForm({
@@ -34,13 +38,15 @@ export function PasswordTokenForm({
   description,
   expiredTitle,
   expiredDescription,
+  token: tokenProp,
+  slots,
 }: PasswordTokenFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations("auth");
   const tc = useTranslations("common");
   const te = useTranslations("errors");
-  const token = searchParams.get("token") ?? "";
+  const token = tokenProp ?? searchParams.get("token") ?? "";
   const tokenError = searchParams.get("error");
 
   const {
@@ -95,6 +101,7 @@ export function PasswordTokenForm({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
+        {slots?.header}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="password">{t("new-password")}</Label>
@@ -107,7 +114,7 @@ export function PasswordTokenForm({
             />
             {errors.password && (
               <p className="text-xs text-destructive">
-                {t("error-password-too-short")}
+                {t("error-password-too-short", { min: passwordMinLength() })}
               </p>
             )}
           </div>
@@ -130,6 +137,7 @@ export function PasswordTokenForm({
             {isSubmitting ? tc("saving") : t("save-password")}
           </Button>
         </form>
+        {slots?.footer}
       </CardContent>
     </Card>
   );

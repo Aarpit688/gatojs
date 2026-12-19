@@ -12,7 +12,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `account` | account | stable | Account page with the user details and the password change form |
 | `api-keys` | api-keys | stable | Organization API keys with peppered secrets and scopes |
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
-| `auth` | auth | stable | Sign-in, sign-up, password reset and set-password pages |
+| `auth` | auth | stable | Sign-in, sign-up and password reset pages |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
 | `devtools` | devtools | experimental | Development-only console showing commands, events, queries and requests of the running app |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
@@ -51,6 +51,15 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 | `app.sidebar.footer` | app | experimental | Server contributions under the user menu of the app sidebar, rendered with the organization id |
 | `app.user-menu` | app | experimental | Client items in the user menu of the app sidebar, between the email and Sign out |
 | `auth.footer` | auth | experimental | Footer of the sign-in, sign-up and password pages. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.forgot-password.footer` | auth | experimental | Footer of the forgot-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.forgot-password.header` | auth | experimental | Header of the forgot-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.methods` | auth | experimental | Methods area of the sign-in and sign-up cards. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.reset-password.footer` | auth | experimental | Footer of the reset-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.reset-password.header` | auth | experimental | Header of the reset-password card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.sign-in.footer` | auth | experimental | Footer of the sign-in card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.sign-in.header` | auth | experimental | Header of the sign-in card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.sign-up.footer` | auth | experimental | Footer of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `auth.sign-up.header` | auth | experimental | Header of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `dashboard.sections` | dashboard | stable | Server sections under the dashboard heading, rendered with the organization id |
 | `organizations.settings.sections` | organizations | experimental | Server sections on the organization settings page, rendered with the organization id |
 | `users.table.columns` | users | experimental | Client columns added to the users table |
@@ -62,6 +71,10 @@ Replace or wrap from `components.ts` or in `src/gato.components.ts`.
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `auth.forgot-password-form` | auth | experimental | Replace or wrap the forgot-password form. A replacement calls authClient. |
+| `auth.reset-password-form` | auth | experimental | Replace or wrap the reset-password form. A replacement calls authClient. |
+| `auth.sign-in-form` | auth | experimental | Replace or wrap the sign-in form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
+| `auth.sign-up-form` | auth | experimental | Replace or wrap the sign-up form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
 | `users.invite-dialog` | users | stable | Dialog that invites a user by email |
 
 ## Events
@@ -181,6 +194,7 @@ Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEm
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `auth.email-verification` | auth | experimental | Email address confirmation with the verification link, sent when auth.emailVerification is "required" |
 | `auth.password-reset` | auth | stable | Password reset email with the reset link |
 | `organizations.invitation` | organizations | stable | Invitation email with the link that accepts the invitation |
 | `users.impersonation-notice` | users | stable | Notice sent to a user when an admin or superadmin starts impersonating them |

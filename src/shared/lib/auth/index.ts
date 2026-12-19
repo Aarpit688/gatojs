@@ -7,11 +7,14 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 import { admin, organization } from "better-auth/plugins";
-import { authPlugins } from "@/server-registry.generated";
+import {
+  authPlugins,
+  gatoConfig,
+  signupFieldDefinitions,
+} from "@/server-registry.generated";
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
-import type { Locale } from "@/i18n/config";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
@@ -24,8 +27,17 @@ import {
   targetRoleOf,
 } from "./admin-guard";
 import { isRedisConfigured } from "@/shared/lib/redis/client";
-import { createSharedRateLimitStorage } from "./rate-limit-config";
+import {
+  AUTH_RATE_LIMIT_RULES,
+  createSharedRateLimitStorage,
+} from "./rate-limit-config";
+import {
+  EMAIL_VERIFICATION_EXPIRES_IN_SECONDS,
+  sendVerificationEmailUnlessVerified,
+  type SendCoreMail,
+} from "./email-verification";
 import { USER_ROLES } from "./roles";
+import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { requiresAuthoritativeSession } from "./session-gate";
 import {
   assertGlobalAdmin,
@@ -37,11 +49,28 @@ import { recordImpersonation } from "./impersonation-emit";
 import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
 import { profileRulesPlugin } from "./profile-rules-plugin";
 import { readImpersonationStart } from "./impersonation-start-scope";
+import { ACCOUNT_OPTIONS, WITHOUT_ID_TOKEN } from "./account-linking";
+import { configuredSocialProviders } from "./social-provider-credentials";
+import { buildSocialProviders } from "./social-providers";
+import { beforeSocialSignIn } from "./social-sign-in-hook";
+import {
+  assertSocialSessionAllowed,
+  validateSocialUserInfo,
+} from "./superadmin-social";
+import { refuseUnverifiedSocialSignup } from "./unverified-social-signup";
+import { socialProviderEnvNames } from "@/shared/lib/modules/gato-config-auth";
 import {
   assertEmailSignupAdmitted,
+  SIGNUP_FIELDS_CONTEXT_KEY,
   userCreateAfter,
   userCreateBefore,
 } from "./user-create-hooks";
+import { isInviteSignup } from "./invite-signup-scope";
+import {
+  hasRequiredSignupField,
+  validatedSignupFields,
+} from "./signup-field-validation";
+import { assertSignupFieldDefinitions } from "@/shared/lib/modules/signup-fields";
 
 function withoutImpersonationReason(
   returned: unknown,
@@ -81,17 +110,7 @@ async function isImpersonationSessionRequest(
   return Boolean(row?.impersonatedBy);
 }
 
-type MailLibrary = typeof import("@/shared/lib/mail");
-type CoreEmails = typeof import("@/shared/lib/mail/emails");
-
-async function sendCoreMail(
-  request: Request | undefined,
-  send: (
-    mail: MailLibrary,
-    emails: CoreEmails,
-    locale: Locale,
-  ) => ReturnType<MailLibrary["sendEmail"]>,
-): Promise<void> {
+const sendCoreMail: SendCoreMail = async (request, send) => {
   try {
     const [mail, emails] = await Promise.all([
       import("@/shared/lib/mail"),
@@ -106,7 +125,43 @@ async function sendCoreMail(
       err: error instanceof Error ? error.name : "unknown",
     });
   }
+};
+
+const PROVIDER_ID_PARAM = ":id";
+
+function pathWithProviderId(path: string, params: unknown): string {
+  const id = (params as { id?: unknown } | undefined)?.id;
+  return typeof id === "string" ? path.replace(PROVIDER_ID_PARAM, id) : path;
 }
+
+const authSettings = resolveAuthSettings(gatoConfig);
+
+// WHY: provider keys are not part of the parsed env schema, so a key missing there is read from the process.
+function socialProviderKeys(): Record<string, string | undefined> {
+  const parsed = env as unknown as Record<string, string | undefined>;
+  const names = authSettings.socialProviders.flatMap(({ id }) =>
+    Object.values(socialProviderEnvNames(id)),
+  );
+  return Object.fromEntries(
+    names.map((name) => [name, parsed[name] ?? process.env[name]]),
+  );
+}
+
+assertSignupFieldDefinitions(signupFieldDefinitions);
+
+function signupFieldsOfBody(body: unknown): unknown {
+  return typeof body === "object" && body !== null
+    ? (body as Record<string, unknown>).signupFields
+    : undefined;
+}
+
+const appUrl = env.APP_URL.replace(/\/$/, "");
+
+const verificationRequired = authSettings.emailVerification === "required";
+
+const validateSocialLink = validateSocialUserInfo(
+  authSettings.socialSignInForSuperadmin,
+);
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -118,13 +173,44 @@ export const auth = betterAuth({
     database: {
       generateId: "uuid",
     },
+    disableOriginCheck: false,
   },
-  ...(isRedisConfigured()
-    ? { rateLimit: { customStorage: createSharedRateLimitStorage() } }
+  onAPIError: { errorURL: `${appUrl}/sign-in` },
+  socialProviders: buildSocialProviders({
+    settings: authSettings,
+    credentials: configuredSocialProviders(authSettings, socialProviderKeys()),
+    requiredSignupField: hasRequiredSignupField(signupFieldDefinitions),
+  }),
+  account: ACCOUNT_OPTIONS,
+  user: {
+    validateUserInfo: async (data, context) =>
+      (await refuseUnverifiedSocialSignup(data, context)) ??
+      validateSocialLink(data, context),
+  },
+  rateLimit: {
+    customRules: AUTH_RATE_LIMIT_RULES,
+    ...(isRedisConfigured()
+      ? { customStorage: createSharedRateLimitStorage() }
+      : {}),
+  },
+  ...(verificationRequired
+    ? {
+        emailVerification: {
+          sendOnSignUp: true,
+          sendOnSignIn: true,
+          autoSignInAfterVerification: false,
+          expiresIn: EMAIL_VERIFICATION_EXPIRES_IN_SECONDS,
+          sendVerificationEmail: (data, request) =>
+            sendVerificationEmailUnlessVerified(data, request, sendCoreMail),
+        },
+      }
     : {}),
   emailAndPassword: {
     enabled: true,
     autoSignIn: false,
+    requireEmailVerification: verificationRequired,
+    minPasswordLength: authSettings.passwordMinLength,
+    maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
     revokeSessionsOnPasswordReset: true,
     async sendResetPassword({ user, url }, request) {
@@ -152,9 +238,13 @@ export const auth = betterAuth({
         ctx.body,
         ctx.query,
       );
-      await assertNotImpersonating(ctx.path, ctx.body, () =>
-        getAuthoritativeSessionFromCtx(ctx),
+      await assertNotImpersonating(
+        pathWithProviderId(ctx.path, ctx.params),
+        ctx.body,
+        () => getAuthoritativeSessionFromCtx(ctx),
+        (url) => ctx.redirect(url),
       );
+      await beforeSocialSignIn(ctx, signupFieldDefinitions);
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
         if (!session) {
@@ -187,10 +277,22 @@ export const auth = betterAuth({
       }
       if (ctx.path === "/sign-up/email") {
         await assertEmailSignupAdmitted(ctx.body);
+        if (isInviteSignup()) {
+          return;
+        }
+        const valuesByModule = validatedSignupFields({
+          definitions: signupFieldDefinitions,
+          values: signupFieldsOfBody(ctx.body),
+        });
+        return { context: { [SIGNUP_FIELDS_CONTEXT_KEY]: valuesByModule } };
       }
     }),
   },
   databaseHooks: {
+    account: {
+      create: { before: async () => WITHOUT_ID_TOKEN },
+      update: { before: async () => WITHOUT_ID_TOKEN },
+    },
     user: {
       create: {
         before: userCreateBefore,
@@ -207,7 +309,12 @@ export const auth = betterAuth({
         },
       },
       create: {
-        before: async (session) => {
+        before: async (session, context?: GenericEndpointContext | null) => {
+          await assertSocialSessionAllowed({
+            path: context?.path,
+            userId: session.userId,
+            allowSuperadmin: authSettings.socialSignInForSuperadmin,
+          });
           const start = readImpersonationStart();
           const impersonating =
             "impersonatedBy" in session && Boolean(session.impersonatedBy);
@@ -237,6 +344,8 @@ export const auth = betterAuth({
     },
   },
   session: {
+    expiresIn: authSettings.sessionExpiresInSeconds,
+    updateAge: authSettings.sessionUpdateAgeSeconds,
     additionalFields: {
       impersonationReason: {
         type: "string",

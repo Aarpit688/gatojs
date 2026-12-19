@@ -3,8 +3,22 @@ import { z } from "zod";
 export const USER_NAME_MAX_LENGTH = 100;
 export const USER_IMAGE_MAX_LENGTH = 2048;
 
-const WITHOUT_CONTROL_CHARACTERS = /^\P{Cc}*$/u;
+// WHY: the zero-width joiners stay allowed: Persian names and emoji sequences need them.
+const WITHOUT_CONTROL_OR_FORMAT_CHARACTERS =
+  /^(?:[\u200C\u200D]|[^\p{Cc}\p{Cf}])*$/u;
+const LINE_OR_PARAGRAPH_SEPARATOR = /[\p{Zl}\p{Zp}]/u;
+const BLANK_LOOKING_CHARACTERS =
+  /\s|\u200C|\u200D|[\u115F\u1160\u3164\uFFA0\u2800]/gu;
 const IMAGE_PROTOCOL = "https:";
+
+export function hasVisibleCharacter(value: string): boolean {
+  return value.replace(BLANK_LOOKING_CHARACTERS, "").length > 0;
+}
+
+// WHY: trim() strips U+2028 and U+2029, so the separators are checked before it.
+function hasNoLineOrParagraphSeparator(value: string): boolean {
+  return !LINE_OR_PARAGRAPH_SEPARATOR.test(value);
+}
 
 function isSafeImageAddress(value: string): boolean {
   if (!URL.canParse(value)) {
@@ -20,10 +34,12 @@ function isSafeImageAddress(value: string): boolean {
 
 export const userNameSchema = z
   .string()
+  .refine(hasNoLineOrParagraphSeparator)
   .trim()
   .min(1)
   .max(USER_NAME_MAX_LENGTH)
-  .regex(WITHOUT_CONTROL_CHARACTERS);
+  .regex(WITHOUT_CONTROL_OR_FORMAT_CHARACTERS)
+  .refine(hasVisibleCharacter);
 
 export const userImageSchema = z
   .string()

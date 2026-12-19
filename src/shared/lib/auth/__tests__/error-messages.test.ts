@@ -36,6 +36,7 @@ function resolve(messages: Record<string, unknown>, key: string): unknown {
 
 const EXPECTED: ReadonlyArray<readonly [string, string]> = [
   ["SIGNUP_DISABLED", "core.auth-errors.signup-disabled"],
+  ["SIGNUP_HANDLER_FAILED", "core.auth-errors.signup-handler-failed"],
   ["INVITATION_INVALID", "core.auth-errors.invitation-invalid"],
   ["APP_NOT_CONFIGURED", "core.auth-errors.app-not-configured"],
   [
@@ -54,6 +55,8 @@ const EXPECTED: ReadonlyArray<readonly [string, string]> = [
   ["PASSWORD_TOO_SHORT", "auth.error-password-too-short"],
   ["PASSWORD_TOO_LONG", "core.auth-errors.password-too-long"],
   ["INVALID_EMAIL", "auth.error-invalid-email"],
+  ["SIGNUP_FIELD_INVALID", "auth.error-signup-field-invalid"],
+  ["SIGNUP_CONSENT_OUTDATED", "auth.error-consent-outdated"],
   ["INVALID_NAME", "core.auth-errors.invalid-name"],
   ["INVALID_IMAGE", "core.auth-errors.invalid-image"],
   [
