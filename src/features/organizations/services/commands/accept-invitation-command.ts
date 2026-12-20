@@ -8,6 +8,7 @@ import {
   failure,
   translateActionResult,
 } from "@/shared/lib/commands/command-errors";
+import { forgetRequestAuth } from "@/shared/lib/auth/request-auth";
 import { logger } from "@/shared/lib/logger";
 import type { OperationResult } from "@/shared/types/common";
 import { acceptInvitationSchema } from "../../contracts/organization-invitation.schemas";
@@ -56,10 +57,15 @@ async function acceptInvitation(
 
   let organizationId: string;
   try {
-    const accepted = await auth.api.acceptInvitation({
-      headers: requestHeaders,
-      body: { invitationId },
-    });
+    let accepted: Awaited<ReturnType<typeof auth.api.acceptInvitation>>;
+    try {
+      accepted = await auth.api.acceptInvitation({
+        headers: requestHeaders,
+        body: { invitationId },
+      });
+    } finally {
+      forgetRequestAuth();
+    }
     const acceptedOrganizationId = accepted?.invitation?.organizationId;
     if (!acceptedOrganizationId) {
       return failure(ACCEPT_FAILED);
@@ -74,10 +80,14 @@ async function acceptInvitation(
   }
 
   try {
-    await auth.api.setActiveOrganization({
-      headers: requestHeaders,
-      body: { organizationId },
-    });
+    try {
+      await auth.api.setActiveOrganization({
+        headers: requestHeaders,
+        body: { organizationId },
+      });
+    } finally {
+      forgetRequestAuth();
+    }
   } catch (error) {
     logger.error("[ORG] Failed to set active organization", {
       organizationId,
