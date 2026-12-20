@@ -2,6 +2,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  appPublishedPort,
   busyPortsReport,
   FREE_PORT_SEARCH_LIMIT,
   movedPortsReport,
@@ -776,6 +777,23 @@ describe("movedPortsReport", () => {
     ).toEqual([line]);
   });
 
+  it("a moved app port names the app and rewrites APP_URL", () => {
+    const app: PublishedPort = { service: "app", variable: "PORT", port: 3000 };
+    const input = {
+      busy: [app],
+      free: new Map([[3000, 3001]]),
+      envText: "APP_URL=http://localhost:3000\n",
+      shellEnv: {},
+    };
+    expect(movedPortsReport(input)).toEqual([
+      "Port 3000 was taken: the app uses 3001 (saved in .env).",
+    ]);
+    expect(portAssignments(input)).toEqual({
+      values: { PORT: "3001", APP_URL: "http://localhost:3001" },
+      unresolved: [],
+    });
+  });
+
   it("no busy ports give no lines", () => {
     expect(
       movedPortsReport({
@@ -837,4 +855,36 @@ describe("movedPortsReport", () => {
       }).join("\n"),
     ).not.toContain("test:");
   });
+});
+
+describe("appPublishedPort", () => {
+  it.each([
+    [{ APP_URL: "http://127.0.0.1:3100" }, 3100],
+    [{ APP_URL: "https://app.example.com" }, 3000],
+    [{ APP_URL: "http://app.example.com:3005" }, 3000],
+    [{ APP_URL: "http://localhost" }, 3000],
+    [{ PORT: "abc", APP_URL: "http://localhost:3100" }, 3100],
+    [{ PORT: "3200", APP_URL: "http://localhost:3100" }, 3200],
+    [{}, 3000],
+  ])("%o gives the app on port %i", (env, port) => {
+    expect(appPublishedPort(env)).toEqual({
+      service: "app",
+      variable: "PORT",
+      port,
+    });
+  });
+
+  test.prop([
+    fc.constantFrom("localhost", "127.0.0.1"),
+    fc.integer({ min: 1, max: 65535 }).filter((port) => port !== 80),
+  ])(
+    "any local APP_URL with an explicit port gives that port",
+    (host, port) => {
+      expect(appPublishedPort({ APP_URL: `http://${host}:${port}` })).toEqual({
+        service: "app",
+        variable: "PORT",
+        port,
+      });
+    },
+  );
 });
