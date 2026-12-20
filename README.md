@@ -15,6 +15,7 @@ Created with `npm create gato-app`? Follow the “Next steps” the wizard print
 ### Manual setup (cloned without the wizard)
 
 Requirements: Node `^22.12 || ^24 || ^26` (`engines` in `package.json`), npm, Docker.
+On macOS or Linux; on Windows, work inside WSL2.
 
 ```bash
 npm install
