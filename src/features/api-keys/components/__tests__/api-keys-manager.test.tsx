@@ -437,7 +437,7 @@ describe("ApiKeysManager", () => {
     await user.click(dialog.getByRole("button", { name: "Utwórz klucz" }));
     await screen.findByText(SECRET);
 
-    await user.click(screen.getByRole("button", { name: "Zamknij" }));
+    await user.click(screen.getByText("Zamknij", { selector: "button" }));
 
     await waitFor(() =>
       expect(screen.queryByText(SECRET)).not.toBeInTheDocument(),
