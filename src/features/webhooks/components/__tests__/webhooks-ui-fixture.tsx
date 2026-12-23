@@ -123,8 +123,11 @@ export function holdAnswer(command: Mock) {
 
 export const byEscape = (user: UserEvent) => user.keyboard("{Escape}");
 export const byClickOutside = (user: UserEvent) => user.click(document.body);
-export const byButton = (name: string) => (user: UserEvent) =>
+export const byButton = (name: string | RegExp) => (user: UserEvent) =>
   user.click(screen.getByRole("button", { name }));
+
+export const ROW_RESEND = /^Resend /;
+export const ROW_DETAILS = /^Details of /;
 
 export const EVENTS = [
   {

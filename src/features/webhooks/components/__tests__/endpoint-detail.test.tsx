@@ -43,6 +43,7 @@ import {
   renderInWebhooksApp,
   replace,
   resetWebhooksUi,
+  ROW_RESEND,
   ROTATE_BLOCKED_HINT,
   SECRET,
   toastError,
@@ -80,7 +81,7 @@ function renderDetail(
   return renderInWebhooksApp(detail(endpoint, impersonating));
 }
 
-const button = (name: string) => screen.getByRole("button", { name });
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 async function openEditDialog(user: UserEvent) {
   await user.click(button("Edit"));
@@ -544,30 +545,35 @@ describe("a write of the endpoint page that fails", () => {
   const DIRECT_WRITES = [
     {
       name: "Send test message",
+      button: "Send test message",
       endpoint: {},
       command: sendWebhookTest,
       act: byButton("Send test message"),
     },
     {
       name: "Resend",
+      button: ROW_RESEND,
       endpoint: {},
       command: resendWebhookDelivery,
-      act: byButton("Resend"),
+      act: byButton(ROW_RESEND),
     },
     {
       name: "Disable",
+      button: "Disable",
       endpoint: {},
       command: setWebhookEndpointEnabled,
       act: byButton("Disable"),
     },
     {
       name: "Enable",
+      button: "Enable",
       endpoint: { enabled: false, disabledReason: "manual" },
       command: setWebhookEndpointEnabled,
       act: byButton("Enable"),
     },
     {
       name: "Save",
+      button: "Save",
       endpoint: {},
       command: updateWebhookEndpoint,
       act: async (user: UserEvent) => {
@@ -580,6 +586,7 @@ describe("a write of the endpoint page that fails", () => {
   const CONFIRMED_WRITES = [
     {
       name: "Rotate secret",
+      button: "Rotate secret",
       endpoint: {},
       command: rotateWebhookSecret,
       act: async (user: UserEvent) => {
@@ -589,6 +596,7 @@ describe("a write of the endpoint page that fails", () => {
     },
     {
       name: "Delete endpoint",
+      button: "Delete endpoint",
       endpoint: {},
       command: deleteWebhookEndpoint,
       act: async (user: UserEvent) => {
@@ -602,7 +610,7 @@ describe("a write of the endpoint page that fails", () => {
 
   it.each([...DIRECT_WRITES, ...CONFIRMED_WRITES])(
     "$name without a connection shows an error and can be used again",
-    async ({ name, endpoint, command, act }) => {
+    async ({ button: target, endpoint, command, act }) => {
       command.mockRejectedValue(new Error("offline"));
       const user = userEvent.setup();
       renderDetail(endpoint);
@@ -614,7 +622,7 @@ describe("a write of the endpoint page that fails", () => {
           ["Connection error. Please try again."],
         ]),
       );
-      await waitFor(() => expectUsable(button(name)));
+      await waitFor(() => expectUsable(button(target)));
       expect(toastSuccess).not.toHaveBeenCalled();
       expectNoNavigation();
     },
@@ -1006,8 +1014,8 @@ describe("the endpoint page while impersonating", () => {
 
     await user.click(button("Send test message"));
     await waitFor(() => expect(sendWebhookTest).toHaveBeenCalledTimes(1));
-    await waitFor(() => expectUsable(button("Resend")));
-    await user.click(button("Resend"));
+    await waitFor(() => expectUsable(button(ROW_RESEND)));
+    await user.click(button(ROW_RESEND));
 
     await waitFor(() => expect(resendWebhookDelivery).toHaveBeenCalledTimes(1));
   });

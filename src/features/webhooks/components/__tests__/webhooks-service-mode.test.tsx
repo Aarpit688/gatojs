@@ -33,6 +33,8 @@ import {
   refresh,
   renderInWebhooksApp,
   resetWebhooksUi,
+  ROW_DETAILS,
+  ROW_RESEND,
   SECRET,
   toastError,
   toastSuccess,
@@ -40,7 +42,7 @@ import {
 
 const ID = "0190a000-0000-7000-8000-00000000e001";
 
-const press = (name: string) => (user: UserEvent) =>
+const press = (name: string | RegExp) => (user: UserEvent) =>
   user.click(screen.getByRole("button", { name }));
 
 function confirm(name: string) {
@@ -69,7 +71,7 @@ async function editDescription(user: UserEvent) {
 
 async function resendFromDetails(user: UserEvent) {
   loadDelivery.mockResolvedValue({ ...deliveryRow(), attemptLog: [] });
-  await press("Details")(user);
+  await press(ROW_DETAILS)(user);
   const drawer = within(await screen.findByRole("dialog"));
   await user.click(drawer.getByRole("button", { name: "Resend" }));
 }
@@ -159,7 +161,7 @@ const WRITES = [
   {
     write: "resending a delivery",
     open: () => renderDetail(true),
-    act: press("Resend"),
+    act: press(ROW_RESEND),
     command: deliveryCommands.resendWebhookDelivery,
     input: { deliveryId: "0190a000-0000-7000-8000-00000000d001" },
   },

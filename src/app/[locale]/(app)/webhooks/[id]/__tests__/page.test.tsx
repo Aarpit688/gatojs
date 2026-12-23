@@ -204,7 +204,7 @@ describe("/webhooks/<id>", () => {
     await signInAs(world.alice, world.orgA);
     await openPage();
 
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: /^Details of / }));
 
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText("down for maintenance")).toBeVisible();
@@ -238,7 +238,7 @@ describe("/webhooks/<id>", () => {
     await signInAs(world.alice, world.orgA);
     await openPage();
 
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: /^Details of / }));
 
     const dialog = within(await screen.findByRole("dialog"));
     const attempts = await dialog.findAllByText(/^Attempt \d+$/);

@@ -32,6 +32,7 @@ import {
   loadOlder,
   renderInWebhooksApp,
   resetWebhooksUi,
+  ROW_DETAILS,
   rowOf,
   valueOf,
 } from "./webhooks-ui-fixture";
@@ -96,7 +97,7 @@ describe("webhook times in the timezone of the organization", () => {
     expect(
       within(rowOf("uploads.deleted")).getByText(EVENING_BEFORE),
     ).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: ROW_DETAILS }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(
       await dialog.findByText(/^12\/18\/26, 11:45(:00)? PM$/),

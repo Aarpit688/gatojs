@@ -42,6 +42,8 @@ import {
   refresh,
   renderInWebhooksApp,
   resetWebhooksUi,
+  ROW_DETAILS,
+  ROW_RESEND,
   rowOf,
   toastError,
   toastSuccess,
@@ -80,7 +82,7 @@ async function openDelivery(
     ...delivery,
   });
   renderLog(deliveryPage([deliveryRow()]));
-  await user.click(screen.getByRole("button", { name: "Details" }));
+  await user.click(screen.getByRole("button", { name: ROW_DETAILS }));
   return screen.findByRole("dialog", { name: "Delivery details" });
 }
 
@@ -153,7 +155,9 @@ describe("resending a delivery", () => {
     );
 
     await user.click(
-      within(rowOf("uploads.deleted")).getByRole("button", { name: "Resend" }),
+      within(rowOf("uploads.deleted")).getByRole("button", {
+        name: ROW_RESEND,
+      }),
     );
 
     await waitFor(() =>
@@ -176,7 +180,7 @@ describe("resending a delivery", () => {
     const user = userEvent.setup();
     renderLog(deliveryPage([deliveryRow()]));
 
-    await user.click(screen.getByRole("button", { name: "Resend" }));
+    await user.click(screen.getByRole("button", { name: ROW_RESEND }));
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
@@ -196,8 +200,8 @@ describe("resending a delivery", () => {
     const user = userEvent.setup();
     renderLog(deliveryPage([deliveryRow()]));
 
-    await user.click(screen.getByRole("button", { name: "Resend" }));
-    await user.click(screen.getByRole("button", { name: "Resend" }));
+    await user.click(screen.getByRole("button", { name: ROW_RESEND }));
+    await user.click(screen.getByRole("button", { name: ROW_RESEND }));
     answer({ success: true, data: { deliveryId: "again" } });
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
 
@@ -217,7 +221,7 @@ describe("resending from the details of a delivery", () => {
     const user = userEvent.setup();
     renderLog(deliveryPage([first, deliveryRow()]));
     await user.click(
-      within(rowOf("users.invited")).getByRole("button", { name: "Details" }),
+      within(rowOf("users.invited")).getByRole("button", { name: ROW_DETAILS }),
     );
     await screen.findByRole("dialog", { name: "Delivery details" });
     await user.keyboard("{Escape}");
@@ -225,7 +229,9 @@ describe("resending from the details of a delivery", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     await user.click(
-      within(rowOf("uploads.deleted")).getByRole("button", { name: "Details" }),
+      within(rowOf("uploads.deleted")).getByRole("button", {
+        name: ROW_DETAILS,
+      }),
     );
     const drawer = within(
       await screen.findByRole("dialog", { name: "Delivery details" }),
@@ -262,7 +268,7 @@ describe("the event name in the log", () => {
       ]),
     );
     expect(
-      within(rowOf(type)).getByRole("button", { name: "Details" }),
+      within(rowOf(type)).getByRole("button", { name: ROW_DETAILS }),
     ).toBeEnabled();
 
     await user.click(within(rowOf(type)).getByRole("button", { name: type }));
@@ -283,10 +289,10 @@ describe("the focus in the delivery log", () => {
     type: "users.invited",
     status: "pending",
   });
-  const inRow = (type: string, name: string) =>
+  const inRow = (type: string, name: string | RegExp) =>
     within(rowOf(type)).getByRole("button", { name });
 
-  async function openDrawer(user: UserEvent, opener: string) {
+  async function openDrawer(user: UserEvent, opener: string | RegExp) {
     loadDelivery.mockResolvedValue({ ...deliveryRow(), attemptLog: [] });
     await user.click(inRow("uploads.deleted", opener));
     const drawer = within(
@@ -308,33 +314,33 @@ describe("the focus in the delivery log", () => {
     const user = userEvent.setup();
     renderLog(deliveryPage([deliveryRow()]));
 
-    await user.click(inRow("uploads.deleted", "Resend"));
-    expectBusyWithFocus(inRow("uploads.deleted", "Resend"));
+    await user.click(inRow("uploads.deleted", ROW_RESEND));
+    expectBusyWithFocus(inRow("uploads.deleted", ROW_RESEND));
     await user.keyboard("{Enter}");
     answer.resolve({ success: true, data: { deliveryId: "again" } });
 
-    await waitFor(() => expectUsable(inRow("uploads.deleted", "Resend")));
-    expect(inRow("uploads.deleted", "Resend")).toHaveFocus();
+    await waitFor(() => expectUsable(inRow("uploads.deleted", ROW_RESEND)));
+    expect(inRow("uploads.deleted", ROW_RESEND)).toHaveFocus();
     expect(resendWebhookDelivery).toHaveBeenCalledTimes(1);
   });
 
   it("stays on Resend of the same delivery when the refresh adds the new one above", async () => {
     const user = userEvent.setup();
     const { rerender } = renderLog(deliveryPage([deliveryRow()]));
-    await user.click(inRow("uploads.deleted", "Resend"));
+    await user.click(inRow("uploads.deleted", ROW_RESEND));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
 
     rerender(inWebhooksApp(detail(deliveryPage([NEW_ROW, deliveryRow()]))));
 
-    await waitFor(() => expectUsable(inRow("uploads.deleted", "Resend")));
-    expect(inRow("uploads.deleted", "Resend")).toHaveFocus();
+    await waitFor(() => expectUsable(inRow("uploads.deleted", ROW_RESEND)));
+    expect(inRow("uploads.deleted", ROW_RESEND)).toHaveFocus();
   });
 
   it("starts on Close in the drawer and stays there when the attempts arrive", async () => {
     const answer = holdAnswer(loadDelivery);
     const user = userEvent.setup();
     renderLog(deliveryPage([deliveryRow()]));
-    await user.click(inRow("uploads.deleted", "Details"));
+    await user.click(inRow("uploads.deleted", ROW_DETAILS));
     const drawer = within(
       await screen.findByRole("dialog", { name: "Delivery details" }),
     );
@@ -347,9 +353,12 @@ describe("the focus in the delivery log", () => {
     expect(close).toHaveFocus();
   });
 
-  it.each(["Details", "uploads.deleted"])(
+  it.each([
+    ["Details", ROW_DETAILS],
+    ["uploads.deleted", "uploads.deleted"],
+  ])(
     "stays on Resend in the drawer, and Escape returns it to %s",
-    async (opener) => {
+    async (_label, opener) => {
       const answer = holdAnswer(resendWebhookDelivery);
       const user = userEvent.setup();
       renderLog(deliveryPage([deliveryRow()]));
@@ -374,7 +383,7 @@ describe("the focus in the delivery log", () => {
   it("returns from the drawer to the same delivery when a refresh adds one above", async () => {
     const user = userEvent.setup();
     const { rerender } = renderLog(deliveryPage([deliveryRow()]));
-    const drawer = await openDrawer(user, "Details");
+    const drawer = await openDrawer(user, ROW_DETAILS);
     await user.click(drawer.getByRole("button", { name: "Resend" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
 
@@ -382,7 +391,7 @@ describe("the focus in the delivery log", () => {
     await closeDrawer(user);
 
     await waitFor(() =>
-      expect(inRow("uploads.deleted", "Details")).toHaveFocus(),
+      expect(inRow("uploads.deleted", ROW_DETAILS)).toHaveFocus(),
     );
   });
 });
@@ -393,13 +402,13 @@ describe("the log of a disabled endpoint", () => {
   it("does not resend from a row but still opens the details", async () => {
     const user = userEvent.setup();
     renderInWebhooksApp(detail(deliveryPage([deliveryRow()]), DISABLED));
-    const resend = screen.getByRole("button", { name: "Resend" });
+    const resend = screen.getByRole("button", { name: ROW_RESEND });
 
     expectUnavailable(resend);
     await user.click(resend);
 
     expect(resendWebhookDelivery).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Details" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: ROW_DETAILS })).toBeEnabled();
   });
 
   it("does not resend from the drawer", async () => {
@@ -409,7 +418,7 @@ describe("the log of a disabled endpoint", () => {
     });
     const user = userEvent.setup();
     renderInWebhooksApp(detail(deliveryPage([deliveryRow()]), DISABLED));
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: ROW_DETAILS }));
     const drawer = within(await screen.findByRole("dialog"));
     await drawer.findByText("123 ms");
     const resend = drawer.getByRole("button", { name: "Resend" });
@@ -424,7 +433,7 @@ describe("the log of a disabled endpoint", () => {
     loadDelivery.mockResolvedValue({ ...deliveryRow(), attemptLog: [] });
     const user = userEvent.setup();
     const { rerender } = renderLog(deliveryPage([deliveryRow()]));
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: ROW_DETAILS }));
     const drawer = within(await screen.findByRole("dialog"));
     expectUsable(drawer.getByRole("button", { name: "Resend" }));
 
@@ -441,13 +450,17 @@ describe("a test message in the log", () => {
     renderLog(deliveryPage([TEST, deliveryRow()]));
 
     expect(
-      within(rowOf("webhooks.test")).queryByRole("button", { name: "Resend" }),
+      within(rowOf("webhooks.test")).queryByRole("button", {
+        name: ROW_RESEND,
+      }),
     ).not.toBeInTheDocument();
     expect(
-      within(rowOf("webhooks.test")).getByRole("button", { name: "Details" }),
+      within(rowOf("webhooks.test")).getByRole("button", { name: ROW_DETAILS }),
     ).toBeEnabled();
     expectUsable(
-      within(rowOf("uploads.deleted")).getByRole("button", { name: "Resend" }),
+      within(rowOf("uploads.deleted")).getByRole("button", {
+        name: ROW_RESEND,
+      }),
     );
   });
 
@@ -456,7 +469,7 @@ describe("a test message in the log", () => {
     const user = userEvent.setup();
     renderLog(deliveryPage([TEST]));
 
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: ROW_DETAILS }));
     const dialog = within(await screen.findByRole("dialog"));
 
     expect(await dialog.findByText("123 ms")).toBeVisible();
@@ -819,7 +832,7 @@ describe("the details of a delivery", () => {
     const user = userEvent.setup();
     renderLog(deliveryPage([deliveryRow()]));
 
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: ROW_DETAILS }));
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Delivery not found."),
@@ -834,7 +847,7 @@ describe("the details of a delivery", () => {
     const user = userEvent.setup();
     renderLog(deliveryPage([deliveryRow()]));
 
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: ROW_DETAILS }));
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
@@ -868,14 +881,16 @@ describe("the details of a delivery", () => {
     );
 
     await user.click(
-      within(rowOf("uploads.deleted")).getByRole("button", { name: "Details" }),
+      within(rowOf("uploads.deleted")).getByRole("button", {
+        name: ROW_DETAILS,
+      }),
     );
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     await user.click(
-      within(rowOf("users.invited")).getByRole("button", { name: "Details" }),
+      within(rowOf("users.invited")).getByRole("button", { name: ROW_DETAILS }),
     );
     await screen.findByText("answer of the second");
     answerLate({
@@ -902,14 +917,16 @@ describe("the details of a delivery", () => {
       ]),
     );
     await user.click(
-      within(rowOf("uploads.deleted")).getByRole("button", { name: "Details" }),
+      within(rowOf("uploads.deleted")).getByRole("button", {
+        name: ROW_DETAILS,
+      }),
     );
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     await user.click(
-      within(rowOf("users.invited")).getByRole("button", { name: "Details" }),
+      within(rowOf("users.invited")).getByRole("button", { name: ROW_DETAILS }),
     );
     await screen.findByText("answer of the second");
 
@@ -960,7 +977,7 @@ describe("the table of deliveries", () => {
       within(rowOf("uploads.deleted")).getByText("19.12.2026, 10:00"),
     ).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Szczegóły" }));
+    await user.click(screen.getByRole("button", { name: /^Szczegóły / }));
 
     const drawer = within(
       await screen.findByRole("dialog", { name: "Szczegóły dostawy" }),
@@ -968,6 +985,153 @@ describe("the table of deliveries", () => {
     expect(
       await drawer.findByText(/^19\.12\.2026, 10:00(:05)?$/),
     ).toBeVisible();
+  });
+});
+
+describe("the names of the buttons of a delivery row", () => {
+  const EARLIER = deliveryRow({
+    id: "0190a000-0000-7000-8000-00000000d101",
+    type: "users.invited",
+    createdAt: new Date("2026-12-19T10:00:00.000Z"),
+  });
+  const LATER = deliveryRow({
+    id: "0190a000-0000-7000-8000-00000000d102",
+    type: "users.invited",
+    createdAt: new Date("2026-12-19T10:05:30.000Z"),
+  });
+  const SAME_SECOND = deliveryRow({
+    id: "0190a000-0000-7000-8000-00000000d103",
+    type: "users.invited",
+    createdAt: new Date("2026-12-19T10:00:00.400Z"),
+  });
+
+  it("say which delivery each button is for when the event is the same", () => {
+    renderLog(deliveryPage([LATER, EARLIER]));
+
+    expect(
+      screen
+        .getAllByRole("button", { name: /^(Resend|Details) / })
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual([
+      "Resend users.invited from 12/19/26, 10:05:30 AM (delivery 00d102)",
+      "Details of users.invited from 12/19/26, 10:05:30 AM (delivery 00d102)",
+      "Resend users.invited from 12/19/26, 10:00:00 AM (delivery 00d101)",
+      "Details of users.invited from 12/19/26, 10:00:00 AM (delivery 00d101)",
+    ]);
+  });
+
+  it("are found by their full names and keep the short visible text", () => {
+    renderLog(deliveryPage([LATER, EARLIER]));
+
+    expect(
+      screen.getByRole("button", {
+        name: "Resend users.invited from 12/19/26, 10:00:00 AM (delivery 00d101)",
+      }),
+    ).toHaveTextContent(/^Resend$/);
+    expect(
+      screen.getByRole("button", {
+        name: "Details of users.invited from 12/19/26, 10:00:00 AM (delivery 00d101)",
+      }),
+    ).toHaveTextContent(/^Details$/);
+    expect(
+      screen.getByRole("button", {
+        name: "Resend users.invited from 12/19/26, 10:05:30 AM (delivery 00d102)",
+      }),
+    ).toHaveTextContent(/^Resend$/);
+    expect(
+      screen.getByRole("button", {
+        name: "Details of users.invited from 12/19/26, 10:05:30 AM (delivery 00d102)",
+      }),
+    ).toHaveTextContent(/^Details$/);
+  });
+
+  it("differ for two deliveries of the same event in the same second", () => {
+    renderLog(deliveryPage([SAME_SECOND, EARLIER]));
+
+    expect(
+      screen.getByRole("button", {
+        name: "Resend users.invited from 12/19/26, 10:00:00 AM (delivery 00d103)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Resend users.invited from 12/19/26, 10:00:00 AM (delivery 00d101)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Details of users.invited from 12/19/26, 10:00:00 AM (delivery 00d103)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Details of users.invited from 12/19/26, 10:00:00 AM (delivery 00d101)",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("are in Polish in the Polish app", () => {
+    renderInWebhooksApp(detail(deliveryPage([LATER, EARLIER])), {
+      locale: "pl",
+    });
+
+    expect(
+      screen.getByRole("button", {
+        name: "Wyślij ponownie users.invited z 19.12.2026, 10:00:00 (dostawa 00d101)",
+      }),
+    ).toHaveTextContent(/^Wyślij ponownie$/);
+    expect(
+      screen.getByRole("button", {
+        name: "Szczegóły users.invited z 19.12.2026, 10:00:00 (dostawa 00d101)",
+      }),
+    ).toHaveTextContent(/^Szczegóły$/);
+    expect(
+      screen.getByRole("button", {
+        name: "Wyślij ponownie users.invited z 19.12.2026, 10:05:30 (dostawa 00d102)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Szczegóły users.invited z 19.12.2026, 10:05:30 (dostawa 00d102)",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("give the time in the timezone of the organization", () => {
+    renderInWebhooksApp(detail(deliveryPage([EARLIER])), {
+      timezone: "America/New_York",
+    });
+
+    expect(
+      screen.getByRole("button", {
+        name: "Resend users.invited from 12/19/26, 5:00:00 AM (delivery 00d101)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Details of users.invited from 12/19/26, 5:00:00 AM (delivery 00d101)",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("leave out Resend for a test message and still name its details", () => {
+    renderLog(
+      deliveryPage([
+        deliveryRow({
+          id: "0190a000-0000-7000-8000-00000000d104",
+          type: "webhooks.test",
+        }),
+      ]),
+    );
+
+    expect(
+      screen.queryByRole("button", { name: /^Resend / }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Details of webhooks.test from 12/19/26, 10:00:00 AM (delivery 00d104)",
+      }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -985,7 +1149,7 @@ describe("the drawer of the next delivery", () => {
 
   async function openDrawerOf(user: UserEvent, type: string) {
     await user.click(
-      within(rowOf(type)).getByRole("button", { name: "Details" }),
+      within(rowOf(type)).getByRole("button", { name: ROW_DETAILS }),
     );
     return screen.findByRole("dialog", { name: "Delivery details" });
   }
@@ -1057,7 +1221,7 @@ describe("the state in the drawer", () => {
     const user = userEvent.setup();
     renderLog(deliveryPage([deliveryRow({ status: "pending" })]));
 
-    await user.click(screen.getByRole("button", { name: "Details" }));
+    await user.click(screen.getByRole("button", { name: ROW_DETAILS }));
 
     const drawer = within(
       await screen.findByRole("dialog", { name: "Delivery details" }),
@@ -1173,11 +1337,11 @@ describe("the spinner of a resend", () => {
     const user = userEvent.setup();
     renderLog(ROWS);
     const other = within(rowOf("uploads.deleted")).getByRole("button", {
-      name: "Resend",
+      name: ROW_RESEND,
     });
 
     await user.click(
-      within(rowOf("users.invited")).getByRole("button", { name: "Resend" }),
+      within(rowOf("users.invited")).getByRole("button", { name: ROW_RESEND }),
     );
 
     expect(buttonsWithSpinner(rowOf("users.invited"))).toEqual(["Resend"]);
