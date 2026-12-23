@@ -21,12 +21,12 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.81.1"],
+    ["core", "0.82.0"],
     ["audit-logs", "0.10.2"],
     ["api-keys", "0.9.3"],
     ["uploads", "0.12.1"],
     ["storage", "0.3.3"],
-    ["jobs", "0.15.3"],
+    ["jobs", "0.15.4"],
   ])(
     "has %s at %s in its manifest and in the repository's state",
     (name, version) => {
@@ -40,12 +40,12 @@ describe("the versions of the user events release", () => {
     ["audit-logs", ">=0.81.0"],
     ["api-keys", ">=0.81.0"],
     ["uploads", ">=0.81.0"],
-    ["jobs", ">=0.81.1"],
+    ["jobs", ">=0.82.0"],
   ])(
     "%s requires core %s in its manifest and in the repository's state",
-    (name, requiresCore) => {
-      expect(json(`gato/modules/${name}.json`).requiresCore).toBe(requiresCore);
-      expect(recorded(name).manifest.requiresCore).toBe(requiresCore);
+    (name, range) => {
+      expect(json(`gato/modules/${name}.json`).requiresCore).toBe(range);
+      expect(recorded(name).manifest.requiresCore).toBe(range);
     },
   );
 
@@ -62,12 +62,12 @@ describe("the versions of the user events release", () => {
     },
   );
 
-  it("leaves the unchanged modules and packages on their versions", () => {
+  it("has the other modules and @gatojs/env on their versions", () => {
     expect(json("gato/modules/encryption.json").version).toBe("0.4.0");
     expect(json("gato/modules/legal.json").version).toBe("0.3.0");
     expect(json("gato/modules/mail-resend.json").version).toBe("0.1.1");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
-    expect(json("packages/env/package.json").version).toBe("0.8.0");
+    expect(json("packages/env/package.json").version).toBe("0.9.0");
   });
 
   it("declares gatoFormat 24 in gato/gato.json and in .gato/state.json", () => {
@@ -92,6 +92,7 @@ describe("the versions of the user events release", () => {
       string,
       { version: string; dependencies?: Record<string, string> }
     >;
+    expect(packages["packages/env"].version).toBe("0.9.0");
     expect(packages["packages/gato-cli"].version).toBe("0.40.0");
     expect(packages["packages/create-gato-app"].version).toBe("0.6.14");
     expect(

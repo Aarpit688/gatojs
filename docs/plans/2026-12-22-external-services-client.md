@@ -152,7 +152,7 @@ Total: 13 working days. Critical path after the webhooks release: E3 or E4, E5, 
 
 ## E1. Env helper for a service
 
-**Branch:** `feat/external-services-e1-env` · Depends on: none · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `feat/external-services-e1-env` · Depends on: none · Status: done · Who: junior with senior review · Estimate: 1 day
 
 Why: every service needs the same three variables with the same checks. A wrong value must stop the app at startup, not at the first call. Spec D4.
 
@@ -167,6 +167,8 @@ Seams:
   - `export function readExternalServiceEnv(name: string, source: Record<string, string | undefined>): ExternalServiceEnv | null`; `null` when the service is not configured.
 - Built from `httpUrl()`, `blankAsUndefined()` (`fragments.ts:3`, `:11`), `allOrNone` (`rules.ts:12`), `refusesExampleValues` and `targetEnvOrUndefined` (`target-env.ts`). Module schemas are joined with `z.intersection` (`check-env.ts:55`), so rules that also read `TARGET_ENV` follow the pattern of `src/features/mail-resend/env.ts:9`: validate the raw source, output `{}`.
 - `packages/env/src/index.ts` exports all four. A module writes `export const envSchema = externalServiceEnvSchema("REPORTS")` in its `env.ts`.
+
+Decided during the task: `readExternalServiceEnv` returns `null` unless both the URL and the secret are set, because `checkEnv` already stops the app on a half-configured service. A name must match upper snake case without a leading or trailing underscore, and both functions check it. The "must differ" issue sits on the `PREVIOUS_SECRET` variable. One defect gives one issue.
 
 ### Behaviors
 
@@ -195,7 +197,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- packages/env/src/externa
 
 ## E2. `ServiceCallError`, codes and job retries
 
-**Branch:** `feat/external-services-e2-errors` · Depends on: none · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/external-services-e2-errors` · Depends on: none · Status: done · Who: senior · Estimate: 1 day
 
 Why: a failed call must show the user a translated message in a command, and must be retried in a job only when that can help. A `DomainError` cannot do both: `toProcessorError` (`src/features/jobs/runtime/consumer.ts:66`) makes every `DomainError` final. Spec D7.
 
@@ -212,7 +214,7 @@ Seams:
 - `src/shared/lib/jobs/testing.ts:112`: `stopsRetrying` follows the same rule for `ServiceCallError`.
 - `src/app/messages/{en,pl}.json`: the seven messages.
 - `src/shared/lib/commands/__tests__/error-code-coverage.test.ts:32`: the test that lists exactly five core codes now lists twelve, with literals for both locales (changed by `test-writer`).
-- `docs/19b-jobs-module-usage.md:232`: use `ctx.jobId`, plus a step name when one job makes several calls. Not `ctx.attempt`: a key that changes on every attempt deduplicates nothing.
+- `docs/19b-jobs-module-usage.md:232`: no change. It already gives the advice: use `ctx.jobId`, plus a step name when one job makes several calls, and never `ctx.attempt`.
 
 ### Behaviors
 
@@ -231,13 +233,13 @@ Seams:
 
 Done when: behaviors pass, `npm run verify` is green, and the existing tests of `error-handling` and `consumer` pass unchanged.
 
-How to verify yourself: `npm run test -- src/shared/utils src/shared/lib/commands src/shared/lib/jobs src/features/jobs/runtime`.
+How to verify yourself: `npm run test -- src/shared/utils src/shared/lib/commands src/shared/lib/jobs src/shared/lib/external-services src/features/jobs/runtime`.
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
 
 ## E3. Shared outbound transport and operator policy
 
-**Branch:** `feat/external-services-e3-transport` · Depends on: webhooks T6b, T7 and T10 · Status: todo · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/external-services-e3-transport` · Depends on: webhooks T6b, T7 and T10 · Status: done · Who: senior · Estimate: 1.5 days
 
 Why: `safeFetch` is built for URLs typed by an organization admin: `POST` only, public addresses only, the first 1,024 characters of the answer. A service URL comes from the operator and is usually private. The protection (resolve once, check every address, connect only to the checked one, follow no redirect) must exist once, not twice. Spec D5.
 
@@ -277,11 +279,14 @@ Seams:
 11. `totalTimeoutMs: 50` and a server that never answers -> `timeout`. A lookup that never answers -> `timeout`.
 12. The caller's signal aborts with `new Error("stop")` -> rejects with that same error, and the socket is closed.
 13. The default operator lookup calls `dns.lookup` with `{ all: true, order: "ipv4first" }` and never creates a DNS resolver.
-14. The architecture finder: a file outside `src/shared/lib/external-services/` that imports `outbound/operator-policy` -> `<file> imports the operator network policy; only src/shared/lib/external-services may use it`, for an alias import, a relative import, a re-export and a dynamic import. The same for `outbound/transport`, except files in `src/shared/lib/outbound/`. Tests are not checked. On the repository -> `[]`.
+14. The architecture finder: a file outside `src/shared/lib/external-services/` that imports `outbound/operator-policy` -> `<file> imports the operator network policy; only src/shared/lib/external-services may use it`, for an alias import, a relative import, a re-export and a dynamic import. The same for `outbound/transport`, except files in `src/shared/lib/outbound/`, with its own message: `<file> imports the outbound transport; only src/shared/lib/external-services may use it`. A re-export of `operator-policy` from `src/shared/lib/outbound/index.ts` is a violation too. Tests are not checked. On the repository -> `[]`.
+15. `sendOutbound` settles (success, transport failure, timeout, caller abort) -> no `abort` listener that it added is left, also when several calls share one long-lived signal. The link that `AbortSignal.any` keeps by itself does not count. The same for the DNS lookup of `hostResolver` (`resolveBothFamilies` in `resolve-host.ts`): after success, failure and abort it leaves no listener on the signal it was given.
+16. `src/shared/lib/outbound/index.ts` exports exactly `SafeFetchError`, `checkOutboundUrl`, `isBlockedAddress`, `outboundPolicy`, `outboundStartupWarning`, `safeFetch` (runtime names) -> neither `sendOutbound` nor `operatorAddressPolicy`.
+17. The finder also reports an import with a `.js` or `.ts` extension, an alias path with `/../` in it, and a template-literal `import()` without substitutions.
 
 ### Mutations to kill
 
-- `allowLoopback` lifting metadata -> 2. The whole policy passed to `isBlockedAddress` -> 4. `every` replaced by `some`, or only the first address checked -> 5. The scheme ignored in the operator policy -> 5. A second lookup -> 7. The size limit off by one -> 10. The abort reason replaced -> 12. One import form not found -> 14.
+- `allowLoopback` lifting metadata -> 2. The whole policy passed to `isBlockedAddress` -> 4. `every` replaced by `some`, or only the first address checked -> 5. The scheme ignored in the operator policy -> 5. A second lookup -> 7. The size limit off by one -> 10. The abort reason replaced -> 12. One import form not found -> 14, 17. The abort listener not removed -> 15. The transport exported from the index -> 16.
 
 Done when: behaviors pass, the tests of T2 and T6b are untouched in the diff, `npm run verify` is green, and `gato-security-review` reports no finding.
 
@@ -291,7 +296,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## E4. Request building, context and signature
 
-**Branch:** `feat/external-services-e4-request` · Depends on: webhooks T6b and T10 · Status: todo · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/external-services-e4-request` · Depends on: webhooks T6b and T10 · Status: done · Who: senior · Estimate: 1.5 days
 
 Why: the signature protects the organization, the path and the body only if both sides build exactly the same text. These are pure functions, so they are tested without a network and against a fixed vector. Spec D2, D3, D6.
 
@@ -325,6 +330,8 @@ Seams, all in `src/shared/lib/external-services/`:
 14. The context never contains the email, name, role, `memberRole`, `userRole` or `timezone` of the `OrgContext`.
 15. Idempotency key `""`, 256 characters, `a b`, `a\nb` or `ą` -> `ServiceRequestError`; 1 and 255 visible ASCII characters -> accepted.
 
+Decided during the implementation: `callerContext` never forwards the `reason` of a `JobOrigin`, because `reason` belongs to system calls. A lone surrogate in a query value or key is refused with `ServiceRequestError`, like in a parameter. A template with a literal or encoded dot segment, an empty template, a parameter that is not a whole segment and a bare `?` or `#` are refused; a literal segment takes only the unencoded characters that RFC 3986 allows in a path, so any `%` is refused too. An `undefined` `organizationId` is refused like `null` and `""`.
+
 ### Mutations to kill
 
 - Any line of the canonical text removed, reordered or left out of the signature -> 1, 3. The body hashed as something other than UTF-8 -> 1. `encodeURIComponent` removed -> 5. Any refused value allowed -> 6, 7. `impersonatedBy: null` sent for a job -> 12. A length limit off by one -> 15.
@@ -337,7 +344,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; `npm run test:
 
 ## E5. The client: calls, retries, errors, logs
 
-**Branch:** `feat/external-services-e5-client` · Depends on: E1, E2, E3, E4 · Status: todo · Who: senior · Estimate: 2 days
+**Branch:** `feat/external-services-e5-client` · Depends on: E1, E2, E3, E4 · Status: done · Who: senior · Estimate: 2 days
 
 Why: this is what a module uses. It joins the earlier parts and adds the rules that hand-written clients miss: no call without a caller, no repeat of a write without a key, no second retry layer in a job, no unvalidated response. Spec D2, D5 to D8, D10.
 
@@ -390,7 +397,7 @@ export function defineExternalService(
 - `response-error.ts`: `export function errorForStatus(service: string, status: number, body: Buffer, known: Readonly<Record<string, string>>): ServiceCallError`; `export function errorForTransport(service: string, error: unknown): ServiceCallError`.
 - `retry-policy.ts`: which failures are repeated, and the schedule `[200, 1000]` for `retryDelayMs`.
 - `observe.ts`: `export function reportServiceCall(outcome: ServiceCallOutcome): void`, the one place that logs; E7 adds the dev console record here. `ServiceCallOutcome` holds `service`, `method`, `path` (the template), `status`, `code`, `problem`, `attempts`, `durationMs`, `requestId` (the last `webhook-id`), `organizationId`, `actorUserId`.
-- `src/shared/lib/outbound/retry.ts`: `retryAfterSecondsFrom`, only if T7 did not add it.
+- `src/shared/lib/outbound/retry.ts`: no change. T7 added the parser as `parseRetryAfter(value, now)`, so there is no `retryAfterSecondsFrom`; behavior 25 is covered by `parse-retry-after.test.ts`.
 - `index.ts` exports `defineExternalService`, `ServiceCallError`, `ServiceRequestError` and the public types.
 
 Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxResponseBytes` 1,048,576; connect timeout 5,000. A call's `timeoutMs` can only lower the service's value.
@@ -423,11 +430,35 @@ Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxRespo
 22. Logs: a failed call gives exactly one line, `[SERVICE] Call failed`, with `service`, `method`, `path: "/v1/reports/{reportId}"`, `status`, `code`, `problem`, `attempts`, `durationMs`, `requestId`; level `warn`, or `error` for `401`, `403` and `not-configured`. A successful call and an aborted call -> no line. In no case does the log contain the filled path, the query, the body, a header, the response text or a resolved address (search the captured output for planted values).
 23. With an active trace -> the request has the `traceparent` of `activeTraceContext()`. Without one -> no such header.
 24. Definition id `Reports`, `""` or `reports/x` -> `ServiceRequestError` when declared.
-25. `retryAfterSecondsFrom`: `"120"` -> `120`; `"Tue, 22 Dec 2026 09:01:00 GMT"` at `2026-12-22T09:00:00Z` -> `60`; a date in the past -> `0`; `"soon"` or `undefined` -> `undefined`.
+25. `parseRetryAfter`: `"120"` -> `120`; `"Tue, 22 Dec 2026 09:01:00 GMT"` at `2026-12-22T09:00:00Z` -> `60`; a date in the past -> `0`; `"soon"` or `undefined` -> `undefined`.
+26. `src/shared/lib/external-services/index.ts` exports exactly `defineExternalService`, `ServiceCallError` and `ServiceRequestError` (runtime names).
+27. Two calls of two organizations at the same time on one service -> each request has its own context, idempotency key, `webhook-id` and signature, and each call gets its own answer, also when the answers come in the reverse order.
+28. Inside `runInOrganizationScope(ORG-1, …)`, `callAsSystem("nightly cleanup", …)` -> `ServiceRequestError` `a job of an organization cannot call a service as the system`, nothing sent, no log line. In a system job (`runInJobScope` without an organization scope) -> sent.
+29. A schema whose transform or refinement throws (`BigInt("secret text")`), sync or async -> `core.external-bad-response`, one log line, and `secret text` in no error, `cause` or log.
+30. A write with `idempotencyKey: null` that fails in any way (a refused connection, a timeout, `dns`, `tls`, `blocked-address`, `429`, any `5xx`) -> the same code as before, but `retryable: false`, so a job does not send it again. With a key, and for `GET`, `retryable` stays as in behaviors 7 and 8.
+31. `timeoutMs`, `attemptTimeoutMs` or `maxResponseBytes` of `0`, `-1`, `1.5`, `NaN`, `Infinity` or `2147483648` in the declaration -> `ServiceRequestError` `timeoutMs must be a whole number from 1 to 2147483647` (with the name of the field) when declared; `2147483647` is accepted (a longer Node timer fires after 1 ms). A call's `timeoutMs` -> the same error, nothing sent.
+32. A body that JSON cannot hold (a circular object, a `BigInt`, a function) -> `ServiceRequestError` `the body cannot be sent as JSON`, without a `cause` and without a property name of the body; nothing sent.
+33. `problem` in the log for a `2xx` answer that cannot be used: `not-json` for a body that is not JSON, `schema-mismatch` for one that does not match or whose transform throws. The issues of the schema are not logged, because they can quote the response.
+34. A `ServiceRequestError` in a job is final: `toProcessorError` -> `UnrecoverableError`, and the in-memory runtime makes one attempt. It is a mistake in the code, and a repeat cannot help.
+35. A caller without a usable identity is refused and nothing is sent. A blank `organizationId` (`"  "`) -> `ServiceRequestError` `A call on behalf of a caller needs an organizationId`. A blank `userId` in an `OrgContext` or a blank `actorUserId` in a job origin (`""`, `"  "`) -> `ServiceRequestError` `A call on behalf of a user needs a user id`. A job origin that also has `userId: undefined` is still a job origin: the actor is its `actorUserId`.
+36. In a request with an organization (`currentRequestOrganization()` is `ORG-1`), a caller of `ORG-2` -> `ServiceRequestError` `caller belongs to another organization than the request`, nothing sent. The same caller inside `withoutTenantScope` or `runForOrganization("ORG-2", …)` -> sent. No organization in the request (a script, a page before sign-in) -> sent. `security.requestTenantGuard` does not change it: this API is new, so there is no old code to warn about. `callAsSystem` works in a request.
+
+Behaviors 29 to 34 come from the review of E5. Behavior 30 makes D2 (`null` means "never repeat this call") hold in jobs too; the "retries" column of the table in D7 is about calls that may be repeated.
+
+A job that times out in the middle of a write with a `null` key still runs again by the rules of the job, as it does after a crash of the worker. The guide (E8) says it: a write from a job needs a key. `attempts: 1` stops the repeat after a timeout, but not after a crash (`maxStalledCount: 1`).
+
+Decided while writing the tests:
+
+- **Time and random values.** The client has no test option. It reads time only through the global `Date` (or `performance`), waits with one global `setTimeout` of exactly the delay from `retryDelayMs`, and leaves `random` to its default `Math.random`. No `AbortSignal.timeout` and no `node:timers/promises`: fake timers do not reach them. The tests fake these globals and keep real sockets.
+- The client itself repeats only the transport problems `connect` and `timeout` (D8). `dns`, `tls` and `blocked-address` stay `retryable: true` for a job, but the client does not repeat them.
+- A wait that would use up all the remaining time does not fit: the call fails at once.
+- Known errors are ignored for `403` as well as `401`, because D7 gives both the same meaning. A `503` with a known code is still repeated.
+- `problem` in the log is the `SafeFetchErrorCode`, `not-configured`, or one of the two values of behavior 33; it is empty for an error status. A call that was never sent has `attempts: 0` and no `requestId`. The organization and the actor are in `ServiceCallOutcome`, not in the log line.
+- `request.signal` works together with the signal of a job context: the first abort wins. A signal that is already aborted sends nothing. No listener and no timer is left when a call ends.
 
 ### Mutations to kill
 
-- The scope check removed -> 4. A retry allowed for a `null` key, for `500`, or in a job -> 12, 13, 15. The same `webhook-id` on a retry -> 11. A row of either mapping changed -> 7, 8. The schema result not used (raw JSON returned) -> 1, 9. `Object.hasOwn` replaced by a plain lookup -> 10. Known errors applied to `401` -> 10. The wait not compared with the time left -> 14. `Math.min` changed to `Math.max` -> 17. The filled path logged -> 22.
+- The scope check removed -> 4, 28. A retry allowed for a `null` key, for `500`, or in a job -> 12, 13, 15. The same `webhook-id` on a retry -> 11. A row of either mapping changed -> 7, 8. The schema result not used (raw JSON returned) -> 1, 9. `Object.hasOwn` replaced by a plain lookup -> 10. Known errors applied to `401` -> 10. The wait not compared with the time left -> 14. `Math.min` changed to `Math.max` -> 17. The filled path logged -> 22.
 
 Done when: behaviors pass, `npm run verify` is green (the worker graph test included), and `gato-security-review` reports no finding.
 
@@ -437,7 +468,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; `npm run test:
 
 ## E6. Test fake
 
-**Branch:** `feat/external-services-e6-fake` · Depends on: E5 · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/external-services-e6-fake` · Depends on: E5 · Status: done · Who: senior · Estimate: 1 day
 
 Why: if module authors mock the whole client, nobody tests the signature, the validation or the error mapping. The fake replaces only the network. It is shaped like `captureMail` (`src/shared/lib/mail/testing.ts:23`). Spec D10.
 
@@ -463,7 +494,9 @@ Seams:
 6. An answer function sees the call: for `ORG-1` it returns one report, for `ORG-2` none -> an isolation test with two organizations reads two different results.
 7. `503` then `200` (a function that counts) on a `GET` -> success, two entries in `calls`, and no real waiting.
 8. A second fake for the same service without `restore()` -> `a fake for reports is already active`. Fakes for two services work at the same time. After `restore()` the real transport is back. `clear()` empties `calls` and keeps the answers.
-9. Importing `testing.ts` from production code -> an architecture test fails, with the same finder pattern as E3.
+9. Production code that imports `testing.ts` -> an architecture test fails with `<file> imports the fake of external services; only tests may use it` (`findServiceFakeViolations(root)` in `scripts/lib/architecture/service-fake-imports.ts`). `transport-override.ts` may be imported only by the client and by `testing.ts`; any other production import fails with the same message.
+10. Every error the fake raises itself (a missing answer, a signature that does not verify, an answer function that throws) reaches the caller unchanged, not as a `ServiceCallError`, and `restore()` throws the first of them again. A command that catches errors cannot hide a broken test.
+11. A second `on` for the same method and path replaces the first answer.
 
 ### Mutations to kill
 
@@ -477,7 +510,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## E7. "Services" tab in the dev console (can be dropped)
 
-**Branch:** `feat/external-services-e7-devtools` · Depends on: E5 · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `feat/external-services-e7-devtools` · Depends on: E5 · Status: done · Who: junior with senior review · Estimate: 1 day
 
 Why: a developer sees which calls a request made, how long they took and why one failed, without reading logs. Spec D10; the first task to drop when time is short.
 
@@ -485,19 +518,19 @@ Versions: none (integration branch).
 
 Seams (the Mail tab is the model for each file):
 
-- `src/shared/lib/devtools/kinds.ts`: `export interface ServiceCallEntryData { service: string; method: string; path: string; status: number | null; code: string | null; attempts: number; durationMs: number; requestId: string | null; organizationId: string | null; actorUserId: string | null }`.
+- `src/shared/lib/devtools/kinds.ts`: `export interface ServiceCallEntryData { service: string; method: string; path: string; status: number | null; code: string | null; problem: string | null; attempts: number; durationMs: number; requestId: string | null; organizationId: string | null; actorUserId: string | null }`.
 - `src/shared/lib/external-services/observe.ts`: `devtoolsProbe.record("devtools.service-call", …)` for successful and failed calls.
 - `src/features/devtools/contracts/views/services.ts`: `export function buildServiceRows(entries: readonly DevtoolsEntry[]): ServiceRow[]`, newest first, skipping entries of another shape.
 - `src/features/devtools/components/services-tab.tsx` (`"use client"`), `src/features/devtools/devtools.ts` (id `devtools.services`, priority `70`, label `Services`, kinds `["devtools.service-call"]`), `extension-points.json`, `i18n/{en,pl}.json`; then `npm run gato -- generate`.
 
 ### Behaviors
 
-1. A successful `GET` for `ORG-1` -> one entry with `status: 200`, `code: null`, `attempts: 1`, `path: "/v1/reports/{reportId}"`. A failed one -> `code: "core.external-busy"`, `status: 429`.
+1. A successful `GET` for `ORG-1` -> one entry with `status: 200`, `code: null`, `attempts: 1`, `path: "/v1/reports/{reportId}"`. A failed one -> `code: "core.external-busy"`, `status: 429`. A service without configuration -> `code: "core.external-unavailable"`, `problem: "not-configured"`; the tab shows the problem next to the code, because one code has several causes.
 2. The entry has no filled path, query, body, header or secret.
 3. No dev console installed (production, worker) -> nothing recorded, the call works.
 4. `buildServiceRows`: two entries with `seq` 1 and 2 -> 2 first; an entry with `data: null`, an array or a missing `service` -> skipped.
-5. The tab with no rows -> `No service calls in this request` (`en`), `Brak wywołań usług w tym żądaniu` (`pl`). A system call -> `System call`. An error code is shown in an element with `role="alert"`.
-6. `devtoolsTabs` holds `devtools.mail` and `devtools.services`. The existing test that expects exactly one tab (`src/features/devtools/__tests__/devtools-mail-registration.test.ts:15`) is updated by `test-writer`.
+5. The tab with no rows -> `No service calls in this request` (`en`), `Brak wywołań usług w tym żądaniu` (`pl`). A system call -> `System call`. An error code is shown in an element with `role="alert"`. The ids have labels, because three bare UUIDs cannot be told apart: `Organization: …`, `User: …`, `Request: …` (`en`), `Organizacja: …`, `Użytkownik: …`, `Żądanie: …` (`pl`); a missing id has no label.
+6. `devtoolsTabs` holds `devtools.mail` and `devtools.services`. The existing test that expects exactly one tab (`src/features/devtools/__tests__/devtools-mail-registration.test.ts:15`) and `module.test.ts`, which checks the exact extension points, are updated by `test-writer`.
 
 ### Mutations to kill
 
@@ -511,7 +544,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## E8. ADR, ADR-66 amendment, skills, `AGENTS.md`
 
-**Branch:** `docs/external-services-e8-adr` · Depends on: E5, E6 · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `docs/external-services-e8-adr` · Depends on: E5, E6 · Status: done · Who: junior with senior review · Estimate: 1 day
 
 Why: several rules cannot be checked by a test: a call inside a transaction, a write before the service mode confirmation. Reviewers and agents must find them. Spec D5, D9, D14.
 
@@ -543,7 +576,7 @@ Gates: `npm run verify`; the `gato-code-review` skill.
 
 ## E9. Versions, release note, reviews, PR to `main`
 
-**Branch:** `chore/external-services-e9-release` · Depends on: E1 to E8 (E7 unless dropped) · Status: todo · Who: junior with senior review · Estimate: 0.5 day
+**Branch:** `chore/external-services-e9-release` · Depends on: E1 to E8 (E7 unless dropped) · Status: in progress · Who: junior with senior review · Estimate: 0.5 day
 
 Why: an integration branch bumps versions once (ADR-87).
 
@@ -618,14 +651,16 @@ Gates: the checks of the gatojs-docs repository.
 
 ## Versions (the one bump, in E9)
 
-Read the versions on `main` again at that moment; the webhooks release moves them first.
+One bump, on top of `feat/tenant-guard`.
 
-| Package or module                                | From (at the base) | Bump                                         | Why                                                                        |
-| ------------------------------------------------ | ------------------ | -------------------------------------------- | -------------------------------------------------------------------------- |
-| core                                             | 0.79.1             | minor                                        | the client, its fake, the codes, the shared transport, the dev console tab |
-| `@gatojs/env`                                    | 0.8.0              | minor                                        | `externalServiceEnvSchema`, `readExternalServiceEnv`                       |
-| `jobs`                                           | 0.14.1             | patch, `requiresCore` = the new core version | `toProcessorError` imports `ServiceCallError` from core                    |
-| `gatoFormat`, `packages/gato-cli`, other modules |                    | none                                         | no generated shape or manifest field changes                               |
+| Package or module             | From           | To        | `requiresCore` | Why                                                                        |
+| ----------------------------- | -------------- | --------- | -------------- | -------------------------------------------------------------------------- |
+| core                          | 0.81.0         | 0.82.0    | -              | the client, its fake, the codes, the shared transport, the dev console tab |
+| `@gatojs/env`                 | 0.8.0          | 0.9.0     | -              | `externalServiceEnvSchema`, `readExternalServiceEnv`                       |
+| `jobs`                        | 0.15.2         | 0.15.3    | `>=0.82.0`     | `toProcessorError` imports `ServiceCallError` from core                    |
+| other modules                 | -              | unchanged | unchanged      | no shipped file changed                                                    |
+| `gatoFormat`                  | 24             | unchanged | -              | no generated shape or manifest field changes                               |
+| `gato-cli`, `create-gato-app` | 0.40.0, 0.6.13 | unchanged | -              | no change in these packages                                                |
 
 ## Not in this plan
 

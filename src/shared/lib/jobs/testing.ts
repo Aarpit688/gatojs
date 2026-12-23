@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { ServiceRequestError } from "@/shared/lib/external-services/request-target";
+import { ServiceCallError } from "@/shared/lib/external-services/service-call-error";
 import { logger } from "@/shared/lib/logger";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
 import type {
@@ -113,7 +115,11 @@ async function runHandler(
 }
 
 function stopsRetrying(error: unknown): boolean {
-  return error instanceof JobFailure && !error.retryable;
+  return (
+    error instanceof ServiceRequestError ||
+    ((error instanceof JobFailure || error instanceof ServiceCallError) &&
+      !error.retryable)
+  );
 }
 
 async function runAttempts(
