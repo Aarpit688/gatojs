@@ -321,7 +321,7 @@ describe("resolveStorageEnv: katalog providera local", () => {
       "/app/volumes/uploads",
     ],
     [
-      "poza produkcją na Vercel local nie zgłasza problemu",
+      "accepts the local provider on Vercel outside production",
       { NODE_ENV: "development", VERCEL: "1" },
       "/app/volumes/uploads",
     ],
@@ -559,12 +559,12 @@ describe("resolveStorageEnv: reguły produkcyjne providera local", () => {
       [OUTSIDE_DATA_VOLUME],
     ],
     [
-      "w produkcji na Vercel domyślny provider local daje problem",
+      "reports a problem for the default local provider in production on Vercel",
       { ...PRODUCTION_ON_VERCEL },
       [VERCEL_WITHOUT_S3],
     ],
     [
-      "w produkcji na Vercel jawny STORAGE_PROVIDER=local z bezwzględnym STORAGE_LOCAL_PATH też daje problem",
+      "reports a problem for STORAGE_PROVIDER=local with an absolute STORAGE_LOCAL_PATH in production on Vercel",
       {
         ...PRODUCTION_ON_VERCEL,
         STORAGE_PROVIDER: "local",
@@ -573,7 +573,7 @@ describe("resolveStorageEnv: reguły produkcyjne providera local", () => {
       [VERCEL_WITHOUT_S3],
     ],
     [
-      "w produkcji pusty VERCEL znaczy poza Vercel",
+      "treats a blank VERCEL in production as not being on Vercel",
       { NODE_ENV: "production", VERCEL: " " },
       [PATH_REQUIRED],
     ],
@@ -767,7 +767,7 @@ describe("resolveStorageEnv: reguły produkcyjne providera local", () => {
 });
 
 describe("resolveStorageEnv: provider s3", () => {
-  it("w produkcji na Vercel S3 przechodzi", () => {
+  it("accepts S3 in production on Vercel", () => {
     expect(
       resolveStorageEnv(
         { ...PRODUCTION_ON_VERCEL, STORAGE_PROVIDER: "s3", ...S3_OK },

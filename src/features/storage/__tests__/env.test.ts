@@ -281,7 +281,7 @@ describe("envSchema uploads: reguły produkcyjne", () => {
     ]);
   });
 
-  it("produkcja na Vercel z providerem local daje jeden problem STORAGE_PROVIDER", () => {
+  it("reports one STORAGE_PROVIDER problem for the local provider in production on Vercel", () => {
     const result = envSchema.safeParse({
       NODE_ENV: "production",
       VERCEL: "1",
