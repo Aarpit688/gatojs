@@ -32,6 +32,8 @@ const PRODUCTION_ON_RAILWAY = {
   RAILWAY_ENVIRONMENT_ID: "e1",
 };
 
+const PRODUCTION_ON_VERCEL = { NODE_ENV: "production", VERCEL: "1" };
+
 const UNKNOWN_PROVIDER = {
   name: "STORAGE_PROVIDER",
   message: "allowed values: local, s3",
@@ -42,6 +44,12 @@ const RAILWAY_WITHOUT_VOLUME = {
   message:
     "on Railway without a volume, files are lost on redeploy: attach a volume or set STORAGE_PROVIDER=s3",
   missing: ["RAILWAY_VOLUME_MOUNT_PATH"],
+};
+
+const VERCEL_WITHOUT_S3 = {
+  name: "STORAGE_PROVIDER",
+  message:
+    "on Vercel the filesystem is not persistent: set STORAGE_PROVIDER=s3",
 };
 
 const OUTSIDE_DATA_VOLUME = {
@@ -223,6 +231,7 @@ describe("resolveStorageEnv: wybór providera", () => {
       STORAGE_LOCAL_PATH: anyText,
       RAILWAY_ENVIRONMENT_ID: anyText,
       RAILWAY_VOLUME_MOUNT_PATH: anyText,
+      VERCEL: anyText,
     }),
   ])(
     "nieznany provider daje tylko problem STORAGE_PROVIDER, bez reguł local i s3",
@@ -312,6 +321,11 @@ describe("resolveStorageEnv: katalog providera local", () => {
       "/app/volumes/uploads",
     ],
     [
+      "poza produkcją na Vercel local nie zgłasza problemu",
+      { NODE_ENV: "development", VERCEL: "1" },
+      "/app/volumes/uploads",
+    ],
+    [
       "poza produkcją na Railway ścieżka poza wolumenem nie zgłasza problemu",
       {
         RAILWAY_ENVIRONMENT_ID: "e1",
@@ -394,6 +408,7 @@ describe("resolveStorageEnv: katalog providera local", () => {
       STORAGE_LOCAL_PATH: anyText,
       RAILWAY_ENVIRONMENT_ID: anyText,
       RAILWAY_VOLUME_MOUNT_PATH: anyText,
+      VERCEL: anyText,
       S3_ENDPOINT: anyText,
       S3_REGION: anyText,
       S3_BUCKET: anyText,
@@ -542,6 +557,25 @@ describe("resolveStorageEnv: reguły produkcyjne providera local", () => {
         STORAGE_LOCAL_PATH: "/database",
       },
       [OUTSIDE_DATA_VOLUME],
+    ],
+    [
+      "w produkcji na Vercel domyślny provider local daje problem",
+      { ...PRODUCTION_ON_VERCEL },
+      [VERCEL_WITHOUT_S3],
+    ],
+    [
+      "w produkcji na Vercel jawny STORAGE_PROVIDER=local z bezwzględnym STORAGE_LOCAL_PATH też daje problem",
+      {
+        ...PRODUCTION_ON_VERCEL,
+        STORAGE_PROVIDER: "local",
+        STORAGE_LOCAL_PATH: "/tmp/uploads",
+      },
+      [VERCEL_WITHOUT_S3],
+    ],
+    [
+      "w produkcji pusty VERCEL znaczy poza Vercel",
+      { NODE_ENV: "production", VERCEL: " " },
+      [PATH_REQUIRED],
     ],
   ])("%s", (_scenario, source, issues) => {
     expect(resolveStorageEnv(source, CWD)).toEqual({ ok: false, issues });
@@ -733,6 +767,15 @@ describe("resolveStorageEnv: reguły produkcyjne providera local", () => {
 });
 
 describe("resolveStorageEnv: provider s3", () => {
+  it("w produkcji na Vercel S3 przechodzi", () => {
+    expect(
+      resolveStorageEnv(
+        { ...PRODUCTION_ON_VERCEL, STORAGE_PROVIDER: "s3", ...S3_OK },
+        CWD,
+      ),
+    ).toEqual({ ok: true, env: S3_OK_ENV });
+  });
+
   it("„ S3 ” po trim() i zamianie na małe litery wybiera s3 z regionem auto i S3_FORCE_PATH_STYLE false", () => {
     expect(
       resolveStorageEnv({ STORAGE_PROVIDER: " S3 ", ...S3_OK }, CWD),

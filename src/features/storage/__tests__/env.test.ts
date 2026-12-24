@@ -280,6 +280,24 @@ describe("envSchema uploads: reguły produkcyjne", () => {
       },
     ]);
   });
+
+  it("produkcja na Vercel z providerem local daje jeden problem STORAGE_PROVIDER", () => {
+    const result = envSchema.safeParse({
+      NODE_ENV: "production",
+      VERCEL: "1",
+      STORAGE_LOCAL_PATH: "/tmp/uploads",
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toEqual([
+      {
+        code: "custom",
+        path: ["STORAGE_PROVIDER"],
+        message:
+          "on Vercel the filesystem is not persistent: set STORAGE_PROVIDER=s3",
+      },
+    ]);
+  });
 });
 
 describe("envSchema uploads: kształt wyniku", () => {
