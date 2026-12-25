@@ -243,15 +243,18 @@ export async function doctorJobs(options: {
   const jobsInstalled = state.modules.jobs !== undefined;
   const scheduleFiles = await scheduleFilesOf(projectDir);
   const dotenv = await readIfExists(join(projectDir, ".env"));
-  const redisUrl =
-    nonBlank(env.REDIS_URL) ??
-    (dotenv === null
-      ? undefined
-      : dotenvValue(dotenv.toString("utf8"), "REDIS_URL"));
-  const prefix = nonBlank(env.JOBS_PREFIX) ?? state.project.slug;
+  const fromDotenv = (key: string): string | undefined =>
+    dotenv === null ? undefined : dotenvValue(dotenv.toString("utf8"), key);
+  const variable = (key: string): string | undefined =>
+    nonBlank(env[key]) ?? fromDotenv(key);
+  const redisUrl = variable("REDIS_URL");
+  const prefix = variable("JOBS_PREFIX") ?? state.project.slug;
   let redis: JobsDoctorInput["redis"] = { status: "skipped" };
   if (jobsInstalled && redisUrl !== undefined) {
-    const password = nonBlank(env.REDIS_PASSWORD);
+    const password =
+      redisUrl === fromDotenv("REDIS_URL")
+        ? variable("REDIS_PASSWORD")
+        : nonBlank(env.REDIS_PASSWORD);
     redis = await probe({
       projectDir,
       redisUrl,

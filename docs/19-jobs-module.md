@@ -198,8 +198,10 @@ access-control system.
 
 ## `gato doctor --jobs`
 
-Run from the project directory (it reads `.gato/state.json`, `REDIS_URL` and `JOBS_PREFIX` from the environment and
-connects to Redis once, with a 3 second timeout, using `ioredis` from the project). It prints one line per finding:
+Run from the project directory (it reads `.gato/state.json`, and `REDIS_URL`, `REDIS_PASSWORD` and `JOBS_PREFIX` from the
+environment, or from `.env` when they are empty there; the `REDIS_PASSWORD` of `.env` is used only when the address in
+use is the `REDIS_URL` of `.env`). It connects to Redis once, with a 3 second timeout, using
+`ioredis` from the project, and prints one line per finding:
 
 | Situation                                                       | Line                                                                                                             |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |

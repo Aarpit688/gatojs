@@ -1,13 +1,13 @@
-import type { Locale } from "./config";
 import { messagePlaceholders } from "./message-format";
 import type { GatoMessages } from "./messages.generated";
+import type { ProjectLocale } from "./project-locales";
 
 export type MessageOverridesFor<T> = {
   [K in keyof T]?: T[K] extends string ? string : MessageOverridesFor<T[K]>;
 };
 
 export type MessageOverrides = {
-  [L in Locale]?: MessageOverridesFor<GatoMessages[L]>;
+  [L in ProjectLocale]?: MessageOverridesFor<GatoMessages[L]>;
 };
 
 export class MessageOverrideError extends Error {

@@ -8,10 +8,16 @@ import type {
   SlotId,
 } from "@/extension-points.generated";
 import { extensionPoints } from "@/extension-points.generated";
-import { locales, type Locale } from "@/i18n/config";
+import { locales } from "@/i18n/config";
+import type { PerLocale } from "@/i18n/per-locale";
+import {
+  generatedProjectLocales,
+  isProjectLocale,
+} from "@/i18n/project-locales";
 import {
   organizationRolesProblems,
   permissionKeyProblems,
+  roleCountProblems,
   roleNameProblems,
 } from "@/shared/lib/auth/role-config";
 import type { OrgRole } from "@/shared/lib/auth/roles";
@@ -90,7 +96,7 @@ export type GatoEmailLogo = GatoLogo;
 export interface GatoEmailBranding {
   logo?: GatoEmailLogo;
   colors?: Partial<Record<EmailColor, string>>;
-  footer?: Partial<Record<Locale, string>>;
+  footer?: PerLocale<string>;
 }
 
 export interface GatoBranding {
@@ -104,7 +110,7 @@ export interface GatoLogging {
 
 export interface GatoOrganizationRole {
   base: "member" | "admin";
-  label: Partial<Record<Locale, string>>;
+  label: PerLocale<string>;
   permissions: readonly string[];
   ownerOnly?: boolean;
 }
@@ -342,11 +348,9 @@ function emailColorProblems(
     );
 }
 
-function emailFooterProblems(
-  footer: Partial<Record<Locale, string>>,
-): string[] {
+function emailFooterProblems(footer: PerLocale<string>): string[] {
   return Object.entries(footer).flatMap(([locale, text]) => {
-    if (!(locales as readonly string[]).includes(locale)) {
+    if (!isProjectLocale(locale)) {
       return [`branding.email.footer.${locale}: unknown locale: ${locale}`];
     }
     const problems: string[] = [];
@@ -473,6 +477,36 @@ function disabledRequirementProblems(
   });
 }
 
+function requiredLabelLocales(label: PerLocale<string>): readonly string[] {
+  const configuredLocales: readonly string[] = locales;
+  const labelLocales = Object.keys(label);
+  const fitsGeneratedLocales =
+    labelLocales.length === generatedProjectLocales.length &&
+    labelLocales.every((locale) => generatedProjectLocales.includes(locale));
+  const hasOnlyGeneratedLocale = labelLocales.some(
+    (locale) =>
+      generatedProjectLocales.includes(locale) &&
+      !configuredLocales.includes(locale),
+  );
+  return fitsGeneratedLocales || hasOnlyGeneratedLocale
+    ? generatedProjectLocales
+    : configuredLocales;
+}
+
+function localizedRolesProblems(
+  modules: readonly ModuleDef[],
+  config: GatoConfig,
+): string[] {
+  return Object.entries(config.organizationRoles ?? {}).flatMap(
+    ([name, role]) =>
+      organizationRolesProblems(
+        { ...config, organizationRoles: { [name]: role } },
+        modules,
+        requiredLabelLocales(role.label),
+      ),
+  );
+}
+
 export function gatoConfigProblems(
   modules: readonly ModuleDef[],
   config: GatoConfig,
@@ -499,7 +533,8 @@ export function gatoConfigProblems(
     ...appProblems(modules, config),
     ...securityProblems(config),
     ...authProblems(config),
-    ...organizationRolesProblems(config, modules, locales),
+    ...roleCountProblems(config),
+    ...localizedRolesProblems(modules, config),
     ...permissionKeyProblems(modules),
   ];
 }
