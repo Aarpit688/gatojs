@@ -201,11 +201,11 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/dev-local/sc
 
 ## T2. `dev:local` finds free ports for the app and the worker
 
-**Branch:** `fix/dev-local-app-ports` · Depends on: none · Status: todo
+**Branch:** `fix/dev-local-app-ports` · Depends on: none · Status: done
 
 Items 4, 17 and the Prisma part of 16.
 
-Versions: `core` patch (0.99.9 after T1).
+Versions: `core` 0.101.0, in one pull request with T3.
 
 Rules:
 
@@ -213,6 +213,14 @@ Rules:
 - When the port is busy, the app takes the next free one, only for this run. `.env` does not change.
 - `APP_URL` for the app and the worker always has the port on which the app runs.
 - There is no move when the person chose the port in the shell (`PORT`), or when `APP_URL` is not a local `http://` address (a tunnel or a proxy points to that port). Then a busy port is an error, before any container starts.
+
+Decided while doing the task:
+
+- A busy `JOBS_WORKER_PORT` moves too when it comes from the shell, with the note. Only `PORT` of the shell is fixed.
+- Without `APP_URL` and with 3000 busy, the app moves but gets no `APP_URL`: the app itself reports the missing variable. The log shows the real address.
+- A worker port that becomes busy because the app has just taken it (behavior 14) gets the same note as any busy port.
+- `APP_URL` is also corrected without a move: when `PORT` in `.env` names another port, and when a local `http://` address has no port.
+- A wrong `JOBS_WORKER_PORT` is left to the worker, which reports it; an empty one means 3100.
 
 Seams:
 
@@ -248,6 +256,7 @@ Existing tests in `run.test.ts` and `run-processes.test.ts` that expect `isFree`
 18. A service in `dev.processes` with `urlEnv: "REPORTS_SERVICE_URL"`, 3000 busy -> the app child has `{ APP_URL: "http://localhost:3001", REPORTS_SERVICE_URL: "http://localhost:4100" }`.
 19. `docker compose up` fails -> error `docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env, and the same port in DATABASE_URL, SMTP_URL or REDIS_URL.`
 20. `scripts/dev-local.ts` with a fake `npx` on `PATH` that writes its environment to a file -> the schema call of Prisma has `PRISMA_HIDE_UPDATE_MESSAGE=1`.
+21. 3000 busy, and the merged environment has a non-blank `AUTH_<ID>_CLIENT_ID` -> one more log line right after the line about the busy port: `Sign-in through an outside provider (such as Google or GitHub) works only on the address registered there, so it can fail this time.` One line for any number of providers. No such line when the app did not move, when there is no such variable, or when it is blank.
 
 ### Mutations to kill
 
@@ -259,6 +268,7 @@ Existing tests in `run.test.ts` and `run-processes.test.ts` that expect `isFree`
 - The check runs after Compose -> 6, 7.
 - The ports of the app or of Compose are left out of the used ports -> 14, 17.
 - `.env` is written -> 2.
+- The line about sign-in is also printed when the app did not move or the client ID is blank, or it is missing after a move -> 21.
 
 Verify by hand: start a project with `npm run dev:local`, start a second one, sign in to both (use a private window for the second, because cookies on `localhost` are shared). Start the same project twice: Next.js itself refuses the second dev server.
 
@@ -266,11 +276,11 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/dev-local/ap
 
 ## T3. The project owns `.env.example`; two messages in the CLI
 
-**Branch:** `feat/project-env-defaults` · Depends on: question 1 · Status: todo
+**Branch:** `feat/project-env-defaults` · Depends on: question 1 · Status: done
 
 Items 5, 12, 13 and the `.env.example` part of 6.
 
-Versions: `core` minor (0.100.0 after T2); `gato-cli` 0.47.0 -> 0.47.1; `create-gato-app` 0.6.25 -> 0.6.26 with the new `gato-cli` pin. A patch of `gato-cli` stays inside `^0.47.0`, so existing projects need no new range. `gatoFormat` stays 27: `managedFiles` is an existing key. After the merge a maintainer publishes both packages, first `gato-cli` (`gato/CLAUDE.md`, "Publikacja na npm").
+Versions: `core` 0.101.0, in one pull request with T2; `gato-cli` 0.47.0 -> 0.47.1; `create-gato-app` 0.6.25 -> 0.6.26 with the new `gato-cli` pin; `jobs` 0.15.11 -> 0.15.12 (a moved test). A patch of `gato-cli` stays inside `^0.47.0`, so existing projects need no new range. `gatoFormat` stays 27: `managedFiles` is an existing key. After the merge a maintainer publishes both packages, first `gato-cli` (`gato/CLAUDE.md`, "Publikacja na npm").
 
 Seams:
 
@@ -279,7 +289,9 @@ Seams:
 - `packages/gato-cli/src/scaffold/kinds/command.ts`: one more line in `nextSteps`.
 - `packages/create-gato-app/src/locale-code.ts`: `untranslatedLocalesNote(locales: readonly string[], shipped: readonly string[]): string | null`; `wizard.ts` prints it with `ui.info` after the questions.
 - `.gato/bin/gato.mjs`: built with `npm run build --prefix packages/gato-cli`.
-- Tests that pin a value of GatoJS's own `.env.example` move to `scripts/gato/__tests__/`, which projects do not get: the four `src/__tests__/env-example-*.test.ts` files, `src/__tests__/architecture/env-examples-document-redis-url.test.ts`, the two assertions on `AUTH_PUBLIC_SIGNUP` and `ADMIN_IMPERSONATION` in `env-example.test.ts`, and "declares the mail provider variables blank" in `env-example-passes-validation.test.ts`. Remove the moved files from `gato/modules/core.json`. The tests that `.env.example` is valid and has `TARGET_ENV=local` stay in projects.
+- Also in 0.47.1: `schemaChanged` in `packages/gato-cli/src/update/report.ts` ignores generated regions, so `gato update` advises a migration only when the schema of the project changed.
+- `scripts/lib/architecture/env-example.ts` and `selfhost.ts`: pass `mailTransportDescriptors` to `checkEnv`.
+- Tests that pin a value of GatoJS's own `.env.example` move to `scripts/gato/__tests__/`, which projects do not get: the five `src/__tests__/env-example-*.test.ts` files (call log retention, impersonation seconds, logging, mail message bytes, social providers) and `src/__tests__/architecture/env-examples-document-redis-url.test.ts`. The single checks move to `env-example-shipped-values.test.ts` there: `AUTH_PUBLIC_SIGNUP` and `ADMIN_IMPERSONATION` from `env-example.test.ts`, the mail variables from `env-example-passes-validation.test.ts`, `PORT` from `scripts/__tests__/dev-script-config.test.ts`, and the checks of shipped values from the other tests that projects get. Remove the five files from `gato/modules/core.json` (the sixth is covered by a glob). The tests that `.env.example` is valid and has `TARGET_ENV=local` stay in projects.
 - `docs/adrs/31-…`: an amendment with the two new managed files. `.agents/skills/gato-extend/SKILL.md`: one row, "defaults of environment variables for everybody who clones the project" -> `.env.example`.
 
 ### Behaviors
@@ -298,6 +310,7 @@ Seams:
 12. The same with `--event invoices.approved`, and `--kind create` -> no such line.
 13. `untranslatedLocalesNote(["en", "de"], ["en", "pl"])` -> `These languages start as English copies: de. Translate src/app/messages/<code>.json and src/features/*/i18n/<code>.json.`; `["de", "fr"]` -> the same with `de, fr`; `["en", "pl"]` -> `null`; an empty `shipped` list (unknown) -> `null`.
 14. The wizard with `--yes --locales en,de` -> prints the text of 13 once. With `--locales en` -> prints nothing about languages.
+15. The checks of `.env.example` and `.env.selfhost.example` (`scripts/lib/architecture/env-example.ts`, `selfhost.ts`) know the mail transports of the installed modules: with `mail-resend`, `MAIL_PROVIDER=resend` and `RESEND_API_KEY=re_own` -> no issue, and `RESEND_API_KEY` alone without `SMTP_URL` and `MAIL_PROVIDER` -> no issue. Without the module, `MAIL_PROVIDER=resend` -> `mail transport "resend" is provided by module "mail-resend"; run npx gato add mail-resend`.
 
 ### Mutations to kill
 
@@ -306,8 +319,16 @@ Seams:
 - The state is written in a dry run -> 8.
 - The hint is printed for every kind, or never -> 11, 12.
 - The note lists shipped languages, or appears for an empty list -> 13.
+- One of the two checks does not get the mail transports -> 15.
 
 Verify by hand: create a project from the checkout (`--source`), set `MULTI_ORG=true` in `.env.example`, run `npm run verify`. Then update the `saas` example to the new version: its two `ejected` entries can go.
+
+### Defaults of a module's variables (checked 2026-12-26)
+
+- `gato generate`, `add`, `remove` and `update` rewrite the lines between `gato:modules:start` and `gato:modules:end`, so an edit there is lost.
+- A second line with the same name below `gato:modules:end` works. The last value wins in `dotenv` (Prisma, scripts), `@next/env`, `node --env-file`, `docker compose` and a shell. A line above the region loses to the region. `add`, `generate` and `update` keep the line, and `gato doctor --files` stays clean.
+- No general test forbids a repeated name. In a project with `uploads` and `jobs`, the shipped tests that mention `.env.example` passed with `S3_BUCKET`, `JOBS_CONCURRENCY` and `STORAGE_LOCAL_PATH` repeated.
+- The check of the shipped `JOBS_DB_POOL_MAX=20` is in `scripts/gato/__tests__/`, so a project with `jobs` can change this default too (`jobs` 0.15.12).
 
 Gates: `npm run verify`; `npm run verify --prefix packages/gato-cli`; `npm run test:mutation:task --prefix packages/gato-cli -- src/commands/update.ts,src/scaffold/kinds/command.ts`; the same for `packages/create-gato-app` with `src/locale-code.ts`; the `gato-code-review` skill; `npx tsx scripts/gato/verify-assembled.ts`.
 
@@ -488,8 +509,8 @@ Counted from 0.99.7 (`core`, taken by #685, which is still open), 0.47.0 (`gato-
 | Task | `core`  | `gato-cli` | `create-gato-app` | Other            |
 | ---- | ------- | ---------- | ----------------- | ---------------- |
 | T1   | 0.99.8  | -          | -                 | -                |
-| T2   | 0.99.9  | -          | -                 | -                |
-| T3   | 0.100.0 | 0.47.1     | 0.6.26            | -                |
+| T2   | 0.101.0 | -          | -                 | -                |
+| T3   | 0.101.0 | 0.47.1     | 0.6.26            | `jobs` 0.15.12   |
 | T4   | 0.99.8  | -          | -                 | `uploads` 0.14.2 |
 | T5   | 0.100.0 | -          | -                 | -                |
 | T6   | -       | -          | -                 | `gatojs-docs`    |
