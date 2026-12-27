@@ -422,6 +422,9 @@ describe("gato new command: delete, update and custom", () => {
     expect(await read(`${COMMANDS_DIR}/archive-notes-command.ts`, dir)).toBe(
       ARCHIVE_NOTES_COMMAND,
     );
+    expect(outcome.stdout).toContain(
+      "If the command writes data, declare an event in src/features/notes/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.",
+    );
   });
 
   it("allows a custom command in a feature with several models and no --model", async () => {
@@ -705,13 +708,14 @@ describe("usage of new command", () => {
     );
   });
 
-  it("registers query and command after feature, model and page", () => {
+  it("registers query and command after feature, model and page, and mcp-tool last", () => {
     expect(SCAFFOLD_KINDS.map((kind) => kind.name)).toEqual([
       "feature",
       "model",
       "page",
       "query",
       "command",
+      "mcp-tool",
     ]);
     const command = SCAFFOLD_KINDS.find((kind) => kind.name === "command");
     expect(command?.positionals).toEqual(["feature", "name"]);

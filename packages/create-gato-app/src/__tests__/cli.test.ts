@@ -75,6 +75,9 @@ const CODELOAD_TARBALL_0610 =
 const GATO_CREATE = "gato create";
 const GIT_INIT = "git init -q";
 const NPM_INSTALL = "npm install";
+const COMPLETE_LOCKFILE =
+  "npm install --package-lock-only --ignore-scripts --no-audit --no-fund";
+const LOCKFILE_TASK = "Completing package-lock.json";
 const DOCKER_INFO = "docker info";
 const COMPOSE_UP = "docker compose up -d --wait";
 const MIGRATE = "npx prisma migrate dev --name init";
@@ -389,6 +392,28 @@ function callNamed(h: Harness, name: string): SpawnCall {
   return call as SpawnCall;
 }
 
+function expectOnlySkipInstallSteps(h: Harness): void {
+  expect(steps(h)[0]).toBe(GATO_CREATE);
+  expect(steps(h)).toHaveLength(3);
+  expect(steps(h)).toContain(GIT_INIT);
+  expect(steps(h)).toContain(COMPLETE_LOCKFILE);
+}
+
+function npmCalls(h: Harness): SpawnCall[] {
+  return h.calls.filter((call) => call.command === "npm");
+}
+
+function recordWarnings(h: Harness): string[] {
+  const warnings: string[] = [];
+  h.deps.ui = {
+    ...h.deps.ui,
+    warn: (message) => {
+      warnings.push(message);
+    },
+  };
+  return warnings;
+}
+
 function nextStepsOf(h: Harness): string[] {
   const note = h.notes.find((candidate) => candidate.title === "Next steps");
   expect(note, "Next steps note").toBeDefined();
@@ -536,7 +561,7 @@ describe("run: katalog docelowy i terminal", () => {
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
-    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    expectOnlySkipInstallSteps(h);
   });
 
   it("bez terminala i bez --yes kończy się kodem 1 przed pobieraniem", async () => {
@@ -562,7 +587,7 @@ describe("run: katalog docelowy i terminal", () => {
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
-    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    expectOnlySkipInstallSteps(h);
   });
 
   it("anulowanie pytań kończy się kodem 1, bez gato create i bez katalogu projektu", async () => {
@@ -773,12 +798,12 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
 });
 
 describe("run: --skip-install", () => {
-  it("uruchamia tylko gato create i git init, bez commita", async () => {
+  it("runs only gato create, git init and the lockfile step, without a commit", async () => {
     const h = await harness();
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
-    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    expectOnlySkipInstallSteps(h);
     expect(nextStepsOf(h).slice(0, 2)).toEqual(["cd my-app", "npm install"]);
     expect(nextStepsOf(h)).toContain(COMMIT_HINT);
   });
@@ -789,6 +814,109 @@ describe("run: --skip-install", () => {
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(await projectEnv(h)).toContain("COMPOSE_PROJECT_NAME=my-app-abc9ad");
+  });
+});
+
+describe("run: --skip-install completes package-lock.json", () => {
+  it.each([
+    ["--skip-install", ["--skip-install"]],
+    ["--no-install", ["--no-install"]],
+    ["--skip-install --no-git", ["--skip-install", "--no-git"]],
+  ])(
+    "%s runs npm once, only for the lockfile, in the project directory after gato create",
+    async (_name, flags) => {
+      const h = await harness();
+      await expect(
+        run(["my-app", "--source", h.kitDir, "--yes", ...flags], h.deps),
+      ).resolves.toBe(0);
+      expect(npmCalls(h)).toEqual([
+        {
+          command: "npm",
+          args: [
+            "install",
+            "--package-lock-only",
+            "--ignore-scripts",
+            "--no-audit",
+            "--no-fund",
+          ],
+          cwd: h.projectDir,
+          stdio: "pipe",
+        },
+      ]);
+      const task = h.events.indexOf(`task ${LOCKFILE_TASK}`);
+      expect(task).toBeGreaterThan(h.events.indexOf(`spawn ${GATO_CREATE}`));
+      expect(h.events[task + 1]).toBe(`spawn ${COMPLETE_LOCKFILE}`);
+    },
+  );
+
+  it("a failing npm gives one warning with its stderr, exit code 0 and npm install in the next steps", async () => {
+    const h = await harness({
+      results: {
+        [COMPLETE_LOCKFILE]: { code: 1, stderr: "npm error code ENOTFOUND" },
+      },
+    });
+    const warnings = recordWarnings(h);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(warnings).toEqual([
+      "Could not complete package-lock.json, so npm ci will fail until you run npm install:\nnpm error code ENOTFOUND",
+    ]);
+    expect(h.errors).toEqual([]);
+    expect(nextStepsOf(h).slice(0, 2)).toEqual(["cd my-app", "npm install"]);
+  });
+
+  it("npm that cannot start gives one warning with the reason and exit code 0", async () => {
+    const h = await harness({ rejects: [COMPLETE_LOCKFILE] });
+    const warnings = recordWarnings(h);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(
+      /^Could not complete package-lock\.json, [^]*spawn npm ENOENT$/,
+    );
+    expect(h.errors).toEqual([]);
+    expect(nextStepsOf(h)).toContain("npm install");
+  });
+
+  it("a completed lockfile gives no warning, keeps npm install in the next steps and makes no commit", async () => {
+    const h = await harness();
+    const warnings = recordWarnings(h);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(steps(h)).toContain(COMPLETE_LOCKFILE);
+    expect(warnings).toEqual([]);
+    expect(nextStepsOf(h).slice(0, 2)).toEqual(["cd my-app", "npm install"]);
+    expect(nextStepsOf(h)).toContain(COMMIT_HINT);
+    expect(steps(h)).not.toContain(GIT_ADD);
+    expect(steps(h)).not.toContain(COMMIT);
+  });
+
+  it.each([
+    ["with Docker", []],
+    ["with --skip-docker", ["--skip-docker"]],
+  ])(
+    "without --skip-install, %s, npm install runs in full and never only for the lockfile",
+    async (_name, flags) => {
+      const h = await harness();
+      await expect(
+        run(["my-app", "--source", h.kitDir, "--yes", ...flags], h.deps),
+      ).resolves.toBe(0);
+      expect(npmCalls(h).map(label)).toEqual([NPM_INSTALL]);
+      expect(h.events).not.toContain(`task ${LOCKFILE_TASK}`);
+    },
+  );
+
+  it("a failed gato create exits 1 without running npm", async () => {
+    const h = await harness({
+      results: { [GATO_CREATE]: { code: 2, stderr: "boom" } },
+    });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(npmCalls(h)).toEqual([]);
   });
 });
 
@@ -1338,6 +1466,114 @@ describe("run: locales passed to gato create", () => {
   });
 });
 
+describe("run: languages without a translation", () => {
+  function languageNotes(h: Harness): string[] {
+    const printed: string[] = [];
+    h.deps.ui = {
+      ...h.deps.ui,
+      info: (message) => {
+        printed.push(message);
+      },
+    };
+    return printed;
+  }
+
+  function aboutLanguages(printed: string[]): string[] {
+    return printed.filter((line) => /language|English|locale/i.test(line));
+  }
+
+  it("--yes --locales en,de says once that de starts in English", async () => {
+    const h = await harness();
+    const printed = languageNotes(h);
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--skip-install",
+          "--locales",
+          "en,de",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(aboutLanguages(printed)).toEqual([
+      "These languages start as English copies: de. Translate src/app/messages/<code>.json and src/features/*/i18n/<code>.json.",
+    ]);
+  });
+
+  it.each([[["--locales", "en"]], [["--locales", "pl,en"]], [[]]])(
+    "--yes %j says nothing about languages",
+    async (flags) => {
+      const h = await harness();
+      const printed = languageNotes(h);
+      await expect(
+        run(
+          ["my-app", "--source", h.kitDir, "--yes", "--skip-install", ...flags],
+          h.deps,
+        ),
+      ).resolves.toBe(0);
+      expect(aboutLanguages(printed)).toEqual([]);
+      expect(output(h)).not.toContain("English copies");
+    },
+  );
+
+  it("names the typed language after the last question, not the shipped ones", async () => {
+    const promptsAtNote: number[] = [];
+    const h = await harness({
+      script: [
+        { method: "multiselect", answer: [] },
+        { method: "multiselect", answer: ["en", "pl"] },
+        { method: "text", answer: "cs" },
+        { method: "select", answer: "en" },
+        { method: "text", answer: "Sklep" },
+        { method: "text", answer: "" },
+        { method: "select", answer: "console" },
+        { method: "confirm", answer: false },
+      ],
+    });
+    h.deps.ui = {
+      ...h.deps.ui,
+      info: (message) => {
+        if (message.includes("English copies")) {
+          promptsAtNote.push(h.prompts.length);
+          h.uiLines.push(message);
+        }
+      },
+    };
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.uiLines).toContain(
+      "These languages start as English copies: cs. Translate src/app/messages/<code>.json and src/features/*/i18n/<code>.json.",
+    );
+    expect(promptsAtNote).toEqual([h.prompts.length]);
+  });
+
+  it("says nothing when the checkout does not tell which languages it ships", async () => {
+    const h = await harness();
+    const printed = languageNotes(h);
+    await rm(join(h.kitDir, "src", "app", "messages"), { recursive: true });
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--skip-install",
+          "--locales",
+          "de",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(aboutLanguages(printed)).toEqual([]);
+  });
+});
+
 describe("run: offered languages", () => {
   it("offers only the .json message files of the checkout, in code point order", async () => {
     const offered: string[][] = [];
@@ -1457,7 +1693,7 @@ describe("run: zakres Node z kitu", () => {
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(output(h)).toContain("too old");
-    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    expectOnlySkipInstallSteps(h);
   });
 
   it("nieparzysty Node jest odrzucony z zakresem kitu", async () => {
@@ -1493,7 +1729,7 @@ describe("run: zakres Node z kitu", () => {
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
-    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    expectOnlySkipInstallSteps(h);
   });
 });
 
@@ -1990,7 +2226,7 @@ describe("run: odrzucony token jest raz ponawiany bez niego", () => {
       undefined,
     ]);
     expect(retryWarnings(h)).toBe(1);
-    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    expectOnlySkipInstallSteps(h);
   });
 
   it("ponowienie nigdy nie wypisuje tokenu", async () => {
@@ -2774,6 +3010,18 @@ describe("run: Ctrl+C during a step", () => {
     expect(h.notes).toEqual([]);
   });
 
+  it("during the lockfile step of --skip-install stops with 130 and removes the directory the run created", async () => {
+    const h = await harness();
+    interruptAt(h, LOCKFILE_TASK);
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
+    ).resolves.toBe(130);
+    expect(h.removed).toEqual([h.projectDir]);
+    expect(h.errors).toEqual([REMOVED]);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(h.notes).toEqual([]);
+  });
+
   it("during the assembly removes the directory the run created", async () => {
     const h = await harness();
     interruptAt(h, ASSEMBLE_TASK);
@@ -3186,7 +3434,7 @@ describe("run: the GatoJS format is checked before the download", () => {
     expect(h.tempDirs).toEqual([]);
   });
 
-  it.each([12, 27])(
+  it.each([12, 28])(
     "refuses gatoFormat %i, just outside the supported list",
     async (format) => {
       const h = await harness({
@@ -3199,7 +3447,7 @@ describe("run: the GatoJS format is checked before the download", () => {
     },
   );
 
-  it.each([13, 26])(
+  it.each([13, 27])(
     "with gatoFormat %i proceeds to the download and creates the project",
     async (format) => {
       const h = await harness({
@@ -3219,7 +3467,7 @@ describe("run: the GatoJS format is checked before the download", () => {
       expect(h.events).toContain("task Downloading GatoJS v0.120.1");
       expect(h.tempDirs).toHaveLength(1);
       expect(h.errors).toEqual([]);
-      expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+      expectOnlySkipInstallSteps(h);
     },
   );
 
@@ -3269,7 +3517,7 @@ describe("run: the GatoJS format is checked before the download", () => {
       ]);
       expect(h.events).toContain("task Downloading GatoJS v0.120.1");
       expect(output(h)).not.toContain("needs a newer create-gato-app");
-      expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+      expectOnlySkipInstallSteps(h);
     },
   );
 
@@ -3406,7 +3654,7 @@ describe("run: the GatoJS format of a --source checkout", () => {
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(0);
-    expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+    expectOnlySkipInstallSteps(h);
   });
 
   it.each([
@@ -3425,7 +3673,7 @@ describe("run: the GatoJS format of a --source checkout", () => {
         ),
       ).resolves.toBe(0);
       expect(output(h)).not.toContain("needs a newer create-gato-app");
-      expect(steps(h)).toEqual([GATO_CREATE, GIT_INIT]);
+      expectOnlySkipInstallSteps(h);
     },
   );
 });

@@ -15,14 +15,14 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the mail transports release", () => {
-  it("has core at 0.91.3", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.91.3");
+  it("has core at 0.101.0", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.101.0");
   });
 
-  it("has jobs at 0.15.9 requiring core 0.91.2 or newer", () => {
+  it("has jobs at 0.15.12 requiring core 0.99.0 or newer", () => {
     const jobs = json("gato/modules/jobs.json");
-    expect(jobs.version).toBe("0.15.9");
-    expect(jobs.requiresCore).toBe(">=0.91.2");
+    expect(jobs.version).toBe("0.15.12");
+    expect(jobs.requiresCore).toBe(">=0.99.0");
   });
 
   it("has mail-ses at 0.1.1 requiring core 0.74.0 or newer", () => {
@@ -37,34 +37,34 @@ describe("the versions of the mail transports release", () => {
     expect(manifest.requiresCore).toBe(">=0.74.0");
   });
 
-  it("has @gatojs/env at 0.10.1", () => {
-    expect(json("packages/env/package.json").version).toBe("0.10.1");
+  it("has @gatojs/env at 0.11.1", () => {
+    expect(json("packages/env/package.json").version).toBe("0.11.1");
   });
 
-  it("has gato-cli at 0.42.1", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.42.1");
+  it("has gato-cli at 0.47.1", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.47.1");
   });
 
-  it("has create-gato-app at 0.6.18 pinning gato-cli 0.42.1", () => {
+  it("has create-gato-app at 0.6.26 pinning gato-cli 0.47.1", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.18");
+    expect(creator.version).toBe("0.6.26");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.42.1",
+      "0.47.1",
     );
   });
 
-  it("declares gatoFormat 26 in gato/gato.json and in .gato/state.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(26);
-    expect(json(".gato/state.json").gatoFormat).toBe(26);
+  it("declares gatoFormat 27 in gato/gato.json and in .gato/state.json", () => {
+    expect(json("gato/gato.json").gatoFormat).toBe(27);
+    expect(json(".gato/state.json").gatoFormat).toBe(27);
   });
 
   it("records the new module versions in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.91.3");
-    expect(modules.jobs.version).toBe("0.15.9");
+    expect(modules.core.version).toBe("0.101.0");
+    expect(modules.jobs.version).toBe("0.15.12");
   });
 
   it("leaves the unrelated modules on their versions", () => {
-    expect(json("gato/modules/legal.json").version).toBe("0.3.2");
+    expect(json("gato/modules/legal.json").version).toBe("0.3.3");
   });
 });

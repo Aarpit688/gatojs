@@ -1,7 +1,7 @@
 {
-  "gatoVersion": "0.137.3",
+  "gatoVersion": "0.146.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 26,
+  "gatoFormat": 27,
   "project": {
     "name": "Gato Project",
     "slug": "gato-project"
@@ -13,13 +13,13 @@
   "defaultLocale": "pl",
   "modules": {
     "api-keys": {
-      "version": "0.10.3",
+      "version": "0.10.4",
       "manifest": {
         "name": "api-keys",
-        "version": "0.10.3",
+        "version": "0.10.4",
         "description": "Organization API keys: ApiKey model, peppered secret and scopes",
         "requires": [],
-        "requiresCore": ">=0.83.0",
+        "requiresCore": ">=0.92.0",
         "files": [
           "prisma/schema/api-keys.prisma",
           "src/features/api-keys/**",
@@ -62,13 +62,13 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.13.1",
+      "version": "0.14.1",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.13.1",
+        "version": "0.14.1",
         "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
-        "requiresCore": ">=0.89.0",
+        "requiresCore": ">=0.92.0",
         "files": [
           "prisma/schema/audit-logs.prisma",
           "src/features/audit-logs/**",
@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.91.3",
+      "version": "0.101.0",
       "manifest": {
         "name": "core",
-        "version": "0.91.3",
+        "version": "0.101.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -136,6 +136,7 @@
           ".gitignore",
           ".husky/**",
           ".lintstagedrc.json",
+          ".npmrc",
           ".nvmrc",
           ".prettierignore",
           ".prettierrc",
@@ -179,11 +180,6 @@
           "src/__tests__/color-scheme-css.test.ts",
           "src/__tests__/docker-publish-worker.test.ts",
           "src/__tests__/env-example.test.ts",
-          "src/__tests__/env-example-impersonation-seconds.test.ts",
-          "src/__tests__/env-example-mail-max-message-bytes.test.ts",
-          "src/__tests__/env-example-call-log-retention-days.test.ts",
-          "src/__tests__/env-example-logging.test.ts",
-          "src/__tests__/env-example-social-providers.test.ts",
           "src/__tests__/instrumentation-social-providers.test.ts",
           "src/__tests__/instrumentation-auth-startup-checks.test.ts",
           "src/__tests__/eslint-error-name.test.ts",
@@ -201,6 +197,8 @@
           "src/__tests__/proxy-matcher.test.ts",
           "src/__tests__/server-entrypoints-guard.test.ts",
           "src/__tests__/command-events-guard.test.ts",
+          "src/__tests__/theme-contrast-rendered.test.tsx",
+          "src/__tests__/theme-contrast.test.ts",
           "src/__tests__/theme-css.test.ts",
           "src/__tests__/vitest-setup.test.ts",
           "src/app/*",
@@ -217,7 +215,15 @@
           "src/app/[locale]/(app)/dashboard/**",
           "src/app/[locale]/(app)/organization/**",
           "src/app/[locale]/(app)/users/**",
-          "src/app/[locale]/(auth)/**",
+          "src/app/[locale]/(auth)/*",
+          "src/app/[locale]/(auth)/__tests__/**",
+          "src/app/[locale]/(auth)/forgot-password/**",
+          "src/app/[locale]/(auth)/magic-link/**",
+          "src/app/[locale]/(auth)/reset-password/**",
+          "src/app/[locale]/(auth)/set-password/**",
+          "src/app/[locale]/(auth)/sign-in/**",
+          "src/app/[locale]/(auth)/sign-up/**",
+          "src/app/[locale]/(auth)/two-factor/**",
           "src/app/[locale]/accept-invitation/**",
           "src/app/[locale]/gato-devtools/**",
           "src/app/[locale]/no-organization/**",
@@ -281,7 +287,7 @@
           "tailwind-merge": "^3.7.3",
           "tw-animate-css": "^1.5.0",
           "uqr": "^0.1.3",
-          "zod": "^4.3.6"
+          "zod": "^4.6.6"
         },
         "devDependencies": {
           "@commitlint/cli": "^19.8.1",
@@ -373,13 +379,13 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.15.9",
+      "version": "0.15.12",
       "manifest": {
         "name": "jobs",
-        "version": "0.15.9",
+        "version": "0.15.12",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
-        "requiresCore": ">=0.91.2",
+        "requiresCore": ">=0.99.0",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
@@ -486,10 +492,10 @@
       "files": {}
     },
     "legal": {
-      "version": "0.3.2",
+      "version": "0.3.3",
       "manifest": {
         "name": "legal",
-        "version": "0.3.2",
+        "version": "0.3.3",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
         "requiresCore": ">=0.91.2",
@@ -585,6 +591,84 @@
       },
       "files": {}
     },
+    "mcp": {
+      "version": "0.1.2",
+      "manifest": {
+        "name": "mcp",
+        "version": "0.1.2",
+        "description": "OAuth authorization server that lets AI apps connect to the app over MCP",
+        "requires": [],
+        "requiresCore": ">=0.99.0",
+        "files": [
+          "prisma/schema/mcp.prisma",
+          "src/app/[locale]/(auth)/oauth/**",
+          "src/app/.well-known/oauth-authorization-server/**",
+          "src/app/.well-known/oauth-protected-resource/**",
+          "src/app/api/mcp/**",
+          "src/features/mcp/**"
+        ],
+        "dependencies": {
+          "@better-auth/core": "1.7.31",
+          "@better-auth/mcp": "1.7.31",
+          "@better-auth/oauth-provider": "1.7.31",
+          "@modelcontextprotocol/server": "2.4.0"
+        },
+        "devDependencies": {},
+        "env": [
+          {
+            "name": "MCP_ALLOWED_ORIGINS",
+            "example": "",
+            "required": false
+          },
+          {
+            "name": "MCP_RATE_LIMIT_PER_MINUTE",
+            "example": "120",
+            "required": false
+          }
+        ],
+        "schemaRelations": [
+          {
+            "model": "User",
+            "field": "oauthClients OauthClient[]"
+          },
+          {
+            "model": "User",
+            "field": "oauthRefreshTokens OauthRefreshToken[]"
+          },
+          {
+            "model": "User",
+            "field": "oauthAccessTokens OauthAccessToken[]"
+          },
+          {
+            "model": "User",
+            "field": "oauthConsents OauthConsent[]"
+          },
+          {
+            "model": "User",
+            "field": "mcpConnectSelections McpConnectSelection[]"
+          },
+          {
+            "model": "Organization",
+            "field": "mcpConnectSelections McpConnectSelection[]"
+          },
+          {
+            "model": "User",
+            "field": "mcpGrantActivities McpGrantActivity[]"
+          },
+          {
+            "model": "Organization",
+            "field": "mcpGrantActivities McpGrantActivity[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
     "numbering": {
       "version": "0.1.0",
       "manifest": {
@@ -616,21 +700,23 @@
       "files": {}
     },
     "storage": {
-      "version": "0.3.5",
+      "version": "0.4.1",
       "manifest": {
         "name": "storage",
-        "version": "0.3.5",
+        "version": "0.4.1",
         "description": "Object storage for other modules: local disk or S3, no UI",
         "requires": [],
-        "requiresCore": ">=0.66.0",
+        "requiresCore": ">=0.93.0",
         "files": [
           "src/features/storage/**",
+          "src/app/api/storage/**",
           "docker/storage.compose.yml",
           "docker/storage.selfhost.compose.yml",
           "ci/storage.integration-steps.yml"
         ],
         "dependencies": {
-          "@aws-sdk/client-s3": "^3.1194.0"
+          "@aws-sdk/client-s3": "^3.1194.0",
+          "@aws-sdk/s3-request-presigner": "^3.1194.0"
         },
         "devDependencies": {},
         "env": [
@@ -696,15 +782,15 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.12.1",
+      "version": "0.14.2",
       "manifest": {
         "name": "uploads",
-        "version": "0.12.1",
-        "description": "Organization files on disk or in S3 storage",
+        "version": "0.14.2",
+        "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
         "requires": [
           "storage"
         ],
-        "requiresCore": ">=0.81.0",
+        "requiresCore": ">=0.93.0",
         "files": [
           "prisma/schema/uploads.prisma",
           "src/features/uploads/**",
@@ -736,16 +822,16 @@
       "files": {}
     },
     "webhooks": {
-      "version": "0.1.4",
+      "version": "0.1.7",
       "manifest": {
         "name": "webhooks",
-        "version": "0.1.4",
+        "version": "0.1.7",
         "description": "Outbound webhooks: organization endpoints with sealed signing secrets that receive selected events",
         "requires": [
           "jobs",
           "encryption"
         ],
-        "requiresCore": ">=0.83.0",
+        "requiresCore": ">=0.99.0",
         "files": [
           "prisma/schema/webhooks.prisma",
           "src/features/webhooks/**",
@@ -778,6 +864,40 @@
           {
             "model": "Organization",
             "field": "webhookAttempts WebhookAttempt[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
+    "workflows": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "workflows",
+        "version": "0.1.0",
+        "description": "Statuses and transitions of a record, described in code, with a history of every change",
+        "requires": [],
+        "requiresCore": ">=0.99.9",
+        "files": [
+          "prisma/schema/workflows.prisma",
+          "src/features/workflows/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [
+          {
+            "model": "Organization",
+            "field": "statusChanges StatusChange[]"
+          },
+          {
+            "model": "User",
+            "field": "statusChanges StatusChange[]"
           }
         ],
         "compose": null,

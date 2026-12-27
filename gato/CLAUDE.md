@@ -43,12 +43,17 @@
 - **Kolejność:** gdy zmieniają się oba, najpierw `gato-cli` (tag, publikacja, zatwierdzenie na npmjs.com), dopiero potem
   `create-gato-app`. Workflow odmawia publikacji `create-gato-app`, dopóki przypięta wersja `gato-cli` nie jest dostępna
   w rejestrze.
+- **Wydanie GatoJS czeka na oba pakiety** ([ADR-119](../docs/adrs/119-a-gatojs-release-waits-until-its-packages-are-on-npm.md)):
+  merge → tagi → zatwierdzenia na npmjs.com → GatoJS wydaje się samo. Dopóki npm nie ma wersji `gato-cli`
+  i `create-gato-app` z `main`, `release.yml` nie wydaje niczego, także pilnych poprawek; ostrzeżenie „Release held”
+  w runie podaje brakujące tagi. Sprawdza ponownie co 15 minut, a od razu po „Run workflow”. Wyjście z blokady:
+  zatwierdź pakiet albo cofnij zmianę jego wersji.
 - **Staged publishing** (konto Patryka): publikacja czeka na zatwierdzenie na npmjs.com, a do tego czasu rejestr serwuje
   tylko zaślepkę `0.0.0-stage`. Runbook wydania:
   1. Push tagu → job `publish` publikuje wersję (staged).
   2. Patryk zatwierdza ją na npmjs.com: menu profilu → „Staged Packages”
      (`https://www.npmjs.com/settings/<login>/staged-packages`) → wersja → „Approve”. Albo w terminalu z npm 11:
-     `npx npm@11 stage approve <staged-id>` (id jest w logu joba `publish`: „staged with id …”). Wersja zatwierdzona
+     `npx --yes npm@11 stage approve <staged-id>` (id jest w logu joba `publish`: „staged with id …”). Wersja zatwierdzona
      w przeglądarce znika z listy, więc `stage approve` zwraca potem 404.
      Zaraz po publikacji npm automatycznie sprawdza paczkę (żółta ramka „Validating”, przycisk „Approve”
      nieaktywny); zatwierdzenie jest możliwe dopiero po kilku minutach.
@@ -77,6 +82,9 @@
 - Plik, który projekt dostaje raz i potem zmienia jak własny (`README.md`, `src/theme.css`), to wpis w `seedFiles`
   w `gato/gato.json` (hash `"seed"`: `gato update`, `doctor --files` i hook `protect-gato-files.mjs` go pomijają), nigdy wyjątek
   w ochronie plików. Plik nadal potrzebuje właściciela w `files` modułu.
+- Projects edit `.env.example` and `.env.selfhost.example` (`managedFiles`, [ADR-31](../docs/adrs/31-file-hashes-ignore-region-content-and-generated-files-have-no-owner.md)). Do not add a new variable
+  directly next to `MULTI_ORG` or `AUTH_PUBLIC_SIGNUP`, which projects change most often: `gato update` reports a change on a neighbouring
+  line as a merge conflict. A test that pins a shipped value goes to `scripts/gato/__tests__/`, never to a test that projects get.
 - Moduł GatoJS nie zmienia plików rdzenia w swoich commitach. Zmianę rdzenia, której moduł wymaga (szew w `src/shared/`,
   `src/test/integration/setup-env.ts`, `e2e/env.ts`, `mutation-gate.json`, `stryker.integration.config.json`), rób
   osobnym commitem z podbiciem `version` w `gato/modules/core.json`; projekt dostaje ją z rdzeniem także bez modułu.
@@ -111,10 +119,13 @@
   zostawia stos, `--image`/`--tools-image` używają gotowych obrazów. CI: `.github/workflows/egress-check.yml` na PR-ach,
   które zmieniają `Dockerfile`, `docker-compose.selfhost.yml`, `.env.selfhost.example`, mailer, `src/features/uploads/**`,
   `packages/env/**`, `package-lock.json` albo sam check, oraz ręcznie (`workflow_dispatch`); dwie nogi: `local` i `s3`.
+- Przykład usługi `gato/examples/service/` (Python, FastAPI): pliki, które przewodnik „external backend” każe skopiować.
+  Testy: `npm run test:python --prefix gato/examples/service` i `npm run test:client --prefix gato/examples/service`
+  (potrzebne `uv`; job `service-example` w `gatojs.yml`). Po zmianie plików zaktualizuj przewodnik w `gatojs-docs`.
 - Fixture modułu projektu (`packages/gato-cli/src/__tests__/fixtures/project-module/`) jest używane przez `assemble`; zmiana kontraktu `projectModules` wymaga jego aktualizacji.
 - Fixture `invoices` (`packages/gato-cli/src/__tests__/fixtures/invoices-module/`, manifest w `manifest.json`) to test kontraktu punktów rozszerzeń: `assemble` dla kombinacji `uploads` i `all` kopiuje go do projektu, uruchamia `generate`, migrację, `doctor --files` (bez zmienionych plików Gato), testy jednostkowe i integracyjne fixture'u oraz `build`. Zmiana albo usunięcie klucza `stable`, którego używa (`dashboard.sections`, `uploads.delete`, `organizations.member-removed`, `dashboard.home`), wymaga aktualizacji fixture'u w tym samym PR.
 - Fixture `people` (`packages/gato-cli/src/__tests__/fixtures/people-module/`) adds one `users.table.columns` column and one `users.table.row-actions` action; `scripts/gato/ci/assemble-fixtures.sh` copies it into a generated project and runs its test there. Update it when either slot, its props or the props of `UsersManager` change.
-- Wydanie robi semantic-release (`.github/workflows/release.yml`, paczka `gato/release/`, [ADR-54](../docs/adrs/54-kit-releases-are-cut-by-semantic-release.md)) z Conventional Commits przy każdym pushu na `main`: `feat` → minor, `fix`/`perf` → patch, breaking poniżej 1.0 → minor, `[no release]` w temacie → bez wydania. Zapisuje wersję w `gato/gato.json`, uruchamia `state sync`, commituje `chore(release): <wersja> [skip ci]` i ustawia tag `v<wersja>` na tym commicie.
+- Wydanie robi semantic-release (`.github/workflows/release.yml`, paczka `gato/release/`, [ADR-54](../docs/adrs/54-kit-releases-are-cut-by-semantic-release.md)) z Conventional Commits przy pushu na `main`, gdy npm ma już wersje obu pakietów (sprawdza `gato/release/npm-ready.mjs`, [ADR-119](../docs/adrs/119-a-gatojs-release-waits-until-its-packages-are-on-npm.md)): `feat` → minor, `fix`/`perf` → patch, breaking poniżej 1.0 → minor, `[no release]` w temacie → bez wydania. Zapisuje wersję w `gato/gato.json`, uruchamia `state sync`, commituje `chore(release): <wersja> [skip ci]` i ustawia tag `v<wersja>` na tym commicie.
 - Po wydaniu `release.yml` wywołuje `.github/workflows/docker-publish.yml` (`workflow_call`) z wydaną wersją i publikuje obraz `ghcr.io/webamigos/gatojs` (`X.Y.Z`, `X.Y`, `latest`); sam tag `v<wersja>` niczego nie uruchamia, bo wskazuje commit `[skip ci]` ([ADR-67](../docs/adrs/67-projects-publish-their-own-multi-arch-image.md)).
 - `version` w `gato/gato.json` (i `gatoVersion` w `.gato/state.json`) zmienia tylko wydanie; nie edytuj ich ręcznie. `version` zmienionych modułów w `gato/modules/*.json` podbijasz ręcznie, potem `npx gato state sync`.
 - Paczka `gato/release/`: `npm ci --prefix gato/release`, testy `npm test --prefix gato/release` (job `release-scripts` w `gatojs.yml`). Nie dodawaj semantic-release do root `package.json`: trafiłby do projektów.

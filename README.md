@@ -29,7 +29,10 @@ npm run dev
 A new project's languages: `npm create gato-app` takes `--locales <codes>` and `--default-locale <code>` (only `en` by default); later `npx gato locales <codes>`.
 Working in the GatoJS repository itself? Run `npm ci` first; `npx gato <command>` then works there too.
 
-One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app).
+One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app). It can also start your own service, see [Start another service with `dev:local`](#start-another-service-with-devlocal).
+In a project without migrations it also creates the first one in `prisma/migrations`: commit this folder.
+When the port of the app (3000) or of the jobs worker (3100) is busy, it takes the next free one for this run and sets `APP_URL` to match, without changing `.env`. A busy port that you chose with `PORT` in the shell, or that a tunnel or proxy in `APP_URL` points to, stops it with an error.
+`npm run dev:local -- --down` stops its containers and keeps the data. `npm run dev:local -- --reset` also deletes the data after a question: it empties `postgres`, `redis`, `minio` and `uploads` in `volumes/`. Files in another `STORAGE_LOCAL_PATH` stay. It stops without deleting when `volumes` or one of these folders is a symbolic link, or when another running container uses them. `--reset --yes` skips the question.
 
 1. `cp .env.example .env` — set `BETTER_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`).
    Do this before `docker compose up -d`, because Compose reads the ports from `.env` (`DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`).
@@ -40,7 +43,10 @@ One command instead of the steps above: `npm run dev:local` (its own Compose pro
    `npm run test:integration` and `npm run test:e2e` read the moved ports from `.env`.
    Integration tests that need Redis run only with `INTEGRATION_REDIS_URL` set; without it they are skipped.
    The variable is read from the shell, not from `.env`: `INTEGRATION_REDIS_URL=redis://localhost:6379/15 npm run test:integration`.
-3. `npx prisma migrate dev --name init` — creates the first migration and the database schema. The project ships without migrations: commit the `prisma/migrations` directory,
+   They run in 4 processes, each with its own copy of the test database (`<name>_test` gives `<name>_1_test`, `<name>_2_test`, …) and its own Redis database.
+   The copies are dropped and created again at the start of every run. `INTEGRATION_WORKERS` (1 to 16, also from the shell) changes the number of processes;
+   the run falls back to one, and prints why, when PostgreSQL has too few free connections (20 for each process) or Redis too few databases.
+3. `npx prisma migrate dev` — applies the migrations in `prisma/migrations` to the database. When the folder has none yet, add `--name init` to create the first one, and commit the folder,
    because `npx prisma migrate deploy` (Railway, the `migrate` service in self-hosting) only applies existing migrations and reports "No pending migrations" without them.
 4. `npm run admin:create -- --email <email>` — creates the administrator and the first organization.
    Without `--password` the password is generated and printed once. Options: `--password`, `--name`, `--org-name`, `--yes`,
@@ -48,6 +54,35 @@ One command instead of the steps above: `npm run dev:local` (its own Compose pro
 5. `npm run dev` — the app on `http://localhost:3000`. Open it at the address from `APP_URL`: `127.0.0.1` is a different origin and sign-in
    then fails with `403 INVALID_ORIGIN`. Emails (invitations, password reset) show up in mailpit.
    The dev console (`Alt+Shift+G`) shows commands, events, permissions, SQL and requests; it runs only in `npm run dev`: on by default with `TARGET_ENV=local`, and `GATO_DEVTOOLS=true` turns it on for any other target except `production`.
+
+### Start another service with `dev:local`
+
+A service in any language starts and stops together with the app when `src/gato.config.ts` names it. A Python example:
+
+```ts
+export default defineGatoConfig({
+  dev: {
+    processes: [
+      {
+        name: "reports",
+        command: "uv",
+        args: ["run", "--env-file", ".env", "uvicorn", "main:app", "--reload"],
+        cwd: "services/reports",
+        portEnv: "UVICORN_PORT",
+        urlEnv: "REPORTS_SERVICE_URL",
+      },
+    ],
+  },
+});
+```
+
+- Add `dev` next to the settings that are already in the file. `cwd` is relative to the project root; a sibling folder such as `../reports` works too.
+- `dev:local` picks a free port from 4100 and gives it to the service in `portEnv`. The app and the worker get `http://localhost:<port>` in `urlEnv`.
+- The service gets the environment of your shell, without `PORT`, and nothing from the app's `.env`. Its secrets come from its own env file (here `services/reports/.env`, read by `uv`) or from the shell.
+- `command` and `args` run without a shell: no `&&`, `$VARIABLE` or `*`.
+- When one process ends, or on Ctrl+C, all of them stop. A second Ctrl+C stops them at once.
+- Only `dev:local` reads `dev`; `npm run dev`, the build and production ignore it.
+- It does not work on native Windows (use WSL2), or for a program that moves itself to the background.
 
 ### Without Docker
 
@@ -100,10 +135,24 @@ Module variables are appended by `gato generate` in the `# gato:modules:start/en
 
 ```bash
 npm run verify        # lint, typecheck, tests, build, turbo (the `test`, `typecheck` and `lint` tasks in workspaces; does nothing without packages), hook tests and `gato doctor --files`
-npm test              # Vitest
+npm test              # Vitest: your tests, the GatoJS checks of your code, and the tests next to changed GatoJS files
+npm run test:all      # Vitest: every test, also those of GatoJS
+npm run test:integration      # the same choice as npm test, on a real PostgreSQL
+npm run test:integration:all  # every integration test
 npm run test:e2e      # build + Playwright (needs docker compose up -d)
 npx gato generate     # refresh the files generated by gato
 ```
+
+### Which tests run
+
+GatoJS runs its own tests before a release, so `npm test`, `npm run verify` and `npm run test:integration` leave out the tests of GatoJS code that you did not change.
+The GatoJS tests that check your code always run: `src/__tests__` and every `*.project.test.ts`.
+When you change or eject a GatoJS file, the tests of its feature run again. The last line of a run says how many test files were left out.
+
+- A changed GatoJS file outside `src/`, `scripts/`, `packages/` and `e2e/`, for example a Prisma schema, brings no tests back: run `npm run test:all` after such a change.
+- Run `npm run test:all` after `npx gato update` and after a dependency upgrade. `ci.yml` does it on its own when the GatoJS version or `package-lock.json` changes.
+- A path always works: `npm test -- src/features/users` or `npx vitest run src/features/users`.
+- `GATO_ALL_TESTS=true` makes `npm test`, `npm run verify` and `npm run test:integration` run every test.
 
 ### E2E
 
@@ -159,7 +208,7 @@ More in the [Railway guide](https://docs.gatojs.com/deployment/railway).
 
 ```bash
 npx gato list                       # installed modules and those available in GatoJS
-npx gato add <module>               # add a module from GatoJS
+npx gato add <module>               # add a module from GatoJS; several at once: npx gato add uploads webhooks
 npx gato remove <module> [--force]  # remove a module (--force: also locally changed files)
 ```
 

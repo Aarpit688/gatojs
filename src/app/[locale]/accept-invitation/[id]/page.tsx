@@ -1,11 +1,14 @@
 import { headers } from "next/headers";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Link } from "@/i18n/routing";
+import { Link, redirect } from "@/i18n/routing";
 import { readInvitationLinkValue } from "@/shared/lib/auth/invitation-link-value";
+import { homePath } from "@/shared/lib/app/home-path";
 import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { AcceptInvitationButton } from "@/features/organizations/components/accept-invitation-button";
+import { hasJoinedByInvitation } from "@/features/organizations/services/queries/get-joined-invitation-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { cn } from "@/shared/lib/utils";
 
 interface AcceptInvitationPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -52,7 +55,7 @@ export default async function AcceptInvitationPage({
               {signUpOffered && (
                 <Link
                   href={signUpHref}
-                  className={buttonVariants({ variant: "outline" })}
+                  className={cn(buttonVariants({ variant: "outline" }))}
                 >
                   {t("accept-sign-up")}
                 </Link>
@@ -62,6 +65,15 @@ export default async function AcceptInvitationPage({
         </Card>
       </div>
     );
+  }
+
+  const joined = await hasJoinedByInvitation({
+    linkValue: id,
+    userId: session.user.id,
+    email: session.user.email,
+  });
+  if (joined) {
+    redirect({ href: homePath(), locale });
   }
 
   return (

@@ -449,6 +449,28 @@ describe("shipped module manifests", () => {
         ],
       ],
       [
+        "mcp",
+        [
+          { model: "User", field: "oauthClients OauthClient[]" },
+          { model: "User", field: "oauthRefreshTokens OauthRefreshToken[]" },
+          { model: "User", field: "oauthAccessTokens OauthAccessToken[]" },
+          { model: "User", field: "oauthConsents OauthConsent[]" },
+          {
+            model: "User",
+            field: "mcpConnectSelections McpConnectSelection[]",
+          },
+          {
+            model: "Organization",
+            field: "mcpConnectSelections McpConnectSelection[]",
+          },
+          { model: "User", field: "mcpGrantActivities McpGrantActivity[]" },
+          {
+            model: "Organization",
+            field: "mcpGrantActivities McpGrantActivity[]",
+          },
+        ],
+      ],
+      [
         "numbering",
         [
           {
@@ -482,6 +504,13 @@ describe("shipped module manifests", () => {
             field: "webhookDeliveries WebhookDelivery[]",
           },
           { model: "Organization", field: "webhookAttempts WebhookAttempt[]" },
+        ],
+      ],
+      [
+        "workflows",
+        [
+          { model: "Organization", field: "statusChanges StatusChange[]" },
+          { model: "User", field: "statusChanges StatusChange[]" },
         ],
       ],
     ]);

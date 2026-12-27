@@ -33,7 +33,7 @@ export function usage(): string {
     "",
     "Commands:",
     `  npx gato-cli@latest create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
-    `  ${GATO_COMMAND} add <module> [--source <path|url>] [--no-install]`,
+    `  ${GATO_COMMAND} add <module...> [--source <path|url>] [--no-install]`,
     `  ${GATO_COMMAND} remove <module> [--force] [--no-install]`,
     `  ${GATO_COMMAND} list [--source <path|url>]`,
     `  ${GATO_COMMAND} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
@@ -44,9 +44,10 @@ export function usage(): string {
     `  ${GATO_COMMAND} new page <feature> <path> [--query <name>]`,
     `  ${GATO_COMMAND} new query <feature> <name> [--kind list|get] [--model <Name>]`,
     `  ${GATO_COMMAND} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]`,
+    `  ${GATO_COMMAND} new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]`,
     `  ${GATO_COMMAND} locales [<codes>] [--default <code>]`,
     `  ${GATO_COMMAND} locales fill <code>`,
-    `  ${GATO_COMMAND} doctor --files | --jobs | --agents`,
+    `  ${GATO_COMMAND} doctor [--files | --jobs | --agents]`,
     `  ${GATO_COMMAND} eject <file> --reason "<why>"`,
     `  ${GATO_COMMAND} eject --undo <file> [--source <path|url>]`,
     `  ${GATO_COMMAND} state sync`,
@@ -111,7 +112,7 @@ export function runnableCommands(
   }
   return text.replace(
     /npx gato(?![\w-])/g,
-    project.bundlePresent ? "npm run gato --" : "npx gato-cli@latest",
+    project.bundlePresent ? "npm run gato --" : "npx --yes gato-cli@latest",
   );
 }
 

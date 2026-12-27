@@ -11,7 +11,7 @@ Thanks for your interest. GatoJS is a Next.js starter kit: a working application
 3. `npm run dev:local` creates `.env`, starts the stack in its own Compose project on free ports, applies the schema, and starts the app (plus the worker when `jobs` is installed). If `npm run dev` finds no database, it prints a hint to use `dev:local`.
 4. In a second terminal: `npm run admin:create -- --email you@example.com --role superadmin` (the password is printed once).
 5. Open the URLs the command prints: the app, Mailpit UI and, with `jobs`, the jobs admin.
-6. `npm run dev:local -- --down` stops the containers (data kept); `npm run dev:local -- --reset` deletes the local data after confirmation.
+6. `npm run dev:local -- --down` stops the containers (data kept); `npm run dev:local -- --reset` also deletes the local data after confirmation (`--yes` skips the question): it empties `postgres`, `redis`, `minio` and `uploads` in `volumes/`. It stops without deleting when `volumes` or one of these folders is a symbolic link, or when another running container uses them (for example one started with plain `docker compose up -d`).
 
 The getting-started guide is https://docs.gatojs.com/quickstart.
 
@@ -28,6 +28,7 @@ The getting-started guide is https://docs.gatojs.com/quickstart.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) with a lowercase subject (`feat(core): …`, `fix(uploads): …`). Husky runs lint-staged and commitlint.
 - Run `npm run verify` before you open the pull request. For changes in `packages/gato-cli`, also `npm run verify --prefix packages/gato-cli`; for `packages/create-gato-app`, `npm run verify --prefix packages/create-gato-app`.
 - Add tests for every behaviour you change. A bug fix comes with a test that fails without the fix. Expected values are literals or come from a spec, never from the code under test.
+- A project runs only a part of the GatoJS tests. Name a test `<name>.project.test.ts` (or `.project.integration.test.ts`) when its result depends on what a project writes, such as its modules, jobs or configuration: then it always runs there.
 - Data access, auth, organizations and roles are covered by a mutation gate (`npm run test:mutation:task -- <files>`, `npm run test:mutation:gate`). Surviving mutants need a test or a justified `allowed` entry, which a maintainer approves. To tighten the gate in small steps, run `npx tsx scripts/gato/ratchet.ts` (skill `.agents/skills/gato-ratchet/SKILL.md`).
 - Changes to GatoJS files bump the owning module's `version` in `gato/modules/<module>.json`, followed by `npx gato state sync`.
 

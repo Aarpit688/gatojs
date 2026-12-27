@@ -26,6 +26,7 @@ npx gato new model <x> <Name> [--table <name>]
 npx gato new query <x> <name> [--kind list|get] [--model <Name>]
 npx gato new command <x> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]
 npx gato new page <x> <path> [--query <name>]
+npx gato new mcp-tool <x> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]
 ```
 
 - `--dry-run` prints the plan (files to create, files to edit, refusals) and writes nothing; run it first.
@@ -40,11 +41,13 @@ What each command writes:
 - `new query`: `src/features/<x>/services/queries/<name>-query.ts` guarded by `requireModuleAccess("<x>")`, filtered by `organizationId`, and the row type in `contracts/`.
 - `new command`: `src/features/<x>/services/commands/<name>-command.ts` with `"use server"`: a command built with `defineCommand` and exported through `runCommand`, registered in the `commands` array of `module.ts` and in `extension-points.json`, with a Zod schema in `contracts/` and the error messages in every locale file. It declares and emits an event after the write (`<x>.created`, or `<x>.<model>-created` when the model is not the feature's own entity) with its schema in `src/features/<x>/events.ts`; add the fields a subscriber needs. `--event <x>.<name>` overrides the name; `--kind custom` gets an event only with `--event`. A command that writes and emits no event fails `src/__tests__/command-events-guard.test.ts`; a write that is not a domain change gets an entry with a reason in `command-events.project.json` (`{ "commandsWithoutEvents": { "<command key>": "<reason>" } }`).
 - `new page`: `src/app/[locale]/(app)/<path>/page.tsx` for a route inside the feature, with the heading message in every locale file; `--query` binds it to an existing query.
-- No command writes tests. Each report lists the tests to write (an isolation test for a query or a command, a page test); they come from `test-writer`, below. Generated messages are placeholders in every locale; the report lists the keys under `toTranslate` for you to translate.
+- `new mcp-tool`: a read-only tool for AI apps, `<x>.<name>`, in `src/features/<x>/mcp-tools.ts` and in `extension-points.json`, with a new query `<name>-query.ts` (a list takes `limit` and `offset`; `--kind get` takes an `id`); then `gato generate`. `--query <name>` uses an existing query with the parameters `()`, `(limit: number)`, `(limit: number, offset: number)` or `(id: string)` instead; the tool then returns only `id`. Edit the title, the description and the output fields: an AI app reads everything `output` lists. Without `--permission <key>` every member can use the tool; with it, call `requirePermission("<key>")` in the query too. AI apps reach the tools when the project has the `mcp` module (`npx gato add mcp`); the rules are in the skill `gato-extend`.
+- No command writes tests. Each report lists the tests to write (an isolation test for a query, a command or an MCP tool, a page test, a unit test); they come from `test-writer`, below. Generated messages are placeholders in every locale; the report lists the keys under `toTranslate` for you to translate.
 
 Then the hand-written steps, which the commands do not replace:
 
 1. **Directory and definition:** `src/features/<x>/module.ts` with `export default defineModule({...})`, strings in `src/features/<x>/i18n/<locale>.json` for every language in `locales` in `.gato/state.json`. Optionally `src/features/<x>/env.ts` (`envSchema`), `src/features/<x>/auth.ts`, `src/features/<x>/auth-client.ts`, `src/features/<x>/mail-transport.ts` (a mail provider: `defineMailTransport`, see the `gato-extend` skill), `src/features/<x>/signup.ts` (client-safe `defineSignupFields([...])`: fields and consents on the sign-up form) and `src/features/<x>/signup.server.ts` (`defineSignupHandler`: stores the module's own values after the user is created; worker-safe, no Next or React).
+   `auth.ts` exports one better-auth plugin as `authPlugin`, or several as the array `authPlugins`, added in the array's order; `npx gato generate` refuses a file that exports both names.
    A module that cannot work without another one names it in `requires: ["jobs"]`, in `module.ts` and in the manifest: `module.ts` stops the start when `src/gato.config.ts` disables the needed module, the manifest of a GatoJS module makes `gato add` install it, and a project manifest is refused while it is not installed.
 2. **`projectModules` entry:** the key equals `manifest.name`, `files` has the pattern `src/features/<x>/**`. Without the entry `npx gato generate` prints `No changes` and the feature does not reach the registry.
 3. `npx gato generate`. Don't fix generated files or `gato:*` regions by hand.
@@ -76,6 +79,15 @@ A module sends mail through `sendEmail` from `@/shared/lib/mail` and never touch
    The exception is a mail transport (`mail-transport.ts`): it imports its vendor SDK, `defineMailTransport` and `MailTransportError`, and `buildRawMailMessage` when the provider wants raw MIME, all from `@/shared/lib/mail`; never `nodemailer`.
 
 Works the same from a command, a subscriber and a job handler (it is worker-safe).
+
+## Store files
+
+Import only `@/features/storage/api` and list `storage` in the `requires` of the module. Every call takes a scope (`organizationScope(context)`), and the namespace of a key is the key of your module.
+
+- **Large files:** write with `putObjectStream`, read with `openObject`. A route checks access first and then answers with `await streamToCaller(stored, request.signal)`; never return `stored.body` directly, because a slow caller would hold the connection to the storage.
+- **Links for a service:** `createReadLink` and `createWriteLink` open one object to a server, for 15 minutes by default and 6 hours at most. Create them in a job or a command and send them only in the signed body of a service call. Never log a link or put it in a job payload, an audit entry or a page. A link cannot be revoked.
+- **Size of a written object:** `s3` does not enforce `maxBytes`. After the service has written, the job reads `objectSize(scope, key)` and deletes an object that is too large.
+- **Deleting too early:** a deleted object can be written again with the same link until its `expiresAt`. Use a new key for every link, and delete a refused object again after `expiresAt`.
 
 ## A list page
 
@@ -172,6 +184,71 @@ A number such as `REQ/12/01/2027` comes from the `numbering` module (`npx gato a
 
 5. **UI:** `previewNextNumber` reserves nothing, so say that the number can change until the record is saved. Sort the list by `createdAt`, not by the number.
 6. **Tests:** two organizations both get number 1; 20 saves at once give 1 to 20; a failed save leaves the counter alone; a typed number without the permission, and one that is taken.
+
+## A record with a status
+
+Statuses with rules (who may approve, from which status, with what reason) and a history come from the `workflows` module (`npx gato add workflows`, then a migration). Why it works this way: ADR-118.
+
+1. **Requires:** `requires: ["workflows"]` in `module.ts` and in the manifest. Declare a permission for each kind of transition.
+2. **Model:** a text field or an enum, `status String @default("draft")`, and `@@index([organizationId, status])`. Ids are `uuid`.
+3. **Definition**, in `src/features/<x>/<x>-workflow.ts`:
+
+   ```ts
+   import { defineWorkflow } from "@/features/workflows/define-workflow";
+
+   export const requestWorkflow = defineWorkflow({
+     key: "requests.request",
+     model: "Request",
+     field: "status",
+     initial: "draft",
+     statuses: {
+       draft: { labelKey: "status-draft", badge: "secondary" },
+       approved: { labelKey: "status-approved", badge: "success" },
+     },
+     transitions: {
+       approve: {
+         from: ["draft"],
+         to: "approved",
+         permission: "requests.approve",
+         labelKey: "transition-approve",
+         refuse: (request, { userId }) =>
+           userId !== null && request.createdById === userId
+             ? "requests.own-request"
+             : null,
+       },
+     },
+   });
+   ```
+
+   - The part of `key` before the dot is the key of your module. A mistake there gives a 404 in `StatusHistory`.
+   - `refuse` returns an error code of your module or `null`. It has no side effects: the page calls it too. It sees the current record with the old status. When it needs the date of the last change, name that field `updatedAt`: another `@updatedAt` field shows the time of this change.
+   - More options: `reason: "required"` or `"optional"`, `destructive`, `blockedWhenImpersonating`, and `onTransition(tx, change, { organizationId, actorUserId })` for writes that must succeed together with the status.
+
+4. **Event:** `"requests.request-transitioned": statusTransitionEvent` in `events.ts`, from `@/features/workflows/contracts/transition.schemas`. It has no reason, because a reason can hold personal data.
+5. **Commands**, with functions from `@/features/workflows/api`:
+   - Create: after the insert, `await startWorkflow(tx, requestWorkflow, context, id)` with the same `tx`. Do the same for an import.
+   - Change the status: `input: transitionInputSchema`, no `permission` on the command, and return the result of the engine:
+
+     ```ts
+     run: (input, context, emit) =>
+       runTransition(requestWorkflow, context, input, (tx, change) =>
+         emit("requests.request-transitioned", change, { tx }),
+       ),
+     ```
+
+   - Change more than the status at once: `applyTransition(tx, …)` in your own transaction, `emit` with this `tx`, and `auditTransition(requestWorkflow, context, change)` after the commit.
+   - Delete: in one transaction delete the record first, then call `deleteStatusHistory(tx, requestWorkflow, context, id)`.
+   - Never write the status with Prisma: it skips the rules and the history.
+
+6. **Job:** `runSystemTransition(requestWorkflow, ctx, input, (tx, change) => emitEvent(ctx, "requests.request-transitioned", change, { tx }))`. The callback must return the result of `emitEvent`. A `runTransition` callback that uses `emitEvent` returns it too: there the types do not check it, and without it normal subscribers do not run. No permission is checked, so the command that enqueues the job checks it. A refusal is a thrown `DomainError`: catch it, because a job can run twice.
+7. **UI**, from `@/features/workflows/server` and `@/features/workflows/components/`:
+   - On the server, for each row: `statusView(views, row.status)` with `views` from `getStatusViews(requestWorkflow)`, and `availableTransitions(requestWorkflow, context, row)` with the whole record. Pass the results and only the fields that the page shows to the client.
+   - `StatusBadge`, `TransitionActions` (`recordLabel` with the number or the name of the record) and `StatusHistory`.
+   - When a change can take the row off a list (a status filter), give `rowMayLeave` from `useRowFocus(ids)` to `RowMayLeaveProvider` (`@/shared/hooks/use-row-focus`) around the table, and the focus moves to the next row.
+   - Everyone with access to the module can read the history and its reasons. When some records are hidden from some members, check the record first.
+8. **Tests:** a person without the permission, `refuse`, two changes at once, a record of another organization, the delete command, and `missingWorkflowMessages(requestWorkflow, messages)` from `@/features/workflows/testing` gives `[]` for every locale.
+
+A new label needs only a new text. A new name of a status needs a migration of the record table and of `from_status` and `to_status` in `status_changes`. To retire a status that records still have, set `retired: true`.
 
 ## Extending the user
 

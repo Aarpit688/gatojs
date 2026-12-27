@@ -31,7 +31,7 @@ describe("usage", () => {
 
   it.each([
     "  npx gato-cli@latest create <dir>",
-    "  npx gato add <module>",
+    "  npx gato add <module...>",
     "  npx gato remove <module>",
     "  npx gato list",
     "  npx gato generate",
@@ -39,18 +39,27 @@ describe("usage", () => {
     "  npx gato skills link",
     "  npx gato help",
     "  npx gato version",
-    "  npx gato doctor --files | --jobs",
+    "  npx gato doctor [--files | --jobs | --agents]",
     "  npx gato eject <file> --reason",
     "  npx gato eject --undo <file>",
   ])("lists a line starting with %s", (prefix) => {
     expect(linesOf(usage()).some((line) => line.startsWith(prefix))).toBe(true);
   });
 
+  it("add takes several modules, remove takes one", () => {
+    expect(linesOf(usage())).toContain(
+      "  npx gato add <module...> [--source <path|url>] [--no-install]",
+    );
+    expect(linesOf(usage())).toContain(
+      "  npx gato remove <module> [--force] [--no-install]",
+    );
+  });
+
   it("only create leaves npx gato: every other command line starts with it", () => {
     const commandLines = linesOf(usage()).filter((line) =>
       line.startsWith("  "),
     );
-    expect(commandLines).toHaveLength(21);
+    expect(commandLines).toHaveLength(22);
     expect(
       commandLines.filter((line) => !line.startsWith("  npx gato ")),
     ).toEqual([
@@ -108,7 +117,7 @@ describe("runnableCommands", () => {
     [
       "neither the bin nor the bundle",
       nothing,
-      "run npx gato-cli@latest generate",
+      "run npx --yes gato-cli@latest generate",
     ],
   ])("with %s names a command that runs there", (_name, project, expected) => {
     expect(runnableCommands("run npx gato generate", project)).toBe(expected);
@@ -122,7 +131,7 @@ describe("runnableCommands", () => {
 
   it("replaces every occurrence with the published package", () => {
     expect(runnableCommands("npx gato a\nnpx gato b", nothing)).toBe(
-      "npx gato-cli@latest a\nnpx gato-cli@latest b",
+      "npx --yes gato-cli@latest a\nnpx --yes gato-cli@latest b",
     );
   });
 

@@ -20,6 +20,7 @@ import {
   doctorAgents,
   doctorFiles,
   doctorJobs,
+  doctorJobsHint,
   doctorLocalCli,
 } from "./commands/doctor.js";
 import { eject, undoEjectFromSource } from "./commands/eject.js";
@@ -173,10 +174,10 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "add") {
-    const { module, kit, install } = parseAddArgs(argv.slice(1));
+    const { modules, kit, install } = parseAddArgs(argv.slice(1));
     await addFromSource({
       projectDir,
-      module,
+      modules,
       kitFlag: kit,
       envSource: kitSourceFromEnv(process.env),
       install,
@@ -200,8 +201,9 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === "doctor") {
     const doctorArgs = parseDoctorArgs(argv.slice(1));
+    const withoutFlag = !Object.values(doctorArgs).includes(true);
     let exitCode: 0 | 1 = 0;
-    if (doctorArgs.files) {
+    if (doctorArgs.files || withoutFlag) {
       ({ exitCode } = await doctorFiles({
         projectDir,
         cli: GATO_COMMAND,
@@ -211,7 +213,7 @@ async function main(argv: string[]): Promise<number> {
     if (doctorArgs.jobs) {
       await doctorJobs({ projectDir, log: printLine });
     }
-    if (doctorArgs.agents) {
+    if (doctorArgs.agents || withoutFlag) {
       const agents = await doctorAgents({
         projectDir,
         log: printLine,
@@ -219,6 +221,9 @@ async function main(argv: string[]): Promise<number> {
       exitCode = Math.max(exitCode, agents.exitCode) as 0 | 1;
     }
     await checkLocalCli();
+    if (withoutFlag) {
+      await doctorJobsHint({ projectDir, cli: GATO_COMMAND, log: printLine });
+    }
     return exitCode;
   }
   if (command === "eject") {

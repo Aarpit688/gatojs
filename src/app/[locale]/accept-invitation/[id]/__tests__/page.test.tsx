@@ -55,6 +55,10 @@ vi.mock("@/i18n/routing", () => ({
     </a>
   ),
 }));
+vi.mock(
+  "@/features/organizations/services/queries/get-joined-invitation-query",
+  () => ({ hasJoinedByInvitation: vi.fn(async () => false) }),
+);
 vi.mock("@/features/organizations/components/accept-invitation-button", () => ({
   AcceptInvitationButton: ({ invitationId }: { invitationId: string }) => (
     <button type="button" data-invitation-id={invitationId}>
@@ -111,6 +115,14 @@ describe("accept-invitation page", () => {
       expect(linkHref(/accept-sign-in/)).toBe(
         "/sign-in?next=%2Faccept-invitation%2Finv-1",
       );
+    });
+
+    it("shows the border of the outline sign-up link, which a transparent one would hide", async () => {
+      await renderPage(LINK_VALUE);
+
+      const signUp = screen.getByRole("link", { name: /accept-sign-up/ });
+      expect(signUp).toHaveClass("border-input");
+      expect(signUp).not.toHaveClass("border-transparent");
     });
 
     it("carries the link value to sign-in and to sign-up", async () => {

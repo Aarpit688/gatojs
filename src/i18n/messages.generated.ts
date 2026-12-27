@@ -10,9 +10,11 @@ import type apiKeysPl from "@/features/api-keys/i18n/pl.json";
 import type auditLogsPl from "@/features/audit-logs/i18n/pl.json";
 import type jobsPl from "@/features/jobs/i18n/pl.json";
 import type legalPl from "@/features/legal/i18n/pl.json";
+import type mcpPl from "@/features/mcp/i18n/pl.json";
 import type numberingPl from "@/features/numbering/i18n/pl.json";
 import type uploadsPl from "@/features/uploads/i18n/pl.json";
 import type webhooksPl from "@/features/webhooks/i18n/pl.json";
+import type workflowsPl from "@/features/workflows/i18n/pl.json";
 import type coreEn from "@/app/messages/en.json";
 import type accountEn from "@/features/account/i18n/en.json";
 import type authEn from "@/features/auth/i18n/en.json";
@@ -24,9 +26,11 @@ import type apiKeysEn from "@/features/api-keys/i18n/en.json";
 import type auditLogsEn from "@/features/audit-logs/i18n/en.json";
 import type jobsEn from "@/features/jobs/i18n/en.json";
 import type legalEn from "@/features/legal/i18n/en.json";
+import type mcpEn from "@/features/mcp/i18n/en.json";
 import type numberingEn from "@/features/numbering/i18n/en.json";
 import type uploadsEn from "@/features/uploads/i18n/en.json";
 import type webhooksEn from "@/features/webhooks/i18n/en.json";
+import type workflowsEn from "@/features/workflows/i18n/en.json";
 
 export type GatoMessages = {
   pl: typeof corePl & {
@@ -40,9 +44,11 @@ export type GatoMessages = {
     "audit-logs": typeof auditLogsPl;
     jobs: typeof jobsPl;
     legal: typeof legalPl;
+    mcp: typeof mcpPl;
     numbering: typeof numberingPl;
     uploads: typeof uploadsPl;
     webhooks: typeof webhooksPl;
+    workflows: typeof workflowsPl;
   };
   en: typeof coreEn & {
     account: typeof accountEn;
@@ -55,9 +61,11 @@ export type GatoMessages = {
     "audit-logs": typeof auditLogsEn;
     jobs: typeof jobsEn;
     legal: typeof legalEn;
+    mcp: typeof mcpEn;
     numbering: typeof numberingEn;
     uploads: typeof uploadsEn;
     webhooks: typeof webhooksEn;
+    workflows: typeof workflowsEn;
   };
 };
 export type MessageLocale = keyof GatoMessages;

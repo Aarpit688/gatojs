@@ -56,6 +56,7 @@ import {
 import {
   failDeleteStatement,
   forgetDeletes,
+  HELD_TRANSACTION_MS,
   openGates,
   removedByStatement,
   stopWatchingDeletes,
@@ -113,6 +114,9 @@ async function seedLog(
     status,
     ageInDays,
   );
+  // WHY: deleting a batch is fast, but its cascade to webhook_attempts gets slow when a pooled
+  // connection keeps a plan made while the tables were almost empty.
+  await prisma.$executeRaw`ANALYZE webhook_deliveries, webhook_attempts`;
 }
 
 function deliveriesLeft(
@@ -468,7 +472,7 @@ describe("deleting an endpoint in a race that is played step by step", () => {
           lockedBy = backend?.id;
           await left;
         },
-        { timeout: 40_000 },
+        { timeout: HELD_TRANSACTION_MS },
       ),
     );
 

@@ -14,16 +14,16 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the webhooks manifest", () => {
   const manifest = () => readJson("gato/modules/webhooks.json");
 
-  it("names the module, is at 0.1.3 and requires jobs and encryption", () => {
+  it("names the module, is at 0.1.7 and requires jobs and encryption", () => {
     expect(manifest()).toMatchObject({
       name: "webhooks",
-      version: "0.1.4",
+      version: "0.1.7",
       requires: ["jobs", "encryption"],
     });
   });
 
   it("requires core 0.83.0 or newer", () => {
-    expect(manifest().requiresCore).toBe(">=0.83.0");
+    expect(manifest().requiresCore).toBe(">=0.99.0");
   });
 
   it("owns the schema, the feature and the pages", () => {
@@ -74,7 +74,7 @@ describe("webhooks in the repository", () => {
     expect(region).toMatch(relation);
   });
 
-  it("is recorded in .gato/state.json with its 0.1.3 manifest", () => {
+  it("is recorded in .gato/state.json with its 0.1.7 manifest", () => {
     const state = readJson(".gato/state.json") as {
       modules: Record<
         string,
@@ -84,8 +84,8 @@ describe("webhooks in the repository", () => {
 
     expect(state.modules.webhooks?.manifest).toMatchObject({
       name: "webhooks",
-      version: "0.1.4",
-      requiresCore: ">=0.83.0",
+      version: "0.1.7",
+      requiresCore: ">=0.99.0",
     });
   });
 });

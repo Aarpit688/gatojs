@@ -1,10 +1,16 @@
 /* eslint-disable no-console -- a command-line script: the console is its output */
-import { spawn, type ChildProcess } from "node:child_process";
-import { createInterface } from "node:readline";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { createInterface as createPrompt } from "node:readline/promises";
+import { pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
+import { isPortBusy } from "./dev";
+import { startChildren } from "./lib/dev-local/children";
 import { isPortFree } from "./lib/dev-local/ports";
-import { runDevLocal, type Child } from "./lib/dev-local/run";
+import { runDevLocal } from "./lib/dev-local/run";
 import { project } from "../src/shared/config/project";
+import type { GatoConfig } from "../src/shared/lib/modules/gato-config";
 
 function runToExit(
   command: string,
@@ -21,44 +27,81 @@ function runToExit(
   });
 }
 
-function pipeWithPrefix(child: ChildProcess, name: string): void {
-  for (const stream of [child.stdout, child.stderr]) {
-    if (stream) {
-      createInterface({ input: stream }).on("line", (line) =>
-        console.log(`[${name}] ${line}`),
-      );
-    }
-  }
-}
-
-function startChildren(children: Child[]): Promise<number> {
-  return new Promise((resolve) => {
-    const running = children.map((spec) => {
-      const child = spawn(spec.command, spec.args, {
-        stdio: ["inherit", "pipe", "pipe"],
-        env: process.env,
-      });
-      pipeWithPrefix(child, spec.name);
-      return child;
+function containersUsing(path: string): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "docker",
+      ["ps", "--filter", `volume=${path}`, "--format", "{{.Names}}"],
+      { stdio: ["ignore", "pipe", "inherit"] },
+    );
+    const fail = () => reject(new Error("docker ps failed"));
+    let output = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      output += chunk;
     });
-    let exitCode: number | undefined;
-    const stopAll = (code: number) => {
-      exitCode ??= code;
-      running.forEach((child) => child.kill("SIGTERM"));
-    };
-    process.once("SIGINT", () => stopAll(130));
-    process.once("SIGTERM", () => stopAll(130));
-    let remaining = running.length;
-    running.forEach((child) => {
-      child.once("exit", (code) => {
-        stopAll(code ?? 1);
-        remaining -= 1;
-        if (remaining === 0) {
-          resolve(exitCode ?? 0);
-        }
-      });
+    child.once("error", fail);
+    child.once("close", (code) => {
+      if (code !== 0) {
+        fail();
+        return;
+      }
+      resolve(output.split(/\r?\n/).filter((name) => name !== ""));
     });
   });
+}
+
+function saysDatabaseDoesNotExist(prismaErrors: string): boolean {
+  return stripVTControlCharacters(prismaErrors)
+    .split(/\r?\n/)
+    .includes("Error: P1003");
+}
+
+function databaseIsEmpty(): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "npx",
+      [
+        ...["prisma", "migrate", "diff", "--from-empty"],
+        ...["--to-config-datasource", "--exit-code"],
+      ],
+      { stdio: ["ignore", "ignore", "pipe"] },
+    );
+    const fail = () => reject(new Error("Cannot read the database"));
+    let errors = "";
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      errors += chunk;
+    });
+    child.once("error", fail);
+    child.once("close", (code) => {
+      if (code === 0) {
+        resolve(true);
+        return;
+      }
+      if (code === 2) {
+        resolve(false);
+        return;
+      }
+      if (code === 1 && saysDatabaseDoesNotExist(errors)) {
+        resolve(true);
+        return;
+      }
+      process.stderr.write(errors);
+      fail();
+    });
+  });
+}
+
+async function loadConfig(): Promise<GatoConfig> {
+  const file = join(process.cwd(), "src/gato.config.ts");
+  if (!existsSync(file)) {
+    return {};
+  }
+  const { default: exported } = (await import(pathToFileURL(file).href)) as {
+    default: GatoConfig | { default: GatoConfig };
+  };
+  // WHY: tsx loads the file as CommonJS in a project without "type": "module",
+  // and its default export is then nested in another default.
+  return "default" in exported ? exported.default : exported;
 }
 
 async function ask(question: string): Promise<string> {
@@ -70,21 +113,27 @@ async function ask(question: string): Promise<string> {
   }
 }
 
+const log = (message: string) => console.log(message);
+const error = (message: string) => console.error(message);
+
 runDevLocal(process.argv.slice(2), {
   root: process.cwd(),
   slug: project.slug,
   env: process.env,
-  isFree: isPortFree,
+  isFree: async (port) => (await isPortFree(port)) && !(await isPortBusy(port)),
   dockerRunning: () =>
     new Promise((resolve) => {
       const child = spawn("docker", ["info"], { stdio: "ignore" });
       child.once("error", () => resolve(false));
       child.once("exit", (code) => resolve(code === 0));
     }),
+  containersUsing,
   compose: (args, env) => runToExit("docker", ["compose", ...args], env),
-  schema: (args) => runToExit("npx", args),
-  start: startChildren,
+  databaseIsEmpty,
+  schema: (args) => runToExit("npx", args, { PRISMA_HIDE_UPDATE_MESSAGE: "1" }),
+  loadConfig,
+  start: (children) => startChildren(children, { log, error }),
   ask,
-  log: (message) => console.log(message),
-  error: (message) => console.error(message),
+  log,
+  error,
 }).then((code) => process.exit(code));

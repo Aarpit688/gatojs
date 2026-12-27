@@ -28,6 +28,7 @@ import {
   type Outcome,
   type OwnDatabase,
 } from "./next-steps.js";
+import { untranslatedLocalesNote } from "./locale-code.js";
 import {
   collectAnswers,
   DEFAULT_REDIS_URL,
@@ -275,6 +276,25 @@ async function install(context: Context): Promise<boolean> {
   return true;
 }
 
+async function completeLockfile(context: Context): Promise<void> {
+  const result = await context.deps.ui.task(
+    "Completing package-lock.json",
+    () =>
+      runQuiet(context, "npm", [
+        "install",
+        "--package-lock-only",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+      ]),
+  );
+  if (result.code !== 0) {
+    context.deps.ui.warn(
+      `Could not complete package-lock.json, so npm ci will fail until you run npm install:\n${tail(result)}`,
+    );
+  }
+}
+
 function migrateFailure(ownDatabase: boolean): string {
   return ownDatabase
     ? "prisma migrate dev failed (is PostgreSQL running at DATABASE_URL in .env?)"
@@ -435,14 +455,19 @@ async function setUp(
 ): Promise<number> {
   const { deps, projectDir } = context;
   const dockerAvailable = await checkDockerBeforeQuestions(deps, args);
+  const shippedLocales = await readShippedLocales(kitDir);
   const answers = await collectAnswers({
     args,
     slug: basename(projectDir),
     modules: await readSourceModules(kitDir),
-    shippedLocales: await readShippedLocales(kitDir),
+    shippedLocales,
     prompter: deps.prompter,
     dockerAvailable,
   });
+  const localesNote = untranslatedLocalesNote(answers.locales, shippedLocales);
+  if (localesNote !== null) {
+    deps.ui.info(localesNote);
+  }
   await assemble(context, args, kitDir, answers);
   const envText = await writeWizardEnv(context, answers);
   const version = await gatoVersionOf(projectDir);
@@ -489,6 +514,8 @@ async function setUp(
   if (args.install) {
     outcome.installed = await install(context);
     failed ||= !outcome.installed;
+  } else {
+    await completeLockfile(context);
   }
   if (
     outcome.installed &&

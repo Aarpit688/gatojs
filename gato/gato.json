@@ -1,7 +1,7 @@
 {
-  "version": "0.137.3",
+  "version": "0.146.0",
   "repo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 26,
+  "gatoFormat": 27,
   "gatoOnly": [
     "gato/**",
     "packages/gato-cli/**",
@@ -73,12 +73,18 @@
     "src/i18n/locales.generated.ts",
     "src/i18n/messages.generated.ts",
     "src/devtools.generated.ts",
+    "src/mcp-tools.generated.ts",
     "src/public-files.generated.ts",
     "src/nav-icons.generated.ts",
     "src/extension-points.generated.ts",
     "EXTENSION_POINTS.md"
   ],
-  "managedFiles": ["package.json", "package-lock.json"],
+  "managedFiles": [
+    "package.json",
+    "package-lock.json",
+    ".env.example",
+    ".env.selfhost.example"
+  ],
   "seedFiles": [
     "README.md",
     "src/theme.css",
@@ -91,6 +97,7 @@
     "src/gato.config.ts",
     "src/gato.next.ts",
     "src/gato.fonts.ts",
-    "src/gato.proxy.ts"
+    "src/gato.proxy.ts",
+    ".npmrc"
   ]
 }

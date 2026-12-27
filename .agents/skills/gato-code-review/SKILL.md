@@ -50,6 +50,8 @@ A call to a backend service (`defineExternalService`, `src/shared/lib/external-s
 - No service call inside `prisma.$transaction`. When both sides change: a pending row and a job enqueued with the same `tx`.
 - `idempotencyKey` comes from the form, the row or `ctx.jobId`, never from `ctx.attempt`. A write from a job needs a key: with `null` a failed call is not repeated, but the job runs again after a timeout or a worker crash. `attempts: 1` stops only the repeat after a timeout.
 - The response schema has no slow async step: it runs after the timeout has ended.
+- Work of minutes uses `service.stream` in an organization job, and the job's `timeoutMs` is longer than the stream. `onEvent` writes to the module's row at most once a second, and its errors do not quote the event.
+- A file goes to the service as a link from `createReadLink` or `createWriteLink` (`@/features/storage/api`), not as bytes in the body and not with storage credentials (ADR-117). The link is made in the job that calls the service and lives only as long as the work. The job checks the size of a result before it uses it, because S3 does not enforce `maxBytes`.
 - Deleting an organization reaches the service: a subscriber of `organizations.deleted` enqueues a system job.
 - Tests use `fakeExternalService`, never a mock of the client, and compare two organizations. Example: `src/shared/lib/external-services/__tests__/example-module.test.ts`.
 
@@ -60,6 +62,16 @@ A document number (`numbering`, ADR-116):
 - The module checks no permission: `can(...)` comes before `claimNumber` and `raiseSequence`, on the server, also when the form hides the field.
 - One key per model and field. An import, or a change of `reset` or `yearStartsIn`, calls `raiseSequence`. No `isolationLevel` on the transaction.
 - A `day` from input is validated. A form that shows `previewNextNumber` says that the number can change.
+
+A record with a status (`workflows`, ADR-118):
+
+- A write to the status field outside the engine (`update`, `updateMany`, raw SQL) is a finding: it skips the permission, the rules and the history. Allowed: the first status in `create`, an import followed by `startWorkflow`, a migration.
+- `refuse` has no side effects: no query, no write, no call, no log. The page calls it too. The date of the last change comes only from a field named `updatedAt`.
+- A delete command calls `deleteStatusHistory` in the same transaction, after it deletes the record. Without it the reasons stay. Before it, a change made at the same time can leave its row behind.
+- A command that calls `runTransition` with `emitEvent` returns the result of `emitEvent` from the callback. With `async (tx, change) => { await emitEvent(…); }` the code compiles, but `afterCommit` is lost and normal subscribers do not run. (`emit` of the command needs no such care, and `runSystemTransition` does not compile without the result.) The event is emitted with this `tx`.
+- `permission: null` lets everyone with access to the module make the change: ask for a reason. The command that enqueues a job with `runSystemTransition` checks the permission itself.
+- A command with `applyTransition` calls `auditTransition` after the commit.
+- `availableTransitions` gets the whole record on the server. Only the fields that the page shows go to the client. A page that hides some records checks the record before `StatusHistory`.
 
 ## 3. Service mode
 

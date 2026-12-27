@@ -27,6 +27,15 @@ import {
   ensureSinkInstalled,
   getCollector,
 } from "@/features/devtools/services/instance";
+import { clearProjectEnv } from "@/test/project-env";
+
+vi.mock("@/gato.config", async (importOriginal) => {
+  const { withProjectModulesDisabled } = await import("@/test/project-modules");
+  const { default: config } = withProjectModulesDisabled(
+    await importOriginal(),
+  );
+  return { default: { ...config, auth: undefined } };
+});
 
 vi.mock("next/headers", () => ({
   headers: () => {
@@ -113,6 +122,10 @@ function isSpanRecording(): boolean {
   span.end();
   return recording;
 }
+
+beforeEach(() => {
+  clearProjectEnv();
+});
 
 describe("register: walidacja env przy starcie", () => {
   beforeAll(async () => {
